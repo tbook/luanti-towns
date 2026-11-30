@@ -320,7 +320,7 @@ function M.build(layout, center, seed, row_depth)
 		end
 		streets[#streets + 1] = {
 			id = #streets + 1, name = "ring_" .. name, ring = name, kind = "secondary",
-			width = W,
+			width = band.to - band.from + 1,
 			material = layout.band_material or layout.street_material,
 			rect = translate(arm_rect(layout, band.arm, band.from, band.to, span[1], span[2]), dx, dz),
 		}
