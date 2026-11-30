@@ -57,7 +57,8 @@ return {
 	arch_id = "arch",
 
 	-- Ring street (issue #164): a loop behind the main streets, as secondary
-	-- bands one street wide (six since issue #202, nine since issue #353). Each band is the node range
+	-- bands five nodes wide (issue #461). Narrow from the forum-facing edge,
+	-- keeping outer frontage fixed. Each band is the node range
 	-- from..to outward from the forum edge (as arm positions) along the axis
 	-- of its arm, and span = {lo, hi}, the compass extent across it (x for
 	-- north and south bands, z for east and west). The north bands cross the
@@ -65,20 +66,21 @@ return {
 	-- south and south_outer bands run across the east band; the south and west
 	-- bands start beside the south and west arms (T-junctions), as do west_outer,
 	-- south_west and east_outer. south_west runs through the south-west quadrant
-	-- two rows south of the bath, which no other band enters. Listed in street order.
+	-- three rows south of the bath, which no other band enters. Listed in street order.
 	band_material = "mcl_core:gravel",
 	bands = {
-		{name = "north", arm = "north", from = 18, to = 23, span = {-44, 81}},
-		{name = "north_outer", arm = "north", from = 51, to = 56, span = {-91, 81}},
-		{name = "south", arm = "south", from = 26, to = 31, span = {3, 81}},
-		{name = "south_outer", arm = "south", from = 59, to = 64, span = {6, 81}},
-		{name = "east", arm = "east", from = 23, to = 28, span = {-80, 71}},
-		{name = "west", arm = "west", from = 23, to = 28, span = {3, 71}},
+		{name = "north", arm = "north", from = 19, to = 23, span = {-44, 81}},
+		{name = "north_outer", arm = "north", from = 52, to = 56, span = {-91, 81}},
+		{name = "south", arm = "south", from = 27, to = 31, span = {3, 81}},
+		{name = "south_outer", arm = "south", from = 60, to = 64, span = {6, 81}},
+		{name = "east", arm = "east", from = 24, to = 28, span = {-80, 71}},
+		{name = "west", arm = "west", from = 24, to = 28, span = {3, 71}},
 		-- Issue #353: T off the western decumanus ending at the hippodrome's south
 		-- side; T off the southern cardo under the bath; link east of domus_3.
-		{name = "west_outer", arm = "west", from = 51, to = 56, span = {3, 40}},
-		{name = "south_west", arm = "south", from = 53, to = 58, span = {-91, -4}},
-		{name = "east_outer", arm = "east", from = 51, to = 56, span = {-41, -4}},
+		{name = "west_outer", arm = "west", from = 52, to = 56, span = {3, 40}},
+		{name = "south_west", arm = "south", from = 54, to = 58, span = {-91, -4}},
+		-- Extend one node south to keep the junction with the narrowed south band.
+		{name = "east_outer", arm = "east", from = 52, to = 56, span = {-42, -4}},
 	},
 
 	-- arm/side: street arm and which side of it the building stands on.

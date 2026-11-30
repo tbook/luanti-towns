@@ -105,6 +105,11 @@ eq(#plan.streets, 16, "four arms, nine ring bands and three arch exits")
 local arm_streets, ring_streets = {}, {}
 for i, st in ipairs(plan.streets) do
 	eq(st.kind, (i <= 4 or st.exit) and "principal" or "secondary", st.name .. " kind")
+	if st.kind == "secondary" then
+		eq(st.width, 5, st.name .. " width metadata")
+		eq(math.min(st.rect.x2 - st.rect.x1 + 1, st.rect.z2 - st.rect.z1 + 1), 5,
+			st.name .. " paved width")
+	end
 	if st.exit then eq(i > 13, true, st.name .. " follows the ring bands")
 	elseif i <= 4 then arm_streets[st.arm] = st else ring_streets[st.ring] = st end
 end
@@ -158,19 +163,16 @@ for _, band in ipairs(roman.layout.bands) do
 	eq(hi, band.span[2] + c, band.name .. " band ends at its declared span")
 end
 -- Literal pins (issues #200, #202): the ring at the origin, as x1, z1, x2, z2.
--- The depth is the arm axis: north z 33..38 (from 18..23), north_outer z 66..71
--- (51..56), south z -47..-42 (26..31), south_outer z -80..-75 (59..64), east
--- x 38..43 (23..28), west x -44..-39 (23..28). Issue #353 widens the north,
--- north_outer, south and south_outer spans and adds west_outer, south_west and
--- east_outer.
+-- Issue #461 narrows each band to five nodes from its forum-facing edge.
+-- The east_outer span extends south by one node to retain its T-junction.
 do
 	local p0 = assert(planner.plan({x = 0, z = 0}, 1, {town_type = "roman"}))
 	local pins = {
-		north = {-44, 33, 81, 38}, north_outer = {-91, 66, 81, 71},
-		south = {3, -47, 81, -42}, south_outer = {6, -80, 81, -75},
-		east = {38, -80, 43, 71}, west = {-44, 3, -39, 71},
-		west_outer = {-72, 3, -67, 40}, south_west = {-91, -74, -4, -69},
-		east_outer = {66, -41, 71, -4},
+		north = {-44, 34, 81, 38}, north_outer = {-91, 67, 81, 71},
+		south = {3, -47, 81, -43}, south_outer = {6, -80, 81, -76},
+		east = {39, -80, 43, 71}, west = {-44, 3, -40, 71},
+		west_outer = {-72, 3, -68, 40}, south_west = {-91, -74, -4, -70},
+		east_outer = {67, -42, 71, -4},
 	}
 	for name, want in pairs(pins) do
 		local r
@@ -182,10 +184,10 @@ do
 		end
 	end
 end
-eq(R.n.z2 - R.n.z1 + 1, 6, "ring is one street wide")
--- Bands are one street wide each; the outer north and south bands are too.
-eq(ring_streets.north_outer.rect.z2 - ring_streets.north_outer.rect.z1 + 1, 6, "north outer band is one street wide")
-eq(ring_streets.south_outer.rect.z2 - ring_streets.south_outer.rect.z1 + 1, 6, "south outer band is one street wide")
+eq(R.n.z2 - R.n.z1 + 1, 5, "ring is five nodes wide")
+-- Outer bands use the same five-node width.
+eq(ring_streets.north_outer.rect.z2 - ring_streets.north_outer.rect.z1 + 1, 5, "north outer band is five nodes wide")
+eq(ring_streets.south_outer.rect.z2 - ring_streets.south_outer.rect.z1 + 1, 5, "south outer band is five nodes wide")
 -- Crossings: the north and east arms pass through the ring.
 for _, arm in ipairs({"north", "east"}) do
 	local a, band = arm_streets[arm].rect, ring_streets[arm].rect
@@ -203,7 +205,7 @@ eq(R.w.x1 >= wa.x1 and R.w.x2 <= wa.x2, true, "west band meets the west arm")
 eq(overlap(R.w, wa), false, "west band does not cross the west arm")
 -- The bath quadrant (south-west): every band but south_west keeps 3 nodes
 -- clear of the bath and stays out of the quadrant. ring_south_west (#353) runs
--- deliberately under the bath, exactly two rows of grass south of it, and stops
+-- deliberately under the bath, three rows of grass south of it, and stops
 -- short of the bath's east (door) face.
 local bath = plan.sites.bath.rect
 local cx0, cz0 = plan.center.x, plan.center.z
@@ -217,7 +219,7 @@ end
 do
 	local sw = ring_streets.south_west.rect
 	eq(overlap(sw, bath), false, "ring south_west does not touch the bath")
-	eq(sw.z2, bath.z1 - 3, "ring south_west leaves exactly two rows below the bath")
+	eq(sw.z2, bath.z1 - 4, "ring south_west leaves three rows below the bath")
 	eq(sw.x2 <= bath.x2, true, "ring south_west does not reach past the bath's east (door) face")
 	eq(sw.x1, bath.x1, "ring south_west starts at the bath's west edge")
 end
@@ -747,12 +749,12 @@ do
 		else for z = r.z1, r.z2 do out[#out + 1] = {r.x2 + 1, z} end end
 		return out
 	end
-	-- Expected paved nodes per side: the south insula's south side loses three
-	-- nodes at x 3..5, where the south outer band starts at x 6.
+	-- Narrower bands leave a grass strip along the insula sides away from
+	-- their entrance streets. The street-facing entrances remain paved.
 	local want = {
-		insula_north_east = {["-z"] = 35, ["+z"] = 35, ["-x"] = 27, ["+x"] = 27},
-		insula_north_west = {["-z"] = 35, ["+z"] = 35, ["-x"] = 27, ["+x"] = 27},
-		insula_south = {["-z"] = 32, ["+z"] = 35, ["-x"] = 27, ["+x"] = 27},
+		insula_north_east = {["-z"] = 35, ["+z"] = 0, ["-x"] = 27, ["+x"] = 0},
+		insula_north_west = {["-z"] = 35, ["+z"] = 0, ["-x"] = 0, ["+x"] = 27},
+		insula_south = {["-z"] = 0, ["+z"] = 35, ["-x"] = 27, ["+x"] = 0},
 	}
 	for _, name in ipairs({"insula_north_east", "insula_north_west", "insula_south"}) do
 		local r = plan.sites[name].rect
@@ -800,7 +802,7 @@ do
 		{"insula_north_east", 3, 39, 37, 65}, {"insula_north_west", -38, 39, -4, 65},
 		{"insula_south", 3, -74, 37, -48},
 		{"jupiter_forecourt", -10, 72, 9, 79}, {"temple_of_jupiter", -10, 80, 9, 106},
-		{"temple_of_vesta", 3, -26, 13, -16}, {"hippodrome", -87, 41, -51, 65},
+		{"temple_of_vesta", 3, -26, 13, -16}, {"hippodrome", -87, 42, -51, 66},
 	}
 	local function rect_pin(r, pin, label)
 		eq(r.x1, pin[2], label .. " x1")
@@ -815,15 +817,15 @@ do
 		{"east_forum_north", 15, 3, 29, 11},
 		{"south_east_inner", 3, -41, 11, -27}, {"west_forum_south", -25, -12, -16, -4},
 		{"west_end_south", -74, -12, -47, -4}, {"west_forum_north", -38, 3, -16, 11},
-		{"ring_north_inner_east", 15, 24, 37, 32},
+		{"ring_north_inner_east", 15, 25, 37, 33},
 		{"outer_north_east", 10, 72, 81, 80}, {"outer_north_west", -91, 72, -11, 80},
 		{"ring_east_outer_south", 44, -74, 52, -48},
 		-- Issue #354: the ten new blocks, in the authored order.
-		{"ring_south_inner_east", 12, -41, 37, -33}, {"ring_north_inner_west", -38, 24, -16, 32},
-		{"ring_west_inner_north", -38, 12, -30, 23}, {"ring_east_inner_north", 29, 13, 37, 23},
-		{"ring_south_outer_east", 53, -56, 81, -48}, {"ring_south_outer_inner_east", 53, -74, 81, -66},
+		{"ring_south_inner_east", 12, -42, 37, -34}, {"ring_north_inner_west", -38, 25, -16, 33},
+		{"ring_west_inner_north", -39, 12, -31, 23}, {"ring_east_inner_north", 30, 13, 38, 23},
+		{"ring_south_outer_east", 53, -56, 81, -48}, {"ring_south_outer_inner_east", 53, -75, 81, -67},
 		{"west_outer_west", -81, 6, -73, 40}, {"south_west_outer", -91, -83, -7, -75},
-		{"east_amph_north", 73, 24, 81, 32}, {"east_outer_east", 72, -41, 80, -7},
+		{"east_amph_north", 73, 25, 81, 33}, {"east_outer_east", 72, -41, 80, -7},
 	}
 	eq(#origin.blocks, #block_pins, "block count matches the authored list")
 	local by_name = {}
@@ -1038,13 +1040,13 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 	eq(n_seen, n_paved, "all pavement is one connected network" .. at)
 
 	-- Band extensions and additions.
-	pin(street.ring_north.rect, -44, 33, 81, 38, "ring_north spans to x 81")
-	pin(street.ring_north_outer.rect, -91, 66, 81, 71, "ring_north_outer spans -91..81")
-	pin(street.ring_south.rect, 3, -47, 81, -42, "ring_south spans to x 81")
-	pin(street.ring_south_outer.rect, 6, -80, 81, -75, "ring_south_outer spans to x 81")
-	pin(street.ring_west_outer.rect, -72, 3, -67, 40, "ring_west_outer")
-	pin(street.ring_south_west.rect, -91, -74, -4, -69, "ring_south_west")
-	pin(street.ring_east_outer.rect, 66, -41, 71, -4, "ring_east_outer")
+	pin(street.ring_north.rect, -44, 34, 81, 38, "ring_north spans to x 81")
+	pin(street.ring_north_outer.rect, -91, 67, 81, 71, "ring_north_outer spans -91..81")
+	pin(street.ring_south.rect, 3, -47, 81, -43, "ring_south spans to x 81")
+	pin(street.ring_south_outer.rect, 6, -80, 81, -76, "ring_south_outer spans to x 81")
+	pin(street.ring_west_outer.rect, -72, 3, -68, 40, "ring_west_outer")
+	pin(street.ring_south_west.rect, -91, -74, -4, -70, "ring_south_west")
+	pin(street.ring_east_outer.rect, 67, -42, 71, -4, "ring_east_outer")
 	local order = {}
 	for i, st in ipairs(p.streets) do order[st.name] = i end
 	eq(order.ring_west_outer == 11 and order.ring_south_west == 12 and order.ring_east_outer == 13, true,
@@ -1078,12 +1080,12 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 	-- Hippodrome: footprint, approach and entrance.
 	local h = p.sites.hippodrome
 	eq(h ~= nil and h.id == "hippodrome" and h.rotation == 180, true, "hippodrome placed at rotation 180" .. at)
-	pin(h.rect, -87, 41, -51, 65, "hippodrome footprint")
+	pin(h.rect, -87, 42, -51, 66, "hippodrome footprint")
 	eq(inside(h.rect, main), true, "hippodrome inside the main rectangle" .. at)
-	eq(h.entrance.x == cx - 69 and h.entrance.z == cz + 62, true, "hippodrome entrance" .. at)
-	eq(h.approach.pos.x == cx - 69 and h.approach.pos.z == cz + 66, true, "hippodrome approach" .. at)
-	-- Issue #365: the entrance and approach sit on the west_outer road (x -72..-67).
-	eq(h.approach.pos.x >= cx - 72 and h.approach.pos.x <= cx - 67, true, "hippodrome approach on the west_outer road" .. at)
+	eq(h.entrance.x == cx - 69 and h.entrance.z == cz + 63, true, "hippodrome entrance" .. at)
+	eq(h.approach.pos.x == cx - 69 and h.approach.pos.z == cz + 67, true, "hippodrome approach" .. at)
+	-- Issue #365: the entrance and approach sit on the west_outer road (x -72..-68).
+	eq(h.approach.pos.x >= cx - 72 and h.approach.pos.x <= cx - 68, true, "hippodrome approach on the west_outer road" .. at)
 	eq(seen[h.approach.pos.x .. "," .. h.approach.pos.z], true, "hippodrome approach is connected pavement" .. at)
 	eq(h.rect.z2 + 1, street.ring_north_outer.rect.z1, "hippodrome meets ring_north_outer" .. at)
 	for x = h.approach.pos.x - 2, h.approach.pos.x + 2 do
