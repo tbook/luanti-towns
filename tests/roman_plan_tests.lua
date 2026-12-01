@@ -170,7 +170,7 @@ do
 	local pins = {
 		north = {-44, 34, 81, 38}, north_outer = {-91, 67, 81, 71},
 		south = {3, -47, 81, -43}, south_outer = {6, -80, 81, -76},
-		east = {39, -80, 43, 71}, west = {-44, 3, -40, 71},
+		east = {39, -87, 43, 71}, west = {-44, 3, -40, 85},
 		west_outer = {-72, 3, -68, 40}, south_west = {-91, -74, -4, -70},
 		east_outer = {67, -42, 71, -4},
 	}
@@ -261,6 +261,14 @@ end
 pave(plan.sites.forum.rect)
 pave(plan.sites.jupiter_forecourt.rect)
 for _, st in ipairs(plan.streets) do pave(st.rect) end
+-- Arch passages are walkable connections, but are not street pavement.
+local walkable = copy(paved)
+for _, site in ipairs(list) do
+ if site.passage then
+  local r = site.passage
+  for z = r.z1, r.z2 do for x = r.x1, r.x2 do walkable[x .. "," .. z] = true end end
+ end
+end
 local seen, queue = {}, {{plan.sites.forum.approach.pos.x, plan.sites.forum.approach.pos.z}}
 seen[queue[1][1] .. "," .. queue[1][2]] = true
 local qi = 1
@@ -269,13 +277,19 @@ while qi <= #queue do
 	for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
 		local x, z = p[1] + d[1], p[2] + d[2]
 		local k = x .. "," .. z
-		if paved[k] and not seen[k] then seen[k] = true; queue[#queue + 1] = {x, z} end
+		if walkable[k] and not seen[k] then seen[k] = true; queue[#queue + 1] = {x, z} end
 	end
 end
 for _, s in ipairs(list) do
 	local k = s.approach.pos.x .. "," .. s.approach.pos.z
 	eq(paved[k], true, s.name .. " approach is paved")
 	eq(seen[k], true, s.name .. " approach reaches the forum")
+end
+
+-- #464: every boundary opening reaches the forum through paved streets.
+for _, e in ipairs(dofile("src/town_roads.lua").exits(plan)) do
+ local x, z = e.x - e.direction.x, e.z - e.direction.z
+ eq(seen[x .. "," .. z], true, "boundary exit reaches forum")
 end
 
 -- Each street ends at its arch's near face with the opening on the centreline.
@@ -444,9 +458,9 @@ for _, b in ipairs(plan.blocks) do
 		eq(faces, true, b.name .. " has frontage facing the ring")
 	end
 end
-eq(#ring_blocks, 14, "fourteen ring-relative blocks")
--- Issue #354: the ten new ring blocks follow the four of #164..#202 in list order.
-local ring_sides = {"-z", "+z", "+z", "+x", "+z", "-z", "+x", "-x", "-z", "+z", "-x", "-z", "-z", "+x"}
+eq(#ring_blocks, 15, "fifteen ring-relative blocks after north exit split")
+-- Issue #354: ten ring blocks follow the earlier blocks (northwest split by #464).
+local ring_sides = {"-z", "+z", "+z", "+z", "+x", "+z", "-z", "+x", "-x", "-z", "+z", "-x", "-z", "-z", "+x"}
 for i, want in ipairs(ring_sides) do
 	eq(ring_blocks[i] and ring_blocks[i].side, want, "ring block " .. i .. " uses the expected side")
 end
@@ -820,7 +834,7 @@ do
 		{"south_east_inner", 3, -41, 11, -27}, {"west_forum_south", -25, -12, -16, -4},
 		{"west_end_south", -74, -12, -47, -4}, {"west_forum_north", -38, 3, -16, 11},
 		{"ring_north_inner_east", 15, 25, 37, 33},
-		{"outer_north_east", 10, 72, 81, 80}, {"outer_north_west", -91, 72, -11, 80},
+		{"outer_north_east", 10, 72, 81, 80}, {"outer_north_west", -91, 72, -45, 80}, {"outer_north_west_east", -39, 72, -11, 80},
 		{"ring_east_outer_south", 44, -74, 52, -48},
 		-- Issue #354: the ten new blocks, in the authored order.
 		{"ring_south_inner_east", 12, -42, 37, -34}, {"ring_north_inner_west", -38, 25, -16, 33},

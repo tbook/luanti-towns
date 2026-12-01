@@ -76,8 +76,10 @@ return {
 		{name = "north_outer", arm = "north", from = 52, to = 56, span = {-91, 81}},
 		{name = "south", arm = "south", from = 27, to = 31, span = {3, 81}},
 		{name = "south_outer", arm = "south", from = 60, to = 64, span = {6, 81}},
-		{name = "east", arm = "east", from = 24, to = 28, span = {-80, 71}},
-		{name = "west", arm = "west", from = 24, to = 28, span = {3, 71}},
+		-- #464: east reaches the south boundary; west reaches the north boundary.
+		-- These bypass the terminal landmarks using the existing secondary streets.
+		{name = "east", arm = "east", from = 24, to = 28, span = {-87, 71}},
+		{name = "west", arm = "west", from = 24, to = 28, span = {3, 85}},
 		-- Issue #353: T off the western decumanus ending at the hippodrome's south
 		-- side; T off the southern cardo under the bath; link east of domus_3.
 		{name = "west_outer", arm = "west", from = 52, to = 56, span = {3, 40}},
@@ -145,7 +147,9 @@ return {
 		{name = "west_forum_north", arm = "west", side = "+z", from = 0, to = 22},
 		{name = "ring_north_inner_east", ring = "north", side = "inner", from = 15, to = 37},
 		{name = "outer_north_east", ring = "north_outer", side = "outer", from = 10, to = 81},
-		{name = "outer_north_west", ring = "north_outer", side = "outer", from = -91, to = -11},
+		-- Leave the five-node west street corridor open to the north boundary (#464).
+		{name = "outer_north_west", ring = "north_outer", side = "outer", from = -91, to = -45},
+		{name = "outer_north_west_east", ring = "north_outer", side = "outer", from = -39, to = -11},
 		{name = "ring_east_outer_south", ring = "east", side = "outer", from = -74, to = -48},
 		-- Issue #354: ordinary blocks in the gaps and corners opened by #351..#353
 		-- (docs/roman_expansion_layout.md sections 9 and 10).

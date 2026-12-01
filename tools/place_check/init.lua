@@ -607,6 +607,19 @@ core.register_on_mods_loaded(function() core.after(0, function()
       return ok, stats
      end
     end
+    -- Exercise the automatic exit capture/publication path for Roman checks.
+    local automatic_context
+    if town_type == 'roman' then
+     local bounds = {min = {x=r.center.x-512,y=r.ground_y-128,z=r.center.z-512},
+      max = {x=r.center.x+512,y=r.ground_y+128,z=r.center.z+512}}
+     automatic_context = {read_bounds=bounds, write_bounds=bounds,
+      before_write=function() return true end, check_ownership=function() return true end,
+      ensure_loaded=function(lo, hi, callback)
+       core.emerge_area(lo, hi, function(_, action, remaining)
+        if remaining == 0 then callback(action ~= core.EMERGE_CANCELLED and action ~= core.EMERGE_ERRORED) end
+       end)
+      end}
+    end
     towns.populated.build(r, function(summary, bmsg, code, extra)
      built = {summary, bmsg, code, extra}
      towns.builder.build_town = original_urban_build
@@ -619,7 +632,7 @@ core.register_on_mods_loaded(function() core.after(0, function()
      if original_smooth_boundary then terrain.smooth_boundary = original_smooth_boundary end
      timing.build_ms = (core.get_us_time() - started) / 1000
      done(summary, bmsg, code, extra)
-    end)
+    end, automatic_context)
    end,
    send = function(_, m) chat[#chat + 1] = m end,
    log = function() end,
@@ -668,6 +681,29 @@ core.register_on_mods_loaded(function() core.after(0, function()
     local town = summary.town
     check(town and town.complete, 'summary marked complete')
     report.counts = {structures = #town.structures, nodes_changed = summary.nodes.changed}
+    if town_type == 'roman' then
+     local published = summary.published
+     check(published ~= nil, 'Roman verified exit publication present')
+     report.road_exits = published
+     local directions = {}
+     for _, exit in ipairs(published and published.exits or {}) do
+      local d = exit.direction
+      directions[d.x .. ',' .. d.z] = true
+      local matching = true
+      for _, col in ipairs(exit.columns) do
+       for n = 0, exit.length - 1 do
+        local expected = exit.profile[n + 1]
+        local node = core.get_node({x = col.x + d.x * n, y = expected.y, z = col.z + d.z * n})
+        if node.name ~= expected.name or node.param2 ~= expected.param2 then matching = false end
+       end
+      end
+      check(matching, 'published Roman exit matches built nodes: ' .. exit.id)
+     end
+     for _, direction in ipairs({'1,0', '-1,0', '0,1', '0,-1'}) do
+      check(directions[direction], 'Roman published road approach faces ' .. direction)
+     end
+    end
+
     if summary.margins then
      report.margins = {status = summary.margins.status, reason = summary.margins.reason,
       stats = summary.margins.stats, attempted_bounds = summary.margins.attempted_bounds}
