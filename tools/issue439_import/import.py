@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Import the Issue 439 Roman palace from TownsWorkshop into the template catalog.
 
-Import only: the building gets a catalog entry and a schematic, with no role,
-so no planner or town type selects it. Nothing here places it.
+The building has the fixed landmark role (#462). This tool only imports it;
+the Roman civic planner controls its placement.
 
 Steps:
 1. check that buildings.json here matches the entry in

@@ -228,7 +228,7 @@ function M.compose(plan, entries, ground_y)
 		if not max_y or st.max.y > max_y then max_y = st.max.y end
 	end
 	if plan.town_type == "roman" and is_int(plan.seed) then
-		-- Buildings shared with the medieval world (not Roman-only imports,
+		-- Buildings shared with the medieval world (not fixed Roman landmarks,
 		-- not outdoor objects) get terracotta in place of trunk and planks:
 		-- an independent colour for each, per building, drawn from the town
 		-- seed in structure order.
@@ -240,7 +240,8 @@ function M.compose(plan, entries, ground_y)
 		end
 		for _, st in ipairs(list) do
 			local e = entries[st.id]
-			if st.kind ~= "object" and type(e) == "table" and type(e.path) == "string"
+			if st.kind ~= "object" and type(e) == "table" and e.role ~= "landmark"
+					and type(e.path) == "string"
 					and e.path:find("schematics/imports/roman/", 1, true) == nil then
 				st.swaps = {["mcl_core:tree"] = colour(), ["mcl_core:wood"] = colour()}
 			end

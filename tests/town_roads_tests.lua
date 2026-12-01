@@ -42,14 +42,15 @@ for _, seed in ipairs({1, 101}) do
 end
 
 -- Roman plans (issue #385): each arch's street continues out as a four-wide
--- exit strip, so the south, east and west arms give three crossings.
+-- exit strip. With the palace replacing the southern arch (#462), only
+-- east/west cross the boundary; secondary north/south exits follow in #464.
 do
 	local plan = assert(planner.plan({x = 0, z = 0}, 1, {town_type = "roman"}))
 	eq(plan.town_type, "roman", "Roman plan type")
 	local exits = roads.exits(plan)
-	eq(#exits, 12, "Roman exit columns")
-	eq(#roads.crossings(exits), 3, "Roman exits form three crossings")
-	eq(table.concat(widths(exits), ","), "4,4,4", "Roman crossing widths")
+	eq(#exits, 8, "Roman exit columns")
+	eq(#roads.crossings(exits), 2, "Roman exits form two crossings")
+	eq(table.concat(widths(exits), ","), "4,4", "Roman crossing widths")
 	local dirs = {}
 	for _, e in ipairs(exits) do
 		dirs[e.direction.x .. "," .. e.direction.z] = true
@@ -57,8 +58,9 @@ do
 		eq(roads.street_at(plan, e.x - e.direction.x, e.z - e.direction.z, e.direction).exit, true,
 			"Roman exit " .. e.x .. "," .. e.z .. " opens onto an exit street")
 	end
-	eq(dirs["0,-1"] and dirs["1,0"] and dirs["-1,0"], true, "Roman exits face south, east and west")
+	eq(dirs["1,0"] and dirs["-1,0"], true, "Roman exits face east and west")
 	eq(dirs["0,1"], nil, "no north exit")
+	eq(dirs["0,-1"], nil, "no south exit through the palace")
 	-- The east exit is a 4x4 square; street_at ties go to the first street.
 	local east = roads.street_at(plan, 85, plan.center.z - 1, {x = 1, z = 0})
 	eq(east and east.name, "decumanus_east_exit", "east 4x4 exit street_at")

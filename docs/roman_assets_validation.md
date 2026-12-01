@@ -1,5 +1,34 @@
 # Roman catalog validation — issue #147
 
+## Palace placement (#462), 2026-11-30
+
+The palace replaces the southern arch, faces the forum at rotation 180, and
+meets the extended cardo without a forecourt. It keeps the town grading datum,
+its authored materials and entrance steps. All 18 beds supply residents.
+
+Validation on this checkout:
+
+- `TOWNS_LIVING_VILLAGES=... lua5.1 tests/run.lua`: 55,879 checks, no failures,
+  including the installed Living Villages integration and the expanded automatic
+  reservation/candidate-lattice clearance checks.
+- `python3 tools/roman_check/run.py`: all 52 landmark/rotation placements passed;
+  788,320 nodes compared. Palace: 18 valid beds, none skipped, at every rotation.
+- `python3 tools/place_check/run.py --town-type roman --seed 1 --keep --port 39493`:
+  generated town passed, including the palace entrance route and 18 usable beds.
+  All 330,433 compared schematic nodes matched the intended placement, allowing
+  normal soil/crop simulation during asynchronous construction. All 194 residents
+  persisted after restart; initialization spawned zero duplicates.
+
+The headless town checker activates rural boxes as well as the city before
+counting live residents. Its comparison includes material swaps, rotated
+armchairs, grass decay/spread and forward growth of the same crop species.
+The isolated landmark checker still compares placement immediately, voxel by voxel.
+Scratch reports: `towns-roman-check-oph6ku3e/roman-check.json` and
+`towns-place-check-4p9byo1h/place-check.json` / `place-check-restart.json`
+in the system temporary directory. These are engine/node checks, not a visual walkthrough.
+
+The original catalog validation below is historical.
+
 Validated 2026-10-21 with Luanti 5.17.0, the installed VoxeLibre game and Living
 Villages in a newly created, headless disposable world. No workshop map was
 loaded or changed. The source `.mts` and sidecar files were unchanged for that

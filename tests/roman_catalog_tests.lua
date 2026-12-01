@@ -78,7 +78,7 @@ for id, f in pairs(fixtures) do
 	end
 end
 eq(table.concat(catalog.ids_for_role("landmark"), ","),
-	"amphitheater,arch,basilica,bath,domus,hippodrome,insula,temple,temple_of_jupiter,temple_of_vesta,theatre,vespasianum", "exactly twelve fixed Roman templates")
+	"amphitheater,arch,basilica,bath,domus,hippodrome,insula,roman_palace,temple,temple_of_jupiter,temple_of_vesta,theatre,vespasianum", "exactly thirteen fixed Roman templates")
 eq(catalog.entries.villa, nil, "villa remains outside the urban catalog")
 eq(catalog.entries.aqueduct, nil, "aqueduct remains import only")
 local profile = assert(planner.landmark_profile(snapshot))

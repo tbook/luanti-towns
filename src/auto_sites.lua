@@ -12,7 +12,7 @@
 --       N = 9 (#431 T3, not yet wired into activation): a 3 x 3 lattice with offsets
 --       {-LATTICE_SPACING, 0, +LATTICE_SPACING} plus seeded +/-LATTICE_JITTER. Only max_rect
 --       must stay one mapchunk inside the cell; activation rects overhang the cell edge by
---       sites.overhang (98 nodes for the measured basis).
+--       sites.overhang (88 nodes for the original measured basis).
 --       Either way an impossible configuration declines (impossible_cell).
 --   sites.describe(seed, cx, cz, k) -> descriptor | nil, reason, code   (k defaults to 0)
 --   sites.cell(seed, cx, cz)        -> list of the cell's candidates, index order
@@ -78,7 +78,8 @@ M.SALT = "towns.auto_sites.v" .. M.HASH_VERSION
 -- reasoning, not measured; change these constants after playtests.
 M.CANDIDATES = 1
 M.LATTICE_CANDIDATES = 9
-M.LATTICE_SPACING = 180     -- lattice offsets are {-SPACING, 0, +SPACING} from the cell middle
+-- #462: 170 leaves the palace-expanded max_rect one mapchunk inside the cell.
+M.LATTICE_SPACING = 170     -- lattice offsets are {-SPACING, 0, +SPACING} from the cell middle
 M.LATTICE_JITTER = 6        -- seeded +/- jitter added to each lattice offset
 M.PURPOSE = {
 	JITTER_X = "center-jitter-x",               -- legacy (N = 1) centre jitter
@@ -201,7 +202,7 @@ function M.new(env, opts)
 		for iz = -1, 1 do
 			for ix = -1, 1 do offsets[#offsets + 1] = {ix * M.LATTICE_SPACING, iz * M.LATTICE_SPACING} end
 		end
-		-- Furthest an activation rect can reach outside its own cell (98 for the measured basis).
+		-- Furthest an activation rect can reach outside its own cell (88 for the original measured basis).
 		pad = math.max(0, -(M.HALF - reach + act.x1), -(M.HALF - reach + act.z1),
 			M.HALF + reach + act.x2 - (M.CELL - 1), M.HALF + reach + act.z2 - (M.CELL - 1))
 	end

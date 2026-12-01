@@ -50,7 +50,10 @@ return {
 			terminal = {name = "temple_of_jupiter", id = "temple_of_jupiter", rotation = 0,
 				forecourt = {name = "jupiter_forecourt", depth = 8}},
 		},
-		south = {street = "cardo_south", length = 59, arch = "arch_south", arch_rotation = 180, profile = "lane"},
+		-- Keep the palace beyond the southern neighborhoods and cross streets.
+		-- The cardo meets its portico directly, without a forecourt (#462).
+		south = {street = "cardo_south", length = 72, profile = "lane",
+			terminal = {name = "roman_palace", id = "roman_palace", rotation = 180}},
 		east = {street = "decumanus_east", length = 59, arch = "arch_east", arch_rotation = 90, profile = "lane"},
 		west = {street = "decumanus_west", length = 59, arch = "arch_west", arch_rotation = 270, profile = "lane"},
 	},

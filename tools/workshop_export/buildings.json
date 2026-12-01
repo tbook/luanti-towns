@@ -835,7 +835,8 @@
       "ground_y": 8,
       "rotation": 0,
       "entrance": {"x": 335, "y": 10, "z": 501},
-      "entrance_kind": "opening"
+      "entrance_kind": "opening",
+      "role": "landmark"
     }
   ]
 }

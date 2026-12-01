@@ -30,7 +30,7 @@ local plan = plan_at(100, -50, 7)
 eq(plan.town_type, "roman", "Roman plan carries its town type")
 eq(planner.validate(plan), true, "selected Roman plan passes authored validation")
 
--- Exact monument census: 19 placements from twelve templates (vespasianum, #218;
+-- Exact monument census: 19 placements from thirteen templates (vespasianum, #218;
 -- temple_of_vesta, #352; hippodrome, #353).
 local list = landmarks(plan)
 eq(#list, 19, "19 monument placements")
@@ -41,12 +41,12 @@ for _, s in ipairs(list) do
 	names[s.name] = true
 	eq(plan.sites[s.name], s, s.name .. " is keyed by its own name")
 end
-for id, want in pairs({arch = 3, temple_of_jupiter = 1, temple_of_vesta = 1, temple = 2, domus = 3, basilica = 1, theatre = 1, amphitheater = 1, bath = 1, insula = 3, vespasianum = 1, hippodrome = 1}) do
+for id, want in pairs({arch = 2, roman_palace = 1, temple_of_jupiter = 1, temple_of_vesta = 1, temple = 2, domus = 3, basilica = 1, theatre = 1, amphitheater = 1, bath = 1, insula = 3, vespasianum = 1, hippodrome = 1}) do
 	eq(counts[id], want, id .. " count")
 	n = n + 1
 end
 eq(counts.villa, nil, "villa remains absent from the Roman authored plan")
-eq(n, 12, "twelve templates")
+eq(n, 13, "thirteen templates")
 eq(#plan.site_order, 21, "forum, forecourt and 19 monuments in site order")
 
 -- Vespasianum (#218): one latrine at the far end of the east arm's north
@@ -101,7 +101,7 @@ for i = 1, #solids do
 end
 -- Streets: four principal arms, the nine ring bands (issues #164, #202,
 -- #353), then one exit strip beyond each arch (issue #385).
-eq(#plan.streets, 16, "four arms, nine ring bands and three arch exits")
+eq(#plan.streets, 15, "four arms, nine ring bands and two arch exits")
 local arm_streets, ring_streets = {}, {}
 for i, st in ipairs(plan.streets) do
 	eq(st.kind, (i <= 4 or st.exit) and "principal" or "secondary", st.name .. " kind")
@@ -246,11 +246,11 @@ eq(plan.sites.domus_4.arm, "west", "domus_4 on the west arm")
 -- The amphitheater stands in the north-east, beyond the ring's east band.
 local amph = plan.sites.amphitheater.rect
 eq(amph.x1 > R.e.x2 and amph.z1 > cz0, true, "amphitheater is in the north-east outside the ring")
--- Arms are 59 nodes from the forum edge to the arch's near face; the north
--- arm ends 57 nodes out at its forecourt (#351).
+-- East/west arms reach arches at 59; north reaches its forecourt at 57;
+-- south extends to the palace at 72 (#462).
 for arm, st in pairs(arm_streets) do
 	local r = st.rect
-	eq(math.max(r.x2 - r.x1 + 1, r.z2 - r.z1 + 1), arm == "north" and 57 or 59, arm .. " arm length")
+	eq(math.max(r.x2 - r.x1 + 1, r.z2 - r.z1 + 1), arm == "north" and 57 or arm == "south" and 72 or 59, arm .. " arm length")
 end
 
 -- Pavement: every approach node is paved and connected to the forum.
@@ -345,7 +345,8 @@ for _, arm in ipairs({"north", "south", "east", "west"}) do
 		eq(overlap(lane.rect, s.rect), false, arm .. " lane stays off " .. s.name)
 	end
 	eq(lane.rect[across .. "2"] - lane.rect[across .. "1"] + 1, 4, arm .. " lane is four nodes across")
-	local end_site = plan.sites[roman.layout.arms[arm].arch or "jupiter_forecourt"]
+	local spec = roman.layout.arms[arm]
+	local end_site = plan.sites[spec.arch or (spec.terminal.forecourt and spec.terminal.forecourt.name or spec.terminal.name)]
 	local ap = end_site.approach.pos
 	eq(overlap(lane.rect, {x1 = ap.x, z1 = ap.z, x2 = ap.x, z2 = ap.z}), false,
 		arm .. " end approach is not laned")
@@ -669,6 +670,7 @@ do
 		local l = copy(roman.layout)
 		l.blocks, l.landmarks, l.main_rect = {}, specs, nil -- derived boundary: the fixture rings may leave main_rect
 		l.arms.north = {street = "cardo_north", length = 59, profile = "lane", arch = "arch_north", arch_rotation = 0}
+		l.arms.south = {street = "cardo_south", length = 59, profile = "lane", arch = "arch_south", arch_rotation = 180}
 		l.bands = {
 			{name = "north", arm = "north", from = 40, to = 45, span = {-54, 54}},
 			{name = "south", arm = "south", from = 40, to = 45, span = {-54, 54}},
@@ -772,7 +774,7 @@ do
 	eq(plan.sites.arch_north, nil, "no northern arch")
 	for _, s in ipairs(list) do
 		if s.id ~= "arch" then
-			for _, other in ipairs({"arch_south", "temple_of_jupiter"}) do
+			for _, other in ipairs({"roman_palace", "temple_of_jupiter"}) do
 				if s.name ~= other then
 					eq(overlap(s.rect, plan.sites[other].rect), false, s.name .. " clear of " .. other)
 				end
@@ -780,18 +782,18 @@ do
 		end
 	end
 
-	-- Boundary (#351): the 181 by 173 main rectangle plus Jupiter's compound.
+	-- Boundary (#351, #462): the main rectangle plus both terminal compounds.
 	local b = plan.boundary.rects[1]
 	eq(b.x2 - b.x1 + 1, 181, "main rectangle is 181 nodes across")
 	eq(b.z2 - b.z1 + 1, 173, "main rectangle is 173 nodes deep")
-	eq(#plan.boundary.rects, 2, "main rectangle and one compound")
+	eq(#plan.boundary.rects, 3, "main rectangle and two compounds")
 	local k = plan.boundary.rects[2]
 	eq(k.x2 - k.x1 + 1, 28, "compound is 28 nodes across")
 	eq(k.z2 - k.z1 + 1, 31, "compound is 31 nodes deep")
-	-- Site-search reach: 320 + (edge - REACH_EDGE 48) = 382, so the edge is 110.
+	-- The palace compound extends site-search reach to 143 nodes from centre.
 	local c = plan.center
 	local pb = plan.bounds
-	eq(math.max(c.x - pb.x1, pb.x2 - c.x, c.z - pb.z1, pb.z2 - c.z), 110, "bounds edge is 110 from the centre (reach 382)")
+	eq(math.max(c.x - pb.x1, pb.x2 - c.x, c.z - pb.z1, pb.z2 - c.z), 143, "bounds edge is 143 from the centre")
 
 	-- Literal rects at the origin (seed 1): a one-node slip in any of these fails.
 	local origin = assert(planner.plan({x = 0, z = 0}, 1, {town_type = "roman"}))
@@ -878,11 +880,12 @@ for _, c in ipairs({{0, 0}, {777, -333}, {-4200, 3100}}) do
 	for z = cz, jup.approach.pos.z do
 		eq(paved[(cx - 1) .. "," .. z], true, "pavement along the axis at z " .. (z - cz))
 	end
-	-- Boundary: main rectangle plus the compound, bounds their enclosure.
-	eq(#p.boundary.rects, 2, "main rectangle plus one compound")
+	-- Boundary: main rectangle plus the terminal compounds, bounds their enclosure.
+	eq(#p.boundary.rects, 3, "main rectangle plus two compounds")
 	pin(p.boundary.rects[1], -95, -87, 85, 85, "main rectangle")
 	pin(p.boundary.rects[2], -14, 80, 13, 110, "Jupiter compound")
-	pin(p.bounds, -95, -87, 85, 110, "bounds")
+	pin(p.boundary.rects[3], -35, -143, 34, -88, "palace compound")
+	pin(p.bounds, -95, -143, 85, 110, "bounds")
 	local m = p.boundary.rects
 	local function member(x, z)
 		for _, r in ipairs(m) do
@@ -905,7 +908,7 @@ do
 	eq(tostring(why):find("main rectangle", 1, true) ~= nil, true, "the reason names the main rectangle")
 	-- Other arms keep their arches.
 	local q = plan_at(0, 0, 1)
-	for _, name in ipairs({"arch_south", "arch_east", "arch_west"}) do
+	for _, name in ipairs({"arch_east", "arch_west"}) do
 		eq(q.sites[name] ~= nil and q.sites[name].id == "arch", true, name .. " remains")
 	end
 end
@@ -969,7 +972,7 @@ for _, c in ipairs({{0, 0}, {777, -333}, {-4200, 3100}}) do
 	-- edge and runs beside Vesta's west face, unobstructed.
 	local cardo
 	for _, st in ipairs(p.streets) do if st.name == "cardo_south" then cardo = st end end
-	pin(cardo.rect, -3, -74, 2, -16, "cardo_south rect")
+	pin(cardo.rect, -3, -87, 2, -16, "cardo_south rect")
 	eq(cardo.rect.z2 + 1 == f.z1, true, "cardo_south meets the forum edge" .. at)
 	eq(v.rect.x1 == cardo.rect.x2 + 1, true, "Vesta stands beside the cardo" .. at)
 	eq(overlap(cardo.rect, v.rect), false, "cardo_south is clear of Vesta" .. at)
@@ -1115,3 +1118,38 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 	for _, r in ipairs(p.reservations.services) do check_clear(r.rect, "service " .. r.building_id) end
 	check_clear(p.reservations.jail.rect, "jail")
 end end
+
+-- Palace (#462): opposite Jupiter, directly connected to the cardo, without
+-- a forecourt. Its broad footprint clears the preserved southern neighborhoods.
+for _, c in ipairs({{0, 0}, {777, -333}, {-4200, 3100}}) do
+	local p = plan_at(c[1], c[2], 1)
+	local palace = p.sites.roman_palace
+	local street
+	for _, st in ipairs(p.streets) do if st.name == "cardo_south" then street = st end end
+	eq(p.sites.arch_south, nil, "palace replaces the southern arch")
+	eq(p.sites.palace_forecourt, nil, "no palace forecourt")
+	eq(palace.terminal, true, "palace is a terminal landmark")
+	eq(palace.rotation, 180, "palace portico faces the forum")
+	eq(palace.facing.x == 0 and palace.facing.z == 1, true, "palace faces toward Jupiter")
+	eq(palace.rect.x1 == c[1] - 31 and palace.rect.x2 == c[1] + 30
+		and palace.rect.z1 == c[2] - 139 and palace.rect.z2 == c[2] - 88, true, "palace footprint")
+	eq(street.rect.z1, palace.rect.z2 + 1, "cardo directly abuts palace")
+	local ap = palace.approach.pos
+	eq(ap.x == c[1] + 2 and ap.z == c[2] - 87, true, "portico approach is on full-height cardo pavement")
+	eq(ap.x >= street.rect.x1 and ap.x <= street.rect.x2, true, "entrance aligns with street")
+	for _, st in ipairs(p.streets) do
+		eq(overlap(st.rect, palace.rect), false, st.name .. " clears palace")
+	end
+	for _, block in ipairs(p.blocks) do
+		eq(overlap(block.rect, palace.rect), false, block.name .. " clears palace")
+	end
+	local comp = assert(dofile("src/preflight.lua").compose(p, dofile("src/catalog.lua").snapshot(), 42))
+	local found = 0
+	for _, st in ipairs(comp.structures) do if st.id == "roman_palace" then
+		found = found + 1
+		eq(st.min.y, 42, "palace uses town ground elevation")
+		eq(st.swaps, nil, "palace retains its authored Roman materials")
+		eq(st.entrance.y, 44, "palace keeps raised floor and entrance steps")
+	end end
+	eq(found, 1, "exactly one palace enters the build/resident pipeline")
+end

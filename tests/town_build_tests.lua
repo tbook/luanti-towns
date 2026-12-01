@@ -195,7 +195,8 @@ do
 		for _, c in ipairs(builder.preflight.ROMAN_TERRACOTTA) do known[c] = true end
 		local shared, differ, trees, woods = 0, false, {}, {}
 		for _, st in ipairs(rcomp.structures) do
-			local roman_only = entries[st.id] and entries[st.id].path:find("imports/roman/", 1, true)
+			local roman_only = entries[st.id] and (entries[st.id].role == "landmark"
+				or entries[st.id].path:find("imports/roman/", 1, true))
 			if st.kind == "object" or roman_only then
 				eq(st.swaps, nil, "roman swaps: none on roman-only/object " .. st.id)
 			else
