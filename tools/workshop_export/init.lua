@@ -134,6 +134,10 @@ core.register_on_mods_loaded(function() core.after(0,function()
     end
     local size=vector.add(vector.subtract(hi,lo),1)
     local entrance=offset(j.entrance,lo,size,j.rotation)
+    if j.entrance_facing then
+     assert(j.rotation == 0, j.id..' entrance_facing requires rotation 0')
+     entrance.facing=j.entrance_facing
+    end
     local kind=j.entrance_kind or 'door'
     assert(kind=='door' or kind=='opening',j.id..' invalid entrance kind')
     if kind=='opening' then

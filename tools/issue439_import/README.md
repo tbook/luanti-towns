@@ -12,8 +12,8 @@ places it opposite Jupiter. The importer itself only captures the building.
 | Captured box (world, inclusive) | (307, 8, 499) to (368, 22, 550), kept whole with the terrain row at Y = 8 |
 | Exported size (x, y, z) | 62 x 15 x 52 |
 | Ground row / floor | ground row Y = 8 (natural terrain, template row 0); floor Y = 9 (template row 1) |
-| Front (`rotation`) | 0: the north portico, at Z = 499..500, faces -Z |
-| Entrance | walk-in opening at world (335, 10, 501), template offset (28, 2, 2) |
+| Front (`rotation`) | source orientation 0; main entrance faces -X |
+| Entrance | walk-in opening at world (312, 10, 524), template offset (5, 2, 25) |
 | Ground-floor doors (world, Y = 10) | 28; the central double-door pairs at X 335..336 (Z 510, 539 and 547) sit on interior walls |
 | Metadata | none recorded: the exporter keeps only non-empty inventories and door state, and the workshop containers are empty |
 | Verified | 48360 nodes (names and param2) by the exporter; runtime validation passed at all four rotations |
@@ -38,14 +38,8 @@ including `mcl_decor` and `mcl_copper`.
   row (`floor_y` and `ground_y` 8), as the chapel and weaver house do, so the
   placed floor sits one block above the street and its stairs are real steps.
   The fixed box also keeps the one-node floor steps in front of each portico.
-- **Front.** The palace is symmetric north and south. North (-Z) is taken as the
-  front, so `rotation` is 0. If the south side is meant as the front, pick a
-  matching opening on the south face, set `rotation` to 180, and re-run
-  `import.py`.
-- **Entrance.** The north wall has an open 10-node gap at Z = 501, X 331..340,
-  with a solid floor at Y = 9. The node (335, 10, 501) has two clear air nodes
-  above a walkable floor, which the exporter checks for `entrance_kind`
-  `opening`.
+- **Front.** The main entrance is on the west (-X) side, opposite the throne room. The Roman plan rotates the palace 90 degrees so this entrance faces the cardo.
+- **Entrance.** The selected node is just outside the central double doors, with clear headroom and a solid floor.
 
 ## Re-running
 
