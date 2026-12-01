@@ -526,3 +526,20 @@ of the market square (`src/medieval_planner.lua`) and `src/preflight.lua`
 resolves it as an outdoor object, so it is built with the town, left unpaved
 and has no door check. The catalog still requires an entrance, so the
 `opening` entrance is the rim node (2,3,0) on the -Z edge; it is unused.
+
+## Reimports from issue #422
+
+Reimported all 12 changed Workshop assets: `amphitheater` (the colosseum),
+`town_square_fountain`, `cathedral`, `roman_palace`, `aqueduct`, `temple`,
+`bath`, `insula`, `vespasianum`, `temple_of_jupiter`, `temple_of_vesta` and
+`hippodrome`. The other 29 registered assets were unchanged.
+
+The colosseum keeps its new basement with outside ground at Workshop Y=13;
+see `schematics/imports/roman/README.md` for its capture and placement datum.
+The palace now contains 20 usable beds. Bath pediment copper is now oxidized.
+
+`reimport.py apply` exports Roman/outskirts assets before templates, because
+template runtime validation places the complete catalog. `--all-changed`
+stops if any comparison export fails, instead of silently skipping that asset.
+Continue using `compare` then `apply --all-changed` for routine imports; if a
+structure moves, update its source capture and catalog datum before applying.

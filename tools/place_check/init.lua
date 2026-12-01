@@ -1080,7 +1080,7 @@ core.register_on_mods_loaded(function() core.after(0, function()
        local row = {id = b.id, kind = b.kind, path = entry.path, schematic_beds = n, valid = sum.valid, skipped = sum.skipped}
        per[#per + 1] = row
        if b.id == "roman_palace" then
-        check(sum.valid == 18 and sum.skipped == 0, "palace has 18 usable resident beds")
+        check(sum.valid == 20 and sum.skipped == 0, "palace has 20 usable resident beds")
        end
        expected_pairs = expected_pairs + n
        if sum.valid + sum.skipped ~= n then

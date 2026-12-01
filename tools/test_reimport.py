@@ -2,9 +2,11 @@
 
 Run from the repo root:  python3 -m unittest tools/test_reimport.py
 """
+from contextlib import ExitStack
 from pathlib import Path
 import sys
 import unittest
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import reimport  # noqa: E402
@@ -112,6 +114,36 @@ class RegistryTests(unittest.TestCase):
                                    {'chapel': {'size': [1]}, 'bath': {'size': [2]}}, reg, ['chapel', 'bath'])
         self.assertEqual(len(hints), 1)
         self.assertIn('roman/catalog.lua', hints[0])
+
+
+class ApplyAllTests(unittest.TestCase):
+    def test_roman_export_precedes_complete_catalog_validation(self):
+        # CLI selection order can put templates first. Validation must still see
+        # the freshly exported Roman files when catalog geometry has moved.
+        with ExitStack() as stack:
+            for name, value in {
+                'world_is_open': False, 'registry': GateTests.REG,
+                'hash_tree': {}, 'read_manifest': {}, 'geometry_of': None,
+                'git_status_outside': set(), 'sha256': 'source',
+            }.items():
+                stack.enter_context(mock.patch.object(reimport, name, return_value=value))
+            export = stack.enter_context(mock.patch.object(
+                reimport, 'run_exporter', return_value=(True, '', '')))
+            stack.enter_context(mock.patch('builtins.print'))
+            reimport.apply(['chapel', 'bath'], Path('/tmp/test-workshop'),
+                           'engine', allow_clipped=True)
+            self.assertEqual([(c.args[1], c.args[-1]) for c in export.call_args_list],
+                             [('roman', False), ('template', True)])
+
+    def test_failed_comparison_prevents_partial_apply(self):
+        report = {'buildings': [{'id': 'amphitheater', 'status': 'fails'},
+                                {'id': 'cathedral', 'status': 'changed'}]}
+        with mock.patch.object(reimport, 'compare', return_value=report), \
+                mock.patch.object(reimport, 'format_report', return_value='report'), \
+                mock.patch.object(reimport, 'apply') as apply:
+            with self.assertRaisesRegex(SystemExit, 'Comparison failed for: amphitheater'):
+                reimport.main(['apply', '--all-changed'])
+            apply.assert_not_called()
 
 
 if __name__ == '__main__':
