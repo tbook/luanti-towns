@@ -83,7 +83,7 @@ return {
 		-- Issue #353: T off the western decumanus ending at the hippodrome's south
 		-- side; T off the southern cardo beside the bath; link east of domus_3.
 		{name = "west_outer", arm = "west", from = 52, to = 56, span = {3, 40}},
-		{name = "south_west", arm = "south", from = 51, to = 55, span = {-91, -4}},
+		{name = "south_west", arm = "south", from = 52, to = 56, span = {-91, -4}},
 		-- Extend one node south to keep the junction with the narrowed south band.
 		{name = "east_outer", arm = "east", from = 52, to = 56, span = {-42, -4}},
 	},
@@ -117,7 +117,8 @@ return {
 		-- 270 turns its -X opening toward -z, the decumanus; the approach is paved.
 		{name = "vespasianum_east", id = "vespasianum", arm = "east", side = "+z", at = 15, rotation = 270},
 		{name = "theatre", id = "theatre", arm = "west", side = "-z", at = 10, rotation = 180},
-		{name = "bath", id = "bath", arm = "south", side = "-x", at = 7, rotation = 180},
+		-- Align the bath entrance with the south ring across the cardo (#469).
+		{name = "bath", id = "bath", arm = "south", side = "-x", at = 8, rotation = 180},
 		-- Hippodrome (issue #353) in the north-west interior; its long-side portico
 		-- (rotation 180) opens +z onto ring_north_outer. Its east edge meets the
 		-- west ring and its south edge meets the west_outer road.

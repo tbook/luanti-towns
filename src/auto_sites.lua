@@ -78,8 +78,8 @@ M.SALT = "towns.auto_sites.v" .. M.HASH_VERSION
 -- reasoning, not measured; change these constants after playtests.
 M.CANDIDATES = 1
 M.LATTICE_CANDIDATES = 9
--- #462: 170 leaves the palace-expanded max_rect one mapchunk inside the cell.
-M.LATTICE_SPACING = 170     -- lattice offsets are {-SPACING, 0, +SPACING} from the cell middle
+-- The palace-expanded southern extent requires room for the full reservation and jitter.
+M.LATTICE_SPACING = 160     -- lattice offsets are {-SPACING, 0, +SPACING} from the cell middle
 M.LATTICE_JITTER = 6        -- seeded +/- jitter added to each lattice offset
 M.PURPOSE = {
 	JITTER_X = "center-jitter-x",               -- legacy (N = 1) centre jitter
@@ -202,7 +202,7 @@ function M.new(env, opts)
 		for iz = -1, 1 do
 			for ix = -1, 1 do offsets[#offsets + 1] = {ix * M.LATTICE_SPACING, iz * M.LATTICE_SPACING} end
 		end
-		-- Furthest an activation rect can reach outside its own cell (88 for the original measured basis).
+		-- Furthest an activation rect can reach outside its own cell.
 		pad = math.max(0, -(M.HALF - reach + act.x1), -(M.HALF - reach + act.z1),
 			M.HALF + reach + act.x2 - (M.CELL - 1), M.HALF + reach + act.z2 - (M.CELL - 1))
 	end

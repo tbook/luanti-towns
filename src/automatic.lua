@@ -31,7 +31,8 @@ return function(towns, core, vars)
 	-- Full inspections per cell (each costs 3-8 s of loading). UNCERTAIN: the PM start value; raise
 	-- only if playtests show the town rate below target.
 	local MAX_INSPECTIONS = 2
-	local sites = assert(dofile(towns.modpath .. "/src/auto_sites.lua").new(env, {candidates = CANDIDATES}))
+	local sites, sites_why = dofile(towns.modpath .. "/src/auto_sites.lua").new(env, {candidates = CANDIDATES})
+	if not sites then return disabled(sites_why) end
 	local state_mod = dofile(towns.modpath .. "/src/auto_state.lua")
 	local loader_mod = dofile(towns.modpath .. "/src/auto_loader.lua")
 	local function lookup(rect) return sites.lookup(seed, rect) end

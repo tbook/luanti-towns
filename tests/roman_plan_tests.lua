@@ -172,7 +172,7 @@ do
 		north = {-43, 34, 81, 38}, north_outer = {-91, 66, 81, 70},
 		south = {3, -47, 81, -43}, south_outer = {3, -79, 81, -75},
 		east = {38, -87, 42, 70}, west = {-43, 3, -39, 85},
-		west_outer = {-72, 3, -68, 40}, south_west = {-91, -71, -4, -67},
+		west_outer = {-72, 3, -68, 40}, south_west = {-91, -72, -4, -68},
 		east_outer = {67, -42, 71, -4},
 	}
 	for name, want in pairs(pins) do
@@ -209,6 +209,7 @@ eq(overlap(R.w, wa), false, "west band does not cross the west arm")
 -- directly beside the bath, and stops
 -- short of the bath's east (door) face.
 local bath = plan.sites.bath.rect
+eq(plan.sites.bath.entrance.z * 2, R.s.z1 + R.s.z2, "bath entrance aligns with the south ring centre")
 local cx0, cz0 = plan.center.x, plan.center.z
 for name, st in pairs(ring_streets) do
 	if name ~= "south_west" then
@@ -840,7 +841,7 @@ do
 		{"ring_south_inner_east", 12, -42, 37, -34}, {"ring_north_inner_west", -38, 25, -16, 33},
 		{"ring_west_inner_north", -38, 12, -30, 23}, {"ring_east_inner_north", 29, 13, 37, 23},
 		{"ring_south_outer_east", 53, -56, 81, -48}, {"ring_south_outer_inner_east", 53, -74, 81, -66},
-		{"west_outer_west", -81, 6, -73, 40}, {"south_west_outer", -91, -80, -7, -72},
+		{"west_outer_west", -81, 6, -73, 40}, {"south_west_outer", -91, -81, -7, -73},
 		{"east_amph_north", 73, 25, 81, 33}, {"east_outer_east", 72, -41, 80, -7},
 	}
 	eq(#origin.blocks, #block_pins, "block count matches the authored list")
@@ -1062,7 +1063,7 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 	pin(street.ring_south.rect, 3, -47, 81, -43, "ring_south spans to x 81")
 	pin(street.ring_south_outer.rect, 3, -79, 81, -75, "ring_south_outer spans to x 81")
 	pin(street.ring_west_outer.rect, -72, 3, -68, 40, "ring_west_outer")
-	pin(street.ring_south_west.rect, -91, -71, -4, -67, "ring_south_west")
+	pin(street.ring_south_west.rect, -91, -72, -4, -68, "ring_south_west")
 	pin(street.ring_east_outer.rect, 67, -42, 71, -4, "ring_east_outer")
 	local order = {}
 	for i, st in ipairs(p.streets) do order[st.name] = i end
