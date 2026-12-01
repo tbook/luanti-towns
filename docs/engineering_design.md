@@ -451,7 +451,10 @@ runs use the shared run schema from `planner.lua` (the one-node block edge row,
 facing the street or square it borders). The Roman planner derives its blocks
 from explicit rectangles in `roman_civic_plan.lua`, one catalog row depth
 deep, and its runs from the pavement along their edges. The north arm ends in a terminal landmark (issue #351), Temple of
-Jupiter behind a cobble forecourt, instead of an arch. The Roman boundary is the
+Jupiter behind a cobble forecourt, instead of an arch. The south arm ends at
+the inhabited Roman palace (#462), directly connected to the cardo without a
+forecourt. Its imported steps and 18 beds are preserved; ordinary building
+selection excludes it. The Roman boundary is the
 authored `main_rect` plus one compound rectangle around each terminal landmark
 (the box grown by `margin` on the three sides away from the forum); `plan.bounds`
 is their enclosing rectangle. A ring of nine

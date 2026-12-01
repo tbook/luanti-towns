@@ -1,5 +1,16 @@
 # Roman expansion layout (issue #221)
 
+Current layout update (#462): the southern arch is replaced by the inhabited
+62×52 palace at x -31..30, z -139..-88, rotation 180. The southern cardo
+extends to z -87 (length 72), directly meeting its portico without a forecourt.
+The palace compound is x -35..34, z -143..-88; total bounds are
+x -95..85, z -143..110. Existing neighborhoods and secondary streets stay in
+place. All 18 palace beds participate in resident initialization. North/south
+secondary-road exits are tracked in #464; independent elevations are deferred.
+Automatic reservations include the larger footprint; candidate lattice spacing
+is 170 nodes to retain the existing 80-node cell clearance.
+The original expansion specification below predates this update.
+
 Specification for the expanded Roman town: Jupiter, Vesta, the hippodrome,
 extended secondary roads and the new ordinary neighbourhoods. It is the
 reviewed geometry that #351, #352, #353 and #354 implement; those tickets

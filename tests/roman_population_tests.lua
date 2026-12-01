@@ -69,6 +69,7 @@ end
 
 -- The profile keeps ordinary content, tavern, well and jail only.
 local profile = planner.roman_profile(snapshot)
+eq(profile.content.roman_palace, nil, "palace never enters ordinary building selection")
 eq(profile.cathedral, nil, "Roman profile has no cathedral")
 eq(profile.castle, nil, "Roman profile has no castle")
 eq(profile.city_hall, nil, "Roman profile has no city hall")

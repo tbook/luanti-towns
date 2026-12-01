@@ -83,7 +83,7 @@
 -- Measured basis (2026-11-02; planner.plan over 200 seeds with the default landmark
 -- profile for medieval, and Roman; see docs/automatic_towns_probe_results.md):
 --   medieval plan.bounds relative to centre: x -132..132, z -132..132 (210x151, 151x210).
---   roman plan.bounds relative to centre:    x -95..85,   z -87..110  (181x198).
+--   roman plan.bounds relative to centre:    x -95..85,   z -143..110 (181x254; palace #462).
 --   PLAN_EXTENT is their union. A plan outside it is declined.
 
 local M = {}
@@ -104,7 +104,7 @@ M.CELL = 1024
 M.CELL_EDGE_CLEARANCE = M.CHUNKSIZE  -- one mapchunk from each cell edge
 
 -- Measured plan extents relative to the site centre (inclusive). See the header.
-M.PLAN_EXTENT = {x1 = -132, z1 = -132, x2 = 132, z2 = 132}
+M.PLAN_EXTENT = {x1 = -132, z1 = -143, x2 = 132, z2 = 132}
 
 -- Named finite caps. FROZEN (PROVISIONAL = false): frozen on the A12 evidence (the write-capable
 -- containment test passed and the PM accepted it, docs/automatic_towns_probe_results.md).
@@ -215,6 +215,8 @@ end
 -- Cell fit. The rect (relative to the centre, inclusive) must fit in the cell with
 -- `clearance` nodes between it and each cell edge. The centre may sit anywhere in the
 -- cell, so the larger side must fit in cell - 2 * clearance. excess is 0 when it fits.
+-- Jitter is symmetric around the cell midpoint; respect each edge individually
+-- because the palace makes the reservation asymmetric (#462).
 function M.fit(cell, rect, clearance)
 	local width = rect.x2 - rect.x1 + 1
 	local depth = rect.z2 - rect.z1 + 1
@@ -222,7 +224,10 @@ function M.fit(cell, rect, clearance)
 	local worst = math.max(width, depth)
 	return {
 		fits = worst <= usable, width = width, depth = depth, usable = usable,
-		excess = math.max(0, worst - usable), jitter = math.floor((usable - worst) / 2),
+		excess = math.max(0, worst - usable),
+		jitter = math.floor(math.min(cell / 2 + rect.x1 - clearance,
+			cell / 2 + rect.z1 - clearance, cell - 1 - clearance - cell / 2 - rect.x2,
+			cell - 1 - clearance - cell / 2 - rect.z2)),
 	}
 end
 

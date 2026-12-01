@@ -11,6 +11,7 @@ local expect = dofile(core.get_modpath('roman_check') .. '/expect.lua')
 -- errors: a check that raised for one landmark and rotation.
 local report = {placements = {}, nodes = 0, metadata = 0, inventory_slots = 0, mismatches = {}, errors = {}}
 local ground_samples = {
+ roman_palace = {{x=0,y=0,z=0},"mcl_core:dirt_with_grass"},
  arch = {{x=0,y=0,z=0},'mcl_core:dirt_with_grass'},
  -- Temple: the Y=0 terrain row is the datum (#134); the quartz platform starts at Y=1.
  temple = {{x=0,y=0,z=0},'mcl_core:dirt_with_grass'},
@@ -39,7 +40,7 @@ local function run()
   for ri, rotation in ipairs({0,90,180,270}) do
    local okr, errr = pcall(function()
    local ground = 100
-   local pos = {x = index * 300, y = ground - entry.ground_offset, z = ri * 160}
+   local pos = {x = index * 300, y = ground - (entry.ground_offset or 0), z = ri * 160}
    local shape = geometry.place(entry, pos, rotation)
    local reference = vector.add(pos, {x = 120, y = 0, z = 0})
    -- Load the full capture (including basement), plus a flat exterior apron.
@@ -74,7 +75,7 @@ local function run()
    assert(initialized.ok, id .. ' initialization: ' .. setup.format(initialized)
     .. ' ' .. core.write_json(initialized.unhandled))
    -- Constructors must retain all captured fields and inventory item metadata.
-   for _, saved in ipairs(data.metadata) do
+   for _, saved in ipairs(data.metadata or {}) do
     local p = vector.add(pos, schematic.rotate_offset(source.size, saved.offset, rotation))
     local meta = core.get_meta(p)
     for key, value in pairs(saved.fields or {}) do
@@ -133,6 +134,9 @@ local function run()
     end
    end
    local beds = residents.enumerate({structure}, residents.core_env(core))
+   if id == "roman_palace" then
+    assert(beds.count == 18 and #beds.skipped == 0, "palace must have 18 usable beds")
+   end
    report.placements[#report.placements+1] = {
     id=id,rotation=rotation,origin=pos,ground_y=ground,entrance=shape.entrance,
     front=shape.front,entrance_node=entrance,floor=floor,

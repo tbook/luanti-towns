@@ -305,7 +305,30 @@ core.register_on_mods_loaded(function() core.after(0, function()
        check(text:find('Beds:', 1, true) ~= nil and text:find('Residents:', 1, true) ~= nil, 'report has beds and residents')
        check(text:find('Nothing was changed', 1, true) == nil, 'success report does not claim nothing changed')
       end
-      return verify(result, msg)
+      -- Rural residents can already be static in this player-free probe. Load
+      -- their boxes as well as the city before inspecting live entities.
+      local summary = built and built[1]
+      local structures = summary and summary.town and summary.town.structures
+      if not structures or #structures == 0 then return verify(result, msg) end
+      local lo, hi = vector.new(structures[1].min), vector.new(structures[1].max)
+      for _, st in ipairs(structures) do
+       for _, axis in ipairs({"x", "y", "z"}) do
+        lo[axis], hi[axis] = math.min(lo[axis], st.min[axis]), math.max(hi[axis], st.max[axis])
+       end
+      end
+      lo, hi = vector.subtract(lo, 16), vector.add(hi, 16)
+      return original_emerge_area(lo, hi, function(_, action, remaining)
+       if remaining > 0 then return end
+       check(action ~= core.EMERGE_CANCELLED and action ~= core.EMERGE_ERRORED, "resident inspection emerge succeeded")
+       for x=math.floor(lo.x/16),math.floor(hi.x/16) do
+        for y=math.floor(lo.y/16),math.floor(hi.y/16) do
+         for z=math.floor(lo.z/16),math.floor(hi.z/16) do
+          core.forceload_block({x=x*16,y=y*16,z=z*16}, true)
+         end
+        end
+       end
+       core.after(3, function() verify(result, msg) end)
+      end)
      end
      return complete_when_idle()
     end)
@@ -776,7 +799,8 @@ core.register_on_mods_loaded(function() core.after(0, function()
       local want = s.data[z * s.size.x * s.size.y + y * s.size.x + x + 1]
       local p = vector.add(b.min, towns.schematic.rotate_offset(s.size, {x = x, y = y, z = z}, b.rotation))
       local have = core.get_node(p).name
-      local expected = want.name
+      local expected = (b.swaps and b.swaps[want.name]) or want.name
+      expected = towns.schematic.turn_armchair(expected, b.rotation / 90)
       -- Placement repairs wall connection names after rotation (#166).
       -- Compare with that intended connected variant, not the captured name.
       if core.get_item_group(expected, 'wall') > 0 then
@@ -789,7 +813,17 @@ core.register_on_mods_loaded(function() core.after(0, function()
        end)
       end
       compared = compared + 1
-      if have ~= expected then
+      -- Normal simulation continues during asynchronous construction: grass
+      -- decays under opaque floors or spreads to exposed dirt; crops grow.
+      local grass_decay = expected == "mcl_core:dirt_with_grass" and have == "mcl_core:dirt"
+       and core.get_item_group(core.get_node(vector.offset(p,0,1,0)).name, "opaque") > 0
+      local grass_growth = expected == "mcl_core:dirt" and have == "mcl_core:dirt_with_grass"
+       and core.get_item_group(core.get_node(vector.offset(p,0,1,0)).name, "opaque") == 0
+      local crop, stage = expected:match("^(mcl_farming:%a+)_(%d+)$")
+      local actual_crop, actual_stage = have:match("^(mcl_farming:%a+)_(%d+)$")
+      local crop_growth = crop and crop == actual_crop and tonumber(actual_stage) >= tonumber(stage)
+       and core.get_item_group(expected, "plant") > 0 and core.get_item_group(have, "plant") > 0
+      if have ~= expected and not grass_decay and not grass_growth and not crop_growth then
        mismatches = mismatches + 1
        if #mismatch_samples < 12 then mismatch_samples[#mismatch_samples+1] = {id=b.id,have=have,want=expected,pos=p} end
       end
@@ -1009,6 +1043,9 @@ core.register_on_mods_loaded(function() core.after(0, function()
        local sum = beds.by_structure[i]
        local row = {id = b.id, kind = b.kind, path = entry.path, schematic_beds = n, valid = sum.valid, skipped = sum.skipped}
        per[#per + 1] = row
+       if b.id == "roman_palace" then
+        check(sum.valid == 18 and sum.skipped == 0, "palace has 18 usable resident beds")
+       end
        expected_pairs = expected_pairs + n
        if sum.valid + sum.skipped ~= n then
         mismatch = mismatch + 1
@@ -1095,6 +1132,12 @@ core.register_on_mods_loaded(function() core.after(0, function()
         used[core.pos_to_string(b.pos)] = true
         -- The villager's own validate_bed/take_bed rule: within 2 of the node.
         if vector.distance(le.object:get_pos(), b.pos) > 4 then bad = bad + 1 end
+       end
+      end
+      report.missing_residents = {}
+      for _, bed in ipairs(beds.beds) do
+       if not used[core.pos_to_string(bed.pos)] then
+        report.missing_residents[#report.missing_residents + 1] = {id=bed.id,kind=bed.kind,pos=bed.pos}
        end
       end
       check(bad == 0, 'each villager owns exactly one valid bed and the bed meta agrees (' .. bad .. ' bad)')

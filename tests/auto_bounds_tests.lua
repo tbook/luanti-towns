@@ -117,6 +117,9 @@ eq(fit.excess, 1, "excess is the width over the usable span")
 fit = ab.fit(1024, {x1 = -100, z1 = -100, x2 = 100, z2 = 100}, 80)
 eq(fit.jitter, 331, "centre jitter is half the slack (864 - 201 = 663, floored to 331)")
 
+fit = ab.fit(1024, {x1 = -110, z1 = -100, x2 = 100, z2 = 100}, 80)
+eq(fit.jitter, 322, "asymmetric reservation keeps midpoint jitter inside every edge")
+
 -- Default config: constants read from their owning modules.
 local cfg = ab.default_config()
 eq(cfg.cut_fill_margin, 8, "cut/fill margin")
@@ -453,6 +456,8 @@ else
 	eq(lenv.village_reach, 178, "measured village reach (LV 668c5fc)")
 	eq(lenv.max_rect.x2, 245, "measured max rect east edge (LV 668c5fc)")
 	eq(lenv.fit.fits, true, "measured 1,024 cell fit (LV 668c5fc)")
+	eq(dofile("src/auto_sites.lua").new(lenv, {candidates = 9}) ~= nil, true,
+		"production candidate lattice fits palace-expanded town reservations")
 	local production = dofile("src/auto_environment.lua")
 	local runtime = production({modpath = ".", catalog = catalog}, minetest,
 		{schematic_table = lv.assets.village}, {terrain = {volume = lv.volume.terrain, boundary_volume = lv.volume.boundary}})

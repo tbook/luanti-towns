@@ -344,7 +344,7 @@ terraforming to verify that invariant.
 Farm `f01`: rect `x 1000..1006, z -1870..-1862` (rotation 90 of a 9 x 7
 footprint), ground 61: `plan = {{name = "farm", pos = {x = 1000, y = 61, z =
 -1870}, rotat = "90"}}`, `opts = {schematic_table = {{name = "farm", hwidth = 9,
-hdepth = 7, hheight = 8}}, protected = {{x0 = 905, z0 = -2087, x1 = 1085, z1 =
+hdepth = 7, hheight = 8}}, protected = {{x0 = 905, z0 = -2143, x1 = 1085, z1 =
 -1890, margin = 6}}}`.
 
 ## 7. Integration
@@ -492,9 +492,9 @@ omissions and never fail the command.
 ## 9. Worked example
 
 Fixture: `tests/outskirts_fixture.lua`. Roman town, seed 8, centre `(1000,
--2000)`, urban ground 62, `plan.bounds x 905..1085, z -2087..-1890`; protected
-rectangle `{x0 = 905, z0 = -2087, x1 = 1085, z1 = -1890, margin = 6}`, i.e.
-`x 901..1089, z -2091..-1884`.
+-2000)`, urban ground 62, `plan.bounds x 905..1085, z -2143..-1890`; protected
+rectangle `{x0 = 905, z0 = -2143, x1 = 1085, z1 = -1890, margin = 6}`, i.e.
+`x 899..1091, z -2149..-1884`.
 
 | | `f01` farm | `h01` hut |
 | --- | --- | --- |

@@ -1,8 +1,8 @@
 # Issue 439: Roman palace import
 
 Imports the Roman palace from TownsWorkshop as a catalog template
-(`roman_palace`). This is an import only: the entry has no `role`, so no
-planner, town type or outskirts asset selects it, and nothing places it.
+(`roman_palace`). Since #462 it has role `landmark` and the Roman civic plan
+places it opposite Jupiter. The importer itself only captures the building.
 
 ## Result
 
@@ -22,8 +22,8 @@ The ticket's approximate box, (307, 7, 497) to (371, 30, 554), is wider than
 the real structure. A survey with a 16-node margin found nothing else
 non-natural within 16 nodes of the palace.
 
-Service and bed nodes present in the workshop, recorded for later role work
-(none are placed or used yet): 18 beds (36 half nodes, four colours), 10 single
+Service and bed nodes captured from the workshop (placed by #462): 18 beds
+(36 half nodes, four colours), 10 single
 chests and 7 double chests, 2 furnaces, 2 jukeboxes, 1 smoker, 3 armor stands,
 3 crafting tables, 1 fletching table, 1 smithing table, 1 grindstone and 1
 lectern. The exporter's `.lua` lists every node name the template needs,
@@ -77,6 +77,6 @@ Luanti caches templates, so reload the game before inspecting the new file.
 
 - Nothing is needed to import. The catalog entry and schematic are in the
   repo.
-- Placing or using the palace is a separate ticket. It needs a `role` (and
-  possibly `excluded_resident_beds`) in `tools/workshop_export/buildings.json`,
-  a re-export with `import.py`, and a decision on the front and entrance above.
+- #462 places it as a fixed civic landmark, with all 18 beds available to
+  residents. Both exporter configurations and the generated catalog/manifest
+  retain its landmark role; it is excluded from ordinary building selection.

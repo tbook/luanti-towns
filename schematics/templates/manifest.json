@@ -2222,7 +2222,8 @@
       "verified_nodes": 48360,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "a4635e1778409cdaa64a895f0e235ec7a90cc039929d7ba73036eba266f44439"
+      "snapshot_sha256": "a4635e1778409cdaa64a895f0e235ec7a90cc039929d7ba73036eba266f44439",
+      "role": "landmark"
     }
   ],
   "runtime_validation": {

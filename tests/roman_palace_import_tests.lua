@@ -1,5 +1,5 @@
 -- Roman palace import (#439): the palace is catalogued from TownsWorkshop as an
--- import only. It has no role, so no planner or town type selects it, and its
+-- fixed civic landmark (#462), excluded from ordinary content. Its
 -- walk-in entrance is a clear opening in the north portico.
 local eq, catalog = ...
 local read_mts = dofile("tests/mts_reader.lua")
@@ -7,7 +7,7 @@ local entry = catalog.get("roman_palace")
 eq(entry ~= nil, true, "roman palace is catalogued")
 if not entry then return end
 
-eq(entry.role, nil, "roman palace has no role (import only, never selected by a planner)")
+eq(entry.role, "landmark", "palace is a fixed civic landmark")
 eq(entry.size.x, 62, "palace width")
 eq(entry.size.y, 15, "palace height (ground row to roof)")
 eq(entry.size.z, 52, "palace depth")

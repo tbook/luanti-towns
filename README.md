@@ -33,7 +33,7 @@ per valid bed.
 `/towns_generate roman [seed]` builds the first-version Roman town through
 the same search, build, node setup and resident stages. Its civic layout is
 authored in `src/roman_civic_plan.lua`: a forum square with a central bell fountain, arches at the
-ends of the southern cardo and the two decumanus streets, the Temple of Jupiter
+ends of the two decumanus streets, an inhabited palace at the south end of the cardo, the Temple of Jupiter
 at the north end of the cardo behind a paved forecourt, the Temple of Vesta on the forum's
 south edge, east of the cardo, opening onto the square, a temple on each side of the north
 street, an amphitheatre, a theatre, a bath, three domus monuments and a
