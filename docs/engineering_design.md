@@ -461,9 +461,16 @@ is their enclosing rectangle. A ring of nine
 secondary bands (issue #164; the outer north and south bands were added in
 issue #202; west_outer, south_west and east_outer in issue #353) surrounds the forum: the north and north-outer bands cross the cardo
 and the east and west bands, the east arm crosses the east band, the south and
-south-outer bands run across the east band, its south and west bands end beside
-their arms (as do west_outer, south_west and east_outer), and only south_west
-enters the south-west bath quadrant, two rows south of the bath. Three insulae (issue #202)
+south-outer bands run across the east band. The west and west_outer bands cross
+the western decumanus and end against the bath’s north edge (#470); south,
+south_west and east_outer meet their arms at T-junctions. The theatre stands
+against the forum’s west side, with its cavea entrance still facing the
+decumanus. The former west_forum_south block is occupied by the theatre;
+Three blocks face the new bath roads: west_bath_east and west_bath_middle
+also face the decumanus, while west_bath_west stops south of the arch. The
+six-node frontage between the theatre and bath is too short for ordinary
+buildings. The south_west band runs
+along the bath’s south edge. Three insulae (issue #202)
 stand flush against the inner north and south bands on their outer side.
 The imported basilica (issue #217) replaces the domus nearest the forum: it
 stands on the south side of the east arm, inside the ring, rotated so its

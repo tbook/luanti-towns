@@ -69,11 +69,11 @@ end
 -- Arms: the theatre and amphitheater differ, and the bath uses the south arm.
 eq(plan.sites.theatre.arm, "west", "theatre on the west arm")
 -- Theatre (#213): turned 180 so the cavea's back gap (file z=1, one cell in from the
--- back wall at z=0) faces the street; the footprint is unchanged.
+-- back wall at z=0) faces the street; the entrance remains on the decumanus after the move to the forum (#470).
 eq(plan.sites.theatre.rotation, 180, "theatre rotation 180 (cavea side toward the street)")
-eq(plan.sites.theatre.rect.x1 == 54 and plan.sites.theatre.rect.z1 == -67
-	and plan.sites.theatre.rect.x2 == 74 and plan.sites.theatre.rect.z2 == -54, true, "theatre rect at origin plan")
-eq(plan.sites.theatre.entrance.x == 64 and plan.sites.theatre.entrance.z == -55, true, "theatre entrance one cell inside the street edge")
+eq(plan.sites.theatre.rect.x1 == 64 and plan.sites.theatre.rect.z1 == -67
+	and plan.sites.theatre.rect.x2 == 84 and plan.sites.theatre.rect.z2 == -54, true, "theatre rect at origin plan")
+eq(plan.sites.theatre.entrance.x == 74 and plan.sites.theatre.entrance.z == -55, true, "theatre entrance one cell inside the street edge")
 eq(plan.sites.amphitheater.arm, "east", "amphitheater on the east arm, outside the ring")
 eq(plan.sites.bath.arm, "south", "bath on the south arm")
 for _, name in ipairs({"temple_east", "temple_west"}) do
@@ -122,9 +122,9 @@ end
 -- bands cross the cardo, the north and north_outer bands cross the east and
 -- west bands, the east arm crosses the east band, and (#353) the south and
 -- south_outer bands run on across the east band. Abutments (touching, no
--- overlap): the south and west bands end beside their arms (T-junctions), as
--- do the new west_outer, south_west and east_outer bands, and east_outer ends
--- against the south band.
+-- overlap): south, south_west and east_outer meet their arms at T-junctions,
+-- and east_outer ends against the south band. Both western bands cross the
+-- decumanus to reach the bath (#470).
 local function abuts(a, b)
 	if overlap(a, b) then return false end
 	local side_x = a.x2 + 1 == b.x1 or b.x2 + 1 == a.x1
@@ -136,14 +136,15 @@ end
 local crossings = {
 	["cardo_north/ring_north"] = true, ["cardo_north/ring_north_outer"] = true,
 	["decumanus_east/ring_east"] = true,
-	["ring_north/ring_east"] = true, ["ring_north/ring_west"] = true,
+	["ring_north/ring_east"] = true, ["ring_north/ring_west"] = true, ["decumanus_west/ring_west"] = true,
+	["decumanus_west/ring_west_outer"] = true,
 	["ring_north_outer/ring_east"] = true, ["ring_north_outer/ring_west"] = true,
 	["ring_south/ring_east"] = true, ["ring_south_outer/ring_east"] = true,
 }
 local abutments = {
-	["cardo_south/ring_south"] = true, ["decumanus_west/ring_west"] = true,
+	["cardo_south/ring_south"] = true,
 	["cardo_south/ring_south_outer"] = true,
-	["cardo_south/ring_south_west"] = true, ["decumanus_west/ring_west_outer"] = true,
+	["cardo_south/ring_south_west"] = true,
 	["decumanus_east/ring_east_outer"] = true, ["ring_south/ring_east_outer"] = true,
 }
 for i = 1, #plan.streets do for j = i + 1, #plan.streets do
@@ -171,8 +172,8 @@ do
 	local pins = {
 		north = {-43, 34, 81, 38}, north_outer = {-91, 66, 81, 70},
 		south = {3, -47, 81, -43}, south_outer = {3, -79, 81, -75},
-		east = {38, -87, 42, 70}, west = {-43, 3, -39, 85},
-		west_outer = {-72, 3, -68, 40}, south_west = {-91, -72, -4, -68},
+		east = {38, -87, 42, 70}, west = {-43, -23, -39, 85},
+		west_outer = {-72, -23, -68, 40}, south_west = {-91, -72, -4, -68},
 		east_outer = {67, -42, 71, -4},
 	}
 	for name, want in pairs(pins) do
@@ -196,23 +197,22 @@ for _, arm in ipairs({"north", "east"}) do
 	eq(beyond, true, arm .. " arm continues past the ring")
 	eq(overlap(a, band), true, arm .. " arm crosses its ring band")
 end
--- T-junctions: south and west bands abut their arm's side and do not cross it.
+-- The south band abuts its arm; the west band crosses its arm (#470).
 local sa, wa = arm_streets.south.rect, arm_streets.west.rect
 eq(R.s.x1, sa.x2 + 1, "south band starts beside the south arm")
 eq(R.s.z1 >= sa.z1 and R.s.z2 <= sa.z2, true, "south band meets the south arm")
 eq(overlap(R.s, sa), false, "south band does not cross the south arm")
-eq(R.w.z1, wa.z2 + 1, "west band starts beside the west arm")
+eq(R.w.z1, plan.sites.bath.rect.z2 + 1, "west band reaches the bath")
 eq(R.w.x1 >= wa.x1 and R.w.x2 <= wa.x2, true, "west band meets the west arm")
-eq(overlap(R.w, wa), false, "west band does not cross the west arm")
--- The bath quadrant (south-west): every band but south_west keeps 3 nodes
--- clear of the bath and stays out of the quadrant. ring_south_west (#353) runs
--- directly beside the bath, and stops
--- short of the bath's east (door) face.
+eq(overlap(R.w, wa), true, "west band crosses the west arm")
+-- The western bands meet the bath on the north (#470); south_west meets it
+-- on the south (#353), stopping short of the east (door) face. Other bands
+-- keep three nodes clear.
 local bath = plan.sites.bath.rect
 eq(plan.sites.bath.entrance.z * 2, R.s.z1 + R.s.z2, "bath entrance aligns with the south ring centre")
 local cx0, cz0 = plan.center.x, plan.center.z
 for name, st in pairs(ring_streets) do
-	if name ~= "south_west" then
+	if name ~= "south_west" and name ~= "west" and name ~= "west_outer" then
 		eq(overlap(st.rect, {x1 = bath.x1 - 3, z1 = bath.z1 - 3, x2 = bath.x2 + 3, z2 = bath.z2 + 3}), false,
 			"ring " .. name .. " keeps 3 nodes clear of the bath")
 		eq(st.rect.x2 >= cx0 - 3 or st.rect.z2 >= cz0 - 3, true, "ring " .. name .. " is outside the south-west quadrant")
@@ -460,15 +460,16 @@ for _, b in ipairs(plan.blocks) do
 		eq(faces, true, b.name .. " has frontage facing the ring")
 	end
 end
-eq(#ring_blocks, 15, "fifteen ring-relative blocks after north exit split")
+eq(#ring_blocks, 18, "eighteen ring-relative blocks including bath roads")
 -- Issue #354: ten ring blocks follow the earlier blocks (northwest split by #464).
-local ring_sides = {"-z", "+z", "+z", "+z", "+x", "+z", "-z", "+x", "-x", "-z", "+z", "-x", "-z", "-z", "+x"}
+local ring_sides = {"-z", "+z", "+z", "+z", "+x", "+z", "-z", "+x", "-x", "-z", "+z", "-x", "-z", "-z", "+x", "-x", "+x", "-x"}
 for i, want in ipairs(ring_sides) do
 	eq(ring_blocks[i] and ring_blocks[i].side, want, "ring block " .. i .. " uses the expected side")
 end
 -- Issue #352: Vesta takes the south forum edge, so block south_east_inner's
--- forum run is gone and the forum keeps three runs (east and west edges).
-eq(forum_runs >= 3, true, "forum edges carry frontage")
+-- forum run is gone. The theatre (#470) replaces the southwest run too,
+-- leaving two runs on the east and west edges.
+eq(forum_runs >= 2, true, "forum edges carry frontage")
 local forum_sides = {}
 for _, f in ipairs(plan.frontage) do if f.square then forum_sides[f.side] = true end end
 eq(forum_sides["-x"] and forum_sides["+x"], true, "east and west forum edges carry frontage")
@@ -832,8 +833,8 @@ do
 	end
 	local block_pins = {
 		{"east_forum_north", 15, 3, 29, 11},
-		{"south_east_inner", 3, -41, 11, -27}, {"west_forum_south", -25, -12, -16, -4},
-		{"west_end_south", -74, -12, -47, -4}, {"west_forum_north", -38, 3, -16, 11},
+		{"south_east_inner", 3, -41, 11, -27},
+		{"west_forum_north", -38, 3, -16, 11},
 		{"ring_north_inner_east", 15, 25, 37, 33},
 		{"outer_north_east", 10, 71, 81, 79}, {"outer_north_west", -91, 71, -45, 79}, {"outer_north_west_east", -38, 71, -11, 79},
 		{"ring_east_outer_south", 43, -74, 51, -48},
@@ -843,6 +844,9 @@ do
 		{"ring_south_outer_east", 53, -56, 81, -48}, {"ring_south_outer_inner_east", 53, -74, 81, -66},
 		{"west_outer_west", -81, 6, -73, 40}, {"south_west_outer", -91, -81, -7, -73},
 		{"east_amph_north", 73, 25, 81, 33}, {"east_outer_east", 72, -41, 80, -7},
+		{"west_bath_east", -52, -23, -44, -4},
+		{"west_bath_middle", -67, -23, -59, -4},
+		{"west_bath_west", -81, -23, -73, -7},
 	}
 	eq(#origin.blocks, #block_pins, "block count matches the authored list")
 	local by_name = {}
@@ -1057,12 +1061,19 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 	end
 	eq(n_seen, n_paved, "all pavement is one connected network" .. at)
 
+	-- #470: the theatre meets the forum; both western roads end at the bath.
+	eq(p.sites.theatre.rect.x2 + 1, p.sites.forum.rect.x1, "theatre meets forum" .. at)
+	for _, name in ipairs({"ring_west", "ring_west_outer"}) do
+		eq(street[name].rect.z1, p.sites.bath.rect.z2 + 1, name .. " reaches bath" .. at)
+		eq(overlap(street[name].rect, street.decumanus_west.rect), true, name .. " crosses decumanus" .. at)
+	end
+
 	-- Band extensions and additions.
 	pin(street.ring_north.rect, -43, 34, 81, 38, "ring_north spans to x 81")
 	pin(street.ring_north_outer.rect, -91, 66, 81, 70, "ring_north_outer spans -91..81")
 	pin(street.ring_south.rect, 3, -47, 81, -43, "ring_south spans to x 81")
 	pin(street.ring_south_outer.rect, 3, -79, 81, -75, "ring_south_outer spans to x 81")
-	pin(street.ring_west_outer.rect, -72, 3, -68, 40, "ring_west_outer")
+	pin(street.ring_west_outer.rect, -72, -23, -68, 40, "ring_west_outer")
 	pin(street.ring_south_west.rect, -91, -72, -4, -68, "ring_south_west")
 	pin(street.ring_east_outer.rect, 67, -42, 71, -4, "ring_east_outer")
 	local order = {}
