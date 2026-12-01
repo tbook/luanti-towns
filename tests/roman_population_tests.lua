@@ -29,6 +29,21 @@ eq(fountain.at(2, 2, 2), "mcl_core:diorite_smooth", "bell is enclosed above")
 eq(fountain.at(2, 3, 2), "mcl_core:water_source", "fountain has a water source")
 for _, center in ipairs({{x = 0, z = 0}, {x = -130, z = 77}}) do
 	local p = plan_at(center.x, center.z, 1)
+	-- #470: the bath-road blocks support actual ordinary buildings.
+	local bath_blocks = {}
+	for _, b in ipairs(p.blocks) do
+		if b.name:match("^west_bath_") then bath_blocks[b.id] = {name = b.name, count = 0} end
+	end
+	local block_count = 0
+	for _, b in ipairs(p.content.buildings) do
+		local entry = bath_blocks[p.frontage[b.frontage].block]
+		if entry then entry.count = entry.count + 1 end
+	end
+	for _, entry in pairs(bath_blocks) do
+		block_count = block_count + 1
+		eq(entry.count > 0, true, entry.name .. " contains ordinary buildings")
+	end
+	eq(block_count, 3, "three populated bath-road blocks")
 	local found
 	for _, o in ipairs(p.objects) do if o.id == "roman_fountain" then
 		eq(found, nil, "only one Roman fountain")
@@ -187,8 +202,12 @@ local function check_population(plan, tag)
 	for _, name in ipairs(NEW_DISTRICTS) do
 		eq((counts[name] or 0) >= 1, true, tag .. " district " .. name .. " has buildings")
 	end
+	local service_blocks = {}
+	for _, s in ipairs(plan.reservations.services) do service_blocks[s.block] = true end
 	for _, b in ipairs(plan.blocks) do
-		eq((counts[b.name] or 0) >= 1, true, tag .. " block " .. b.name .. " is used")
+		-- A tavern can fill a bath-road block, leaving no ordinary building room.
+		eq((counts[b.name] or 0) >= 1 or (b.name:match("^west_bath_") ~= nil and service_blocks[b.id] == true), true,
+			tag .. " block " .. b.name .. " contains ordinary buildings or a service")
 	end
 	-- Every new district's door approaches are connected pavement.
 	for _, b in ipairs(plan.content.buildings) do

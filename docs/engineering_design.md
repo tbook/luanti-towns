@@ -466,7 +466,10 @@ the western decumanus and end against the bath’s north edge (#470); south,
 south_west and east_outer meet their arms at T-junctions. The theatre stands
 against the forum’s west side, with its cavea entrance still facing the
 decumanus. The former west_forum_south block is occupied by the theatre;
-west_end_south fits between the two western roads. The south_west band runs
+Three blocks face the new bath roads: west_bath_east and west_bath_middle
+also face the decumanus, while west_bath_west stops south of the arch. The
+six-node frontage between the theatre and bath is too short for ordinary
+buildings. The south_west band runs
 along the bath’s south edge. Three insulae (issue #202)
 stand flush against the inner north and south bands on their outer side.
 The imported basilica (issue #217) replaces the domus nearest the forum: it

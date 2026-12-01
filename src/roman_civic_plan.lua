@@ -144,7 +144,6 @@ return {
 	blocks = {
 		{name = "east_forum_north", arm = "east", side = "+z", from = 0, to = 14},
 		{name = "south_east_inner", arm = "south", side = "+x", from = 11, to = 25},
-		{name = "west_end_south", arm = "west", side = "-z", from = 28, to = 51},
 		{name = "west_forum_north", arm = "west", side = "+z", from = 0, to = 22},
 		{name = "ring_north_inner_east", ring = "north", side = "inner", from = 15, to = 37},
 		{name = "outer_north_east", ring = "north_outer", side = "outer", from = 10, to = 81},
@@ -164,5 +163,11 @@ return {
 		{name = "south_west_outer", ring = "south_west", side = "outer", from = -91, to = -7},
 		{name = "east_amph_north", ring = "north", side = "inner", from = 73, to = 81},
 		{name = "east_outer_east", ring = "east_outer", side = "outer", from = -41, to = -7},
+		-- #470: develop both sides of west_outer and the west side of west.
+		-- The two interior blocks also face the decumanus; leave the arch clear.
+		-- East of west, the theatre leaves only six nodes before the bath.
+		{name = "west_bath_east", ring = "west", side = "outer", from = -23, to = -4},
+		{name = "west_bath_middle", ring = "west_outer", side = "inner", from = -23, to = -4},
+		{name = "west_bath_west", ring = "west_outer", side = "outer", from = -23, to = -7},
 	},
 }

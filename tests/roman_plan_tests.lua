@@ -460,9 +460,9 @@ for _, b in ipairs(plan.blocks) do
 		eq(faces, true, b.name .. " has frontage facing the ring")
 	end
 end
-eq(#ring_blocks, 15, "fifteen ring-relative blocks after north exit split")
+eq(#ring_blocks, 18, "eighteen ring-relative blocks including bath roads")
 -- Issue #354: ten ring blocks follow the earlier blocks (northwest split by #464).
-local ring_sides = {"-z", "+z", "+z", "+z", "+x", "+z", "-z", "+x", "-x", "-z", "+z", "-x", "-z", "-z", "+x"}
+local ring_sides = {"-z", "+z", "+z", "+z", "+x", "+z", "-z", "+x", "-x", "-z", "+z", "-x", "-z", "-z", "+x", "-x", "+x", "-x"}
 for i, want in ipairs(ring_sides) do
 	eq(ring_blocks[i] and ring_blocks[i].side, want, "ring block " .. i .. " uses the expected side")
 end
@@ -834,7 +834,7 @@ do
 	local block_pins = {
 		{"east_forum_north", 15, 3, 29, 11},
 		{"south_east_inner", 3, -41, 11, -27},
-		{"west_end_south", -67, -12, -44, -4}, {"west_forum_north", -38, 3, -16, 11},
+		{"west_forum_north", -38, 3, -16, 11},
 		{"ring_north_inner_east", 15, 25, 37, 33},
 		{"outer_north_east", 10, 71, 81, 79}, {"outer_north_west", -91, 71, -45, 79}, {"outer_north_west_east", -38, 71, -11, 79},
 		{"ring_east_outer_south", 43, -74, 51, -48},
@@ -844,6 +844,9 @@ do
 		{"ring_south_outer_east", 53, -56, 81, -48}, {"ring_south_outer_inner_east", 53, -74, 81, -66},
 		{"west_outer_west", -81, 6, -73, 40}, {"south_west_outer", -91, -81, -7, -73},
 		{"east_amph_north", 73, 25, 81, 33}, {"east_outer_east", 72, -41, 80, -7},
+		{"west_bath_east", -52, -23, -44, -4},
+		{"west_bath_middle", -67, -23, -59, -4},
+		{"west_bath_west", -81, -23, -73, -7},
 	}
 	eq(#origin.blocks, #block_pins, "block count matches the authored list")
 	local by_name = {}
