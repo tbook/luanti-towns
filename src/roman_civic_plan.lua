@@ -66,10 +66,10 @@ return {
 	-- of its arm, and span = {lo, hi}, the compass extent across it (x for
 	-- north and south bands, z for east and west). The north bands cross the
 	-- cardo; the north and north_outer bands cross the east and west bands; the
-	-- south and south_outer bands run across the east band; the south and west
-	-- bands start beside the south and west arms (T-junctions), as do west_outer,
-	-- south_west and east_outer. south_west runs through the south-west quadrant
-	-- along the south edge of the bath, which no other band enters. Listed in street order.
+	-- south and south_outer bands run across the east band. The west and
+	-- west_outer bands cross the decumanus and reach the bath; south, south_west
+	-- and east_outer meet their arms at T-junctions. south_west runs along the
+	-- south edge of the bath. Listed in street order.
 	band_material = "mcl_core:gravel",
 	bands = {
 		{name = "north", arm = "north", from = 19, to = 23, span = {-43, 81}},
@@ -79,10 +79,11 @@ return {
 		-- #464: east reaches the south boundary; west reaches the north boundary.
 		-- These bypass the terminal landmarks using the existing secondary streets.
 		{name = "east", arm = "east", from = 23, to = 27, span = {-87, 70}},
-		{name = "west", arm = "west", from = 23, to = 27, span = {3, 85}},
-		-- Issue #353: T off the western decumanus ending at the hippodrome's south
-		-- side; T off the southern cardo beside the bath; link east of domus_3.
-		{name = "west_outer", arm = "west", from = 52, to = 56, span = {3, 40}},
+		-- #470: both western bands cross the decumanus and end at the bath.
+		{name = "west", arm = "west", from = 23, to = 27, span = {-23, 85}},
+		-- Issue #353: west_outer ends at the hippodrome’s south side;
+		-- south_west meets the southern cardo beside the bath; east_outer links domus_3.
+		{name = "west_outer", arm = "west", from = 52, to = 56, span = {-23, 40}},
 		{name = "south_west", arm = "south", from = 52, to = 56, span = {-91, -4}},
 		-- Extend one node south to keep the junction with the narrowed south band.
 		{name = "east_outer", arm = "east", from = 52, to = 56, span = {-42, -4}},
@@ -116,7 +117,8 @@ return {
 		-- beyond block east_forum_north (which keeps the forum-edge run). Rotation
 		-- 270 turns its -X opening toward -z, the decumanus; the approach is paved.
 		{name = "vespasianum_east", id = "vespasianum", arm = "east", side = "+z", at = 15, rotation = 270},
-		{name = "theatre", id = "theatre", arm = "west", side = "-z", at = 10, rotation = 180},
+		-- #470: meet the forum, freeing the western roads to reach the bath.
+		{name = "theatre", id = "theatre", arm = "west", side = "-z", at = 0, rotation = 180},
 		-- Align the bath entrance with the south ring across the cardo (#469).
 		{name = "bath", id = "bath", arm = "south", side = "-x", at = 8, rotation = 180},
 		-- Hippodrome (issue #353) in the north-west interior; its long-side portico
@@ -142,8 +144,7 @@ return {
 	blocks = {
 		{name = "east_forum_north", arm = "east", side = "+z", from = 0, to = 14},
 		{name = "south_east_inner", arm = "south", side = "+x", from = 11, to = 25},
-		{name = "west_forum_south", arm = "west", side = "-z", from = 0, to = 9},
-		{name = "west_end_south", arm = "west", side = "-z", from = 31, to = 58},
+		{name = "west_end_south", arm = "west", side = "-z", from = 28, to = 51},
 		{name = "west_forum_north", arm = "west", side = "+z", from = 0, to = 22},
 		{name = "ring_north_inner_east", ring = "north", side = "inner", from = 15, to = 37},
 		{name = "outer_north_east", ring = "north_outer", side = "outer", from = 10, to = 81},
