@@ -287,16 +287,17 @@ do
 end
 
 ------------------------------------------------------------------------
--- Dispenser: after_place_node without a placer
+-- All dispenser directions: after_place_node without a placer
 ------------------------------------------------------------------------
-do
+for _, name in ipairs({"mcl_dispensers:dispenser", "mcl_dispensers:dispenser_up",
+	"mcl_dispensers:dispenser_down"}) do
 	local E = new_engine()
-	E.register("mcl_dispensers:dispenser", {no_construct = true, after_place = true})
-	E.put({x = 1, y = 1, z = 1}, "mcl_dispensers:dispenser")
+	E.register(name, {no_construct = true, after_place = true})
+	E.put({x = 1, y = 1, z = 1}, name)
 	local r = ns.initialize({structure("jail", {x = 0, y = 0, z = 0}, {x = 5, y = 5, z = 5})},
 		env_for(E, nil), {})
 	eq(r.ok, true, "dispenser: ok")
-	eq(count_calls(E, "after_place:mcl_dispensers:dispenser@1,1,1:nil"), 1, "dispenser: no placer")
+	eq(count_calls(E, "after_place:" .. name .. "@1,1,1:nil"), 1, "dispenser: no placer")
 	eq(E.meta({x = 1, y = 1, z = 1}).fields.formspec, "dispenser", "dispenser: set up")
 end
 

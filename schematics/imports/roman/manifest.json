@@ -335,8 +335,8 @@
         "y": 21,
         "z": 11
       },
-      "snapshot_sha256": "f49aa63f63a1d0809a752296867dca9df78a1b77b8a91fcf6d6b2cea3642de7c",
-      "source_map_sha256": "ad0e465c3e614be3fba2209ba46917d1548118ebbd1e2efd771dd73befd05b0c",
+      "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9",
+      "source_map_sha256": "9c962e525cfa45dbbde0b8d09adc8344e0f8833c73a4d091f2e06a7b27a6bee6",
       "non_air_node_types": 6,
       "metadata_nodes": 0,
       "required_nodes": [
@@ -352,12 +352,12 @@
       "id": "amphitheater",
       "min": {
         "x": 270,
-        "y": 6,
+        "y": 7,
         "z": 350
       },
       "max": {
         "x": 298,
-        "y": 14,
+        "y": 19,
         "z": 378
       },
       "building_origin": {
@@ -372,13 +372,13 @@
       },
       "size": {
         "x": 29,
-        "y": 9,
+        "y": 13,
         "z": 29
       },
-      "snapshot_sha256": "f49aa63f63a1d0809a752296867dca9df78a1b77b8a91fcf6d6b2cea3642de7c",
-      "source_map_sha256": "ad0e465c3e614be3fba2209ba46917d1548118ebbd1e2efd771dd73befd05b0c",
-      "non_air_node_types": 49,
-      "metadata_nodes": 14,
+      "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9",
+      "source_map_sha256": "9c962e525cfa45dbbde0b8d09adc8344e0f8833c73a4d091f2e06a7b27a6bee6",
+      "non_air_node_types": 51,
+      "metadata_nodes": 15,
       "required_nodes": [
         "mcl_core:andesite",
         "mcl_core:coarse_dirt",
@@ -395,7 +395,11 @@
         "mcl_decor:armchair_red",
         "mcl_decor:armchair_white",
         "mcl_dispensers:dispenser",
+        "mcl_dispensers:dispenser_down",
         "mcl_doors:dark_oak_trapdoor",
+        "mcl_doors:iron_door_b_1",
+        "mcl_doors:iron_door_t_1",
+        "mcl_farming:hay_block",
         "mcl_fences:dark_oak_fence_gate",
         "mcl_flowers:tallgrass",
         "mcl_stairs:slab_stone",
@@ -403,6 +407,7 @@
         "mcl_stairs:stair_cobble_inner",
         "mcl_stairs:stair_deepslate_cobbled",
         "mcl_stairs:stair_deepslate_cobbled_inner",
+        "mcl_torches:torch",
         "mcl_torches:torch_wall",
         "mcl_walls:cobble_1",
         "mcl_walls:cobble_10",
@@ -416,19 +421,16 @@
         "mcl_walls:cobble_6",
         "mcl_walls:cobble_8",
         "mcl_walls:cobble_9",
-        "mesecons:wire_00100000_on",
-        "mesecons:wire_00110000_on",
-        "mesecons:wire_01010000_on",
-        "mesecons:wire_01100000_on",
-        "mesecons:wire_10010000_on",
-        "mesecons:wire_10100000_on",
-        "mesecons:wire_10101000_on",
-        "mesecons:wire_11000000_on",
+        "mesecons:wire_00000000_off",
+        "mesecons:wire_00010000_off",
+        "mesecons:wire_01000000_off",
+        "mesecons:wire_01010000_off",
+        "mesecons:wire_01100000_off",
+        "mesecons:wire_01110010_off",
+        "mesecons:wire_10010001_off",
+        "mesecons:wire_10100000_off",
         "mesecons_button:button_stone_off",
-        "mesecons_pistons:piston_pusher_sticky",
-        "mesecons_pistons:piston_sticky_on",
-        "mesecons_pistons:piston_up_pusher_sticky",
-        "mesecons_walllever:wall_lever_on"
+        "mesecons_walllever:wall_lever_off"
       ]
     },
     {
@@ -458,9 +460,9 @@
         "y": 11,
         "z": 12
       },
-      "snapshot_sha256": "f49aa63f63a1d0809a752296867dca9df78a1b77b8a91fcf6d6b2cea3642de7c",
-      "source_map_sha256": "ad0e465c3e614be3fba2209ba46917d1548118ebbd1e2efd771dd73befd05b0c",
-      "non_air_node_types": 22,
+      "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9",
+      "source_map_sha256": "9c962e525cfa45dbbde0b8d09adc8344e0f8833c73a4d091f2e06a7b27a6bee6",
+      "non_air_node_types": 23,
       "metadata_nodes": 4,
       "required_nodes": [
         "mcl_core:dirt",
@@ -472,6 +474,7 @@
         "mcl_doors:spruce_door_b_1",
         "mcl_doors:spruce_door_t_1",
         "mcl_doors:spruce_trapdoor_open",
+        "mcl_nether:quartz_block",
         "mcl_nether:quartz_chiseled",
         "mcl_nether:quartz_pillar",
         "mcl_nether:quartz_smooth",
@@ -514,10 +517,10 @@
         "y": 18,
         "z": 44
       },
-      "snapshot_sha256": "56f2d1cd687e4f7118d56310524a68029edffc55f79f43f0e8ea09c1530655f2",
-      "source_map_sha256": "10f6496d7b35276007dd0b731fe35f89fb359b6d1aaf74ef65fda27982d82320",
-      "non_air_node_types": 130,
-      "metadata_nodes": 295,
+      "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9",
+      "source_map_sha256": "9c962e525cfa45dbbde0b8d09adc8344e0f8833c73a4d091f2e06a7b27a6bee6",
+      "non_air_node_types": 129,
+      "metadata_nodes": 299,
       "required_nodes": [
         "living_villages:pulpit",
         "mcl_armor_stand:armor_stand",
@@ -531,6 +534,7 @@
         "mcl_colorblocks:glazed_terracotta_pillar_blue",
         "mcl_colorblocks:glazed_terracotta_pillar_red",
         "mcl_colorblocks:hardened_clay",
+        "mcl_colorblocks:hardened_clay_black",
         "mcl_colorblocks:hardened_clay_blue",
         "mcl_colorblocks:hardened_clay_brown",
         "mcl_colorblocks:hardened_clay_cyan",
@@ -586,7 +590,6 @@
         "mcl_flowers:lilac_top",
         "mcl_flowers:oxeye_daisy",
         "mcl_flowers:poppy",
-        "mcl_flowers:tallgrass",
         "mcl_flowers:tulip_orange",
         "mcl_flowers:tulip_pink",
         "mcl_flowers:tulip_red",
@@ -603,8 +606,6 @@
         "mcl_stairs:slab_concrete_blue_top",
         "mcl_stairs:slab_concrete_silver_double",
         "mcl_stairs:slab_concrete_silver_top",
-        "mcl_stairs:slab_copper_cut",
-        "mcl_stairs:slab_copper_cut_top",
         "mcl_stairs:slab_copper_exposed_cut_top",
         "mcl_stairs:slab_copper_oxidized_cut",
         "mcl_stairs:slab_copper_oxidized_cut_double",
@@ -629,6 +630,7 @@
         "mcl_stairs:stair_cobble",
         "mcl_stairs:stair_diorite_smooth",
         "mcl_stairs:stair_diorite_smooth_inner",
+        "mcl_stairs:stair_mossycobble",
         "mcl_stairs:stair_quartz_smooth",
         "mcl_stairs:stair_quartz_smooth_outer",
         "mcl_stairs:stair_quartzblock",
@@ -678,8 +680,8 @@
         "y": 20,
         "z": 27
       },
-      "snapshot_sha256": "f49aa63f63a1d0809a752296867dca9df78a1b77b8a91fcf6d6b2cea3642de7c",
-      "source_map_sha256": "ad0e465c3e614be3fba2209ba46917d1548118ebbd1e2efd771dd73befd05b0c",
+      "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9",
+      "source_map_sha256": "9c962e525cfa45dbbde0b8d09adc8344e0f8833c73a4d091f2e06a7b27a6bee6",
       "non_air_node_types": 76,
       "metadata_nodes": 177,
       "required_nodes": [
@@ -788,9 +790,9 @@
         "y": 8,
         "z": 8
       },
-      "snapshot_sha256": "56f2d1cd687e4f7118d56310524a68029edffc55f79f43f0e8ea09c1530655f2",
-      "source_map_sha256": "10f6496d7b35276007dd0b731fe35f89fb359b6d1aaf74ef65fda27982d82320",
-      "non_air_node_types": 18,
+      "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9",
+      "source_map_sha256": "9c962e525cfa45dbbde0b8d09adc8344e0f8833c73a4d091f2e06a7b27a6bee6",
+      "non_air_node_types": 20,
       "metadata_nodes": 1,
       "required_nodes": [
         "mcl_colorblocks:hardened_clay",
@@ -806,10 +808,12 @@
         "mcl_flowerpots:flower_pot",
         "mcl_itemframes:frame",
         "mcl_mangrove:mangrove_trapdoor",
-        "mcl_stairs:slab_copper_cut",
-        "mcl_stairs:slab_copper_cut_top",
         "mcl_stairs:slab_copper_exposed_cut",
         "mcl_stairs:slab_copper_exposed_cut_top",
+        "mcl_stairs:slab_copper_oxidized_cut",
+        "mcl_stairs:slab_copper_oxidized_cut_top",
+        "mcl_stairs:slab_copper_weathered_cut",
+        "mcl_stairs:slab_copper_weathered_cut_top",
         "mcl_torches:torch_wall"
       ]
     },
@@ -904,8 +908,8 @@
         "y": 15,
         "z": 27
       },
-      "snapshot_sha256": "56f2d1cd687e4f7118d56310524a68029edffc55f79f43f0e8ea09c1530655f2",
-      "source_map_sha256": "10f6496d7b35276007dd0b731fe35f89fb359b6d1aaf74ef65fda27982d82320",
+      "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9",
+      "source_map_sha256": "9c962e525cfa45dbbde0b8d09adc8344e0f8833c73a4d091f2e06a7b27a6bee6",
       "non_air_node_types": 25,
       "metadata_nodes": 9,
       "required_nodes": [
@@ -963,8 +967,8 @@
         "y": 11,
         "z": 11
       },
-      "snapshot_sha256": "e8dc93ef5dddb01839efb6419831b3fb4eb86a91fd9e643023ec165dde2f6ad8",
-      "source_map_sha256": "aec093f924bf17feac0dd0f6a5f39f230e7092c5352a4a3b859255a949fc38f0",
+      "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9",
+      "source_map_sha256": "9c962e525cfa45dbbde0b8d09adc8344e0f8833c73a4d091f2e06a7b27a6bee6",
       "non_air_node_types": 17,
       "metadata_nodes": 0,
       "required_nodes": [
@@ -1014,8 +1018,8 @@
         "y": 22,
         "z": 25
       },
-      "snapshot_sha256": "56f2d1cd687e4f7118d56310524a68029edffc55f79f43f0e8ea09c1530655f2",
-      "source_map_sha256": "10f6496d7b35276007dd0b731fe35f89fb359b6d1aaf74ef65fda27982d82320",
+      "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9",
+      "source_map_sha256": "9c962e525cfa45dbbde0b8d09adc8344e0f8833c73a4d091f2e06a7b27a6bee6",
       "non_air_node_types": 71,
       "metadata_nodes": 50,
       "required_nodes": [

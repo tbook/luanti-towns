@@ -1,4 +1,4 @@
--- Hand-measured metadata for the unchanged issue #139 captures.
+-- Hand-measured metadata for the Roman workshop captures.
 -- Coordinates are file-local; see README.md for ground and approach evidence.
 -- These are fixed landmarks, including domus; never random house candidates.
 local entries = {
@@ -23,9 +23,9 @@ local entries = {
 		entrance_kind = "opening", ground_offset = 3,
 	},
 	amphitheater = {
-		size = {x = 29, y = 9, z = 29},
-		entrance = {x = 15, y = 3, z = 0},
-		entrance_kind = "opening", ground_offset = 2,
+		size = {x = 29, y = 13, z = 29},
+		entrance = {x = 15, y = 7, z = 0},
+		entrance_kind = "opening", ground_offset = 6,
 	},
 	bath = {
 		size = {x = 88, y = 18, z = 44},

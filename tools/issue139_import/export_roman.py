@@ -15,6 +15,9 @@ WORKSHOP = Path.home() / 'Library/Application Support/minetest/worlds/TownsWorks
 # Fixed capture boxes (inclusive world coordinates) that replace the validation
 # report's building box. Each is recorded per building in the manifest.
 FIXED_BOXES = {
+    # Colosseum (#422): raised five nodes; retain the basement floor at Y=7
+    # through the upper seating at Y=19. Outside ground / arena datum is Y=13.
+    'amphitheater': ({'x': 270, 'y': 7, 'z': 350}, {'x': 298, 'y': 19, 'z': 378}),
     # Tight bath box (#171): the architecture plus the two ground rows and the
     # approach, without the dirt/grass/gravel platform margin around it. The min z
     # is 398 (#370) so the copper pediment row at Z=398 is kept (file Z=0).

@@ -65,7 +65,7 @@ support({"mesecons_pressureplates:pressure_plate_wood_off",
 support({"mcl_campfires:campfire_lit"}, {construct = true, skip_if_field = "particle_spawner_id"})
 -- The constructor adds a chest entity each call.
 support({"mcl_chests:black_shulker_box_small"}, {construct = true, skip_if_entity = "mcl_chests:"})
-support({"mcl_dispensers:dispenser", "mcl_dispensers:dispenser_up"}, {after_place = true})
+support({"mcl_dispensers:dispenser", "mcl_dispensers:dispenser_up", "mcl_dispensers:dispenser_down"}, {after_place = true})
 support({"mcl_armor_stand:armor_stand"}, {refresh = "armor_stand"})
 support({"mcl_chests:chest_small", "mcl_chests:chest_left", "mcl_chests:chest_right",
 	"mcl_chests:trapped_chest_small", "mcl_chests:trapped_chest_left",
