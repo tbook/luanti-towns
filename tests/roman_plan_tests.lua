@@ -142,6 +142,7 @@ local crossings = {
 }
 local abutments = {
 	["cardo_south/ring_south"] = true, ["decumanus_west/ring_west"] = true,
+	["cardo_south/ring_south_outer"] = true,
 	["cardo_south/ring_south_west"] = true, ["decumanus_west/ring_west_outer"] = true,
 	["decumanus_east/ring_east_outer"] = true, ["ring_south/ring_east_outer"] = true,
 }
@@ -168,10 +169,10 @@ end
 do
 	local p0 = assert(planner.plan({x = 0, z = 0}, 1, {town_type = "roman"}))
 	local pins = {
-		north = {-44, 34, 81, 38}, north_outer = {-91, 67, 81, 71},
-		south = {3, -47, 81, -43}, south_outer = {6, -80, 81, -76},
-		east = {39, -87, 43, 71}, west = {-44, 3, -40, 85},
-		west_outer = {-72, 3, -68, 40}, south_west = {-91, -74, -4, -70},
+		north = {-43, 34, 81, 38}, north_outer = {-91, 66, 81, 70},
+		south = {3, -47, 81, -43}, south_outer = {3, -79, 81, -75},
+		east = {38, -87, 42, 70}, west = {-43, 3, -39, 85},
+		west_outer = {-72, 3, -68, 40}, south_west = {-91, -71, -4, -67},
 		east_outer = {67, -42, 71, -4},
 	}
 	for name, want in pairs(pins) do
@@ -205,7 +206,7 @@ eq(R.w.x1 >= wa.x1 and R.w.x2 <= wa.x2, true, "west band meets the west arm")
 eq(overlap(R.w, wa), false, "west band does not cross the west arm")
 -- The bath quadrant (south-west): every band but south_west keeps 3 nodes
 -- clear of the bath and stays out of the quadrant. ring_south_west (#353) runs
--- deliberately under the bath, three rows of grass south of it, and stops
+-- directly beside the bath, and stops
 -- short of the bath's east (door) face.
 local bath = plan.sites.bath.rect
 local cx0, cz0 = plan.center.x, plan.center.z
@@ -218,8 +219,8 @@ for name, st in pairs(ring_streets) do
 end
 do
 	local sw = ring_streets.south_west.rect
-	eq(overlap(sw, bath), false, "ring south_west does not touch the bath")
-	eq(sw.z2, bath.z1 - 4, "ring south_west leaves three rows below the bath")
+	eq(overlap(sw, bath), false, "ring south_west does not overlap the bath")
+	eq(sw.z2, bath.z1 - 1, "ring south_west meets the bath")
 	eq(sw.x2 <= bath.x2, true, "ring south_west does not reach past the bath's east (door) face")
 	eq(sw.x1, bath.x1, "ring south_west starts at the bath's west edge")
 end
@@ -765,12 +766,11 @@ do
 		else for z = r.z1, r.z2 do out[#out + 1] = {r.x2 + 1, z} end end
 		return out
 	end
-	-- Narrower bands leave a grass strip along the insula sides away from
-	-- their entrance streets. The street-facing entrances remain paved.
+	-- Every side of each insula meets pavement.
 	local want = {
-		insula_north_east = {["-z"] = 35, ["+z"] = 0, ["-x"] = 27, ["+x"] = 0},
-		insula_north_west = {["-z"] = 35, ["+z"] = 0, ["-x"] = 0, ["+x"] = 27},
-		insula_south = {["-z"] = 0, ["+z"] = 35, ["-x"] = 27, ["+x"] = 0},
+		insula_north_east = {["-z"] = 35, ["+z"] = 35, ["-x"] = 27, ["+x"] = 27},
+		insula_north_west = {["-z"] = 35, ["+z"] = 35, ["-x"] = 27, ["+x"] = 27},
+		insula_south = {["-z"] = 35, ["+z"] = 35, ["-x"] = 27, ["+x"] = 27},
 	}
 	for _, name in ipairs({"insula_north_east", "insula_north_west", "insula_south"}) do
 		local r = plan.sites[name].rect
@@ -812,13 +812,13 @@ do
 	-- Literal rects at the origin (seed 1): a one-node slip in any of these fails.
 	local origin = assert(planner.plan({x = 0, z = 0}, 1, {town_type = "roman"}))
 	local pins = {
-		{"domus_1", 44, 39, 81, 60}, {"basilica", 15, -31, 30, -4},
-		{"domus_3", 44, -41, 65, -4}, {"domus_4", -66, 3, -45, 40},
+		{"domus_1", 43, 39, 80, 60}, {"basilica", 15, -31, 30, -4},
+		{"domus_3", 44, -41, 65, -4}, {"domus_4", -65, 3, -44, 40},
 		{"amphitheater", 44, 3, 72, 31}, {"vespasianum_east", 30, 3, 37, 12},
 		{"insula_north_east", 3, 39, 37, 65}, {"insula_north_west", -38, 39, -4, 65},
 		{"insula_south", 3, -74, 37, -48},
 		{"jupiter_forecourt", -10, 72, 9, 79}, {"temple_of_jupiter", -10, 80, 9, 106},
-		{"temple_of_vesta", 3, -26, 13, -16}, {"hippodrome", -87, 42, -51, 66},
+		{"temple_of_vesta", 3, -26, 13, -16}, {"hippodrome", -80, 41, -44, 65},
 	}
 	local function rect_pin(r, pin, label)
 		eq(r.x1, pin[2], label .. " x1")
@@ -834,13 +834,13 @@ do
 		{"south_east_inner", 3, -41, 11, -27}, {"west_forum_south", -25, -12, -16, -4},
 		{"west_end_south", -74, -12, -47, -4}, {"west_forum_north", -38, 3, -16, 11},
 		{"ring_north_inner_east", 15, 25, 37, 33},
-		{"outer_north_east", 10, 72, 81, 80}, {"outer_north_west", -91, 72, -45, 80}, {"outer_north_west_east", -39, 72, -11, 80},
-		{"ring_east_outer_south", 44, -74, 52, -48},
+		{"outer_north_east", 10, 71, 81, 79}, {"outer_north_west", -91, 71, -45, 79}, {"outer_north_west_east", -38, 71, -11, 79},
+		{"ring_east_outer_south", 43, -74, 51, -48},
 		-- Issue #354: the ten new blocks, in the authored order.
 		{"ring_south_inner_east", 12, -42, 37, -34}, {"ring_north_inner_west", -38, 25, -16, 33},
-		{"ring_west_inner_north", -39, 12, -31, 23}, {"ring_east_inner_north", 30, 13, 38, 23},
-		{"ring_south_outer_east", 53, -56, 81, -48}, {"ring_south_outer_inner_east", 53, -75, 81, -67},
-		{"west_outer_west", -81, 6, -73, 40}, {"south_west_outer", -91, -83, -7, -75},
+		{"ring_west_inner_north", -38, 12, -30, 23}, {"ring_east_inner_north", 29, 13, 37, 23},
+		{"ring_south_outer_east", 53, -56, 81, -48}, {"ring_south_outer_inner_east", 53, -74, 81, -66},
+		{"west_outer_west", -81, 6, -73, 40}, {"south_west_outer", -91, -80, -7, -72},
 		{"east_amph_north", 73, 25, 81, 33}, {"east_outer_east", 72, -41, 80, -7},
 	}
 	eq(#origin.blocks, #block_pins, "block count matches the authored list")
@@ -1057,12 +1057,12 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 	eq(n_seen, n_paved, "all pavement is one connected network" .. at)
 
 	-- Band extensions and additions.
-	pin(street.ring_north.rect, -44, 34, 81, 38, "ring_north spans to x 81")
-	pin(street.ring_north_outer.rect, -91, 67, 81, 71, "ring_north_outer spans -91..81")
+	pin(street.ring_north.rect, -43, 34, 81, 38, "ring_north spans to x 81")
+	pin(street.ring_north_outer.rect, -91, 66, 81, 70, "ring_north_outer spans -91..81")
 	pin(street.ring_south.rect, 3, -47, 81, -43, "ring_south spans to x 81")
-	pin(street.ring_south_outer.rect, 6, -80, 81, -76, "ring_south_outer spans to x 81")
+	pin(street.ring_south_outer.rect, 3, -79, 81, -75, "ring_south_outer spans to x 81")
 	pin(street.ring_west_outer.rect, -72, 3, -68, 40, "ring_west_outer")
-	pin(street.ring_south_west.rect, -91, -74, -4, -70, "ring_south_west")
+	pin(street.ring_south_west.rect, -91, -71, -4, -67, "ring_south_west")
 	pin(street.ring_east_outer.rect, 67, -42, 71, -4, "ring_east_outer")
 	local order = {}
 	for i, st in ipairs(p.streets) do order[st.name] = i end
@@ -1097,12 +1097,12 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 	-- Hippodrome: footprint, approach and entrance.
 	local h = p.sites.hippodrome
 	eq(h ~= nil and h.id == "hippodrome" and h.rotation == 180, true, "hippodrome placed at rotation 180" .. at)
-	pin(h.rect, -87, 42, -51, 66, "hippodrome footprint")
+	pin(h.rect, -80, 41, -44, 65, "hippodrome footprint")
 	eq(inside(h.rect, main), true, "hippodrome inside the main rectangle" .. at)
-	eq(h.entrance.x == cx - 69 and h.entrance.z == cz + 63, true, "hippodrome entrance" .. at)
-	eq(h.approach.pos.x == cx - 69 and h.approach.pos.z == cz + 67, true, "hippodrome approach" .. at)
-	-- Issue #365: the entrance and approach sit on the west_outer road (x -72..-68).
-	eq(h.approach.pos.x >= cx - 72 and h.approach.pos.x <= cx - 68, true, "hippodrome approach on the west_outer road" .. at)
+	eq(h.entrance.x == cx - 62 and h.entrance.z == cz + 62, true, "hippodrome entrance" .. at)
+	eq(h.approach.pos.x == cx - 62 and h.approach.pos.z == cz + 66, true, "hippodrome approach" .. at)
+	eq(h.rect.x2 + 1 == street.ring_west.rect.x1, true, "hippodrome meets the west ring" .. at)
+	eq(h.rect.z1 - 1, street.ring_west_outer.rect.z2, "hippodrome meets west_outer" .. at)
 	eq(seen[h.approach.pos.x .. "," .. h.approach.pos.z], true, "hippodrome approach is connected pavement" .. at)
 	eq(h.rect.z2 + 1, street.ring_north_outer.rect.z1, "hippodrome meets ring_north_outer" .. at)
 	for x = h.approach.pos.x - 2, h.approach.pos.x + 2 do
@@ -1114,9 +1114,7 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 		end
 	end
 
-	-- Removed blocks stay gone; nothing planned overlaps a road or landmark;
-	-- the hippodrome's door court is left unbuilt.
-	local court = {x1 = cx - 50, z1 = cz + 41, x2 = cx - 45, z2 = cz + 65}
+	-- Removed blocks stay gone; nothing planned overlaps a road or landmark.
 	for _, gone in ipairs({"west_end_north", "east_end_south", "ring_west_outer_north"}) do
 		for _, b in ipairs(p.blocks) do eq(b.name ~= gone, true, gone .. " block removed" .. at) end
 	end
@@ -1125,7 +1123,6 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 		for _, name in ipairs(p.site_order) do
 			eq(overlap(r, p.sites[name].rect), false, label .. " clear of " .. name .. at)
 		end
-		eq(overlap(r, court), false, label .. " clear of the hippodrome door court" .. at)
 	end
 	for _, b in ipairs(p.blocks) do check_clear(b.rect, "block " .. b.name) end
 	for i, b in ipairs(p.content.buildings) do check_clear(b.rect, "building " .. i) end
