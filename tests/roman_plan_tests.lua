@@ -172,7 +172,7 @@ do
 	local pins = {
 		north = {-43, 34, 81, 38}, north_outer = {-91, 66, 81, 70},
 		south = {3, -47, 81, -43}, south_outer = {3, -79, 81, -75},
-		east = {38, -87, 42, 70}, west = {-43, -23, -39, 85},
+		east = {38, -88, 42, 70}, west = {-43, -23, -39, 85},
 		west_outer = {-72, -23, -68, 40}, south_west = {-91, -72, -4, -68},
 		east_outer = {67, -42, 71, -4},
 	}
@@ -460,9 +460,9 @@ for _, b in ipairs(plan.blocks) do
 		eq(faces, true, b.name .. " has frontage facing the ring")
 	end
 end
-eq(#ring_blocks, 18, "eighteen ring-relative blocks including bath roads")
+eq(#ring_blocks, 20, "twenty ring-relative blocks including southern edge")
 -- Issue #354: ten ring blocks follow the earlier blocks (northwest split by #464).
-local ring_sides = {"-z", "+z", "+z", "+z", "+x", "+z", "-z", "+x", "-x", "-z", "+z", "-x", "-z", "-z", "+x", "-x", "+x", "-x"}
+local ring_sides = {"-z", "+z", "+z", "+z", "+x", "+z", "-z", "+x", "-x", "-z", "+z", "-x", "-z", "-z", "+x", "-x", "+x", "-x", "-z", "-z"}
 for i, want in ipairs(ring_sides) do
 	eq(ring_blocks[i] and ring_blocks[i].side, want, "ring block " .. i .. " uses the expected side")
 end
@@ -801,7 +801,7 @@ do
 	-- Boundary (#351, #462): the main rectangle plus both terminal compounds.
 	local b = plan.boundary.rects[1]
 	eq(b.x2 - b.x1 + 1, 181, "main rectangle is 181 nodes across")
-	eq(b.z2 - b.z1 + 1, 173, "main rectangle is 173 nodes deep")
+	eq(b.z2 - b.z1 + 1, 174, "main rectangle is 174 nodes deep")
 	eq(#plan.boundary.rects, 3, "main rectangle and two compounds")
 	local k = plan.boundary.rects[2]
 	eq(k.x2 - k.x1 + 1, 28, "compound is 28 nodes across")
@@ -847,6 +847,8 @@ do
 		{"west_bath_east", -52, -23, -44, -4},
 		{"west_bath_middle", -67, -23, -59, -4},
 		{"west_bath_west", -81, -23, -73, -7},
+		{"southeast_edge", 43, -88, 81, -80},
+		{"palace_east_edge", 29, -88, 37, -80},
 	}
 	eq(#origin.blocks, #block_pins, "block count matches the authored list")
 	local by_name = {}
@@ -901,7 +903,7 @@ for _, c in ipairs({{0, 0}, {777, -333}, {-4200, 3100}}) do
 	end
 	-- Boundary: main rectangle plus the terminal compounds, bounds their enclosure.
 	eq(#p.boundary.rects, 3, "main rectangle plus two compounds")
-	pin(p.boundary.rects[1], -95, -87, 85, 85, "main rectangle")
+	pin(p.boundary.rects[1], -95, -88, 85, 85, "main rectangle")
 	pin(p.boundary.rects[2], -14, 80, 13, 110, "Jupiter compound")
 	pin(p.boundary.rects[3], -30, -153, 29, -88, "palace compound")
 	pin(p.bounds, -95, -153, 85, 110, "bounds")
@@ -1066,6 +1068,15 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 	for _, name in ipairs({"ring_west", "ring_west_outer"}) do
 		eq(street[name].rect.z1, p.sites.bath.rect.z2 + 1, name .. " reaches bath" .. at)
 		eq(overlap(street[name].rect, street.decumanus_west.rect), true, name .. " crosses decumanus" .. at)
+	end
+
+	-- Southern edge development keeps the palace facade and approach open.
+	local palace = p.sites.roman_palace.rect
+	for _, b in ipairs(p.blocks) do
+		if b.name == "southeast_edge" or b.name == "palace_east_edge" then
+			eq(b.rect.x1 > palace.x2, true, b.name .. " stays east of palace frontage" .. at)
+			eq(b.rect.z1, p.boundary.rects[1].z1, b.name .. " fits inside southern boundary" .. at)
+		end
 	end
 
 	-- Band extensions and additions.

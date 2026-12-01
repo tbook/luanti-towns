@@ -25,7 +25,7 @@ return {
 	-- Main city rectangle (issue #351), authored, offsets from the forum centre.
 	-- The boundary is this plus each terminal compound; no other site, street or
 	-- block may leave it.
-	main_rect = {x1 = -95, z1 = -87, x2 = 85, z2 = 85},
+	main_rect = {x1 = -95, z1 = -88, x2 = 85, z2 = 85},
 
 	-- Street profiles (issue #172), by name; an arm picks one with `profile`.
 	-- A lane is `width` nodes across, centred on the street, paved with
@@ -78,7 +78,7 @@ return {
 		{name = "south_outer", arm = "south", from = 59, to = 63, span = {3, 81}},
 		-- #464: east reaches the south boundary; west reaches the north boundary.
 		-- These bypass the terminal landmarks using the existing secondary streets.
-		{name = "east", arm = "east", from = 23, to = 27, span = {-87, 70}},
+		{name = "east", arm = "east", from = 23, to = 27, span = {-88, 70}},
 		-- #470: both western bands cross the decumanus and end at the bath.
 		{name = "west", arm = "west", from = 23, to = 27, span = {-23, 85}},
 		-- Issue #353: west_outer ends at the hippodrome’s south side;
@@ -169,5 +169,9 @@ return {
 		{name = "west_bath_east", ring = "west", side = "outer", from = -23, to = -4},
 		{name = "west_bath_middle", ring = "west_outer", side = "inner", from = -23, to = -4},
 		{name = "west_bath_west", ring = "west_outer", side = "outer", from = -23, to = -7},
+		-- One extra southern boundary node allows ordinary nine-deep blocks.
+		-- Keep the palace frontage open; the smaller block starts east of it.
+		{name = "southeast_edge", ring = "south_outer", side = "outer", from = 43, to = 81},
+		{name = "palace_east_edge", ring = "south_outer", side = "outer", from = 29, to = 37},
 	},
 }

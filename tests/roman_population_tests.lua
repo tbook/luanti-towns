@@ -29,7 +29,7 @@ eq(fountain.at(2, 2, 2), "mcl_core:diorite_smooth", "bell is enclosed above")
 eq(fountain.at(2, 3, 2), "mcl_core:water_source", "fountain has a water source")
 for _, center in ipairs({{x = 0, z = 0}, {x = -130, z = 77}}) do
 	local p = plan_at(center.x, center.z, 1)
-	-- #470: the bath-road blocks support actual ordinary buildings.
+	-- #470: the bath-road blocks support actual buildings, including services.
 	local bath_blocks = {}
 	for _, b in ipairs(p.blocks) do
 		if b.name:match("^west_bath_") then bath_blocks[b.id] = {name = b.name, count = 0} end
@@ -39,9 +39,13 @@ for _, center in ipairs({{x = 0, z = 0}, {x = -130, z = 77}}) do
 		local entry = bath_blocks[p.frontage[b.frontage].block]
 		if entry then entry.count = entry.count + 1 end
 	end
+	for _, service in ipairs(p.reservations.services) do
+		local entry = bath_blocks[service.block]
+		if entry then entry.count = entry.count + 1 end
+	end
 	for _, entry in pairs(bath_blocks) do
 		block_count = block_count + 1
-		eq(entry.count > 0, true, entry.name .. " contains ordinary buildings")
+		eq(entry.count > 0, true, entry.name .. " contains ordinary buildings or a service")
 	end
 	eq(block_count, 3, "three populated bath-road blocks")
 	local found
@@ -175,7 +179,7 @@ eq(monuments(by_seed[1]), monuments(by_seed[2]), "seeds 1 and 2 share civic geom
 local NEW_DISTRICTS = {"outer_north_east", "outer_north_west", "ring_south_inner_east",
 	"ring_north_inner_west", "ring_west_inner_north", "ring_east_inner_north",
 	"ring_south_outer_east", "ring_south_outer_inner_east", "west_outer_west",
-	"south_west_outer", "east_amph_north", "east_outer_east"}
+	"south_west_outer", "east_amph_north", "east_outer_east", "southeast_edge", "palace_east_edge"}
 local function per_district(plan)
 	local counts = {}
 	for _, b in ipairs(plan.content.buildings) do
