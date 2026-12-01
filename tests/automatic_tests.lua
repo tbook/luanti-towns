@@ -50,6 +50,14 @@ local towns = {modpath = ".", auto_environment = {}, auto_village_guard = guard,
 		release = function(token) if lock == token then lock = nil end end}}
 local env = setmetatable({dofile = function(path) return modules[path:gsub("^%./", "")] or real_dofile(path) end}, {__index = _G})
 local chunk = assert(loadfile("src/automatic.lua")); setfenv(chunk, env)
+do
+	local original = modules["src/auto_sites.lua"].new
+	modules["src/auto_sites.lua"].new = function() return nil, "candidate grid does not fit" end
+	chunk()(towns, core, {mg_overworld_min = -100, mg_overworld_max = 100, mg_end_max = -2000})
+	eq(towns.auto_disabled, "candidate grid does not fit", "invalid candidate grid disables automatic towns without aborting startup")
+	towns.auto_disabled = nil
+	modules["src/auto_sites.lua"].new = original
+end
 chunk()(towns, core, {mg_overworld_min = -100, mg_overworld_max = 100, mg_end_max = -2000})
 eq(type(registered), "function", "survey registers callback")
 registered({x = 0, y = 0, z = 0}, {x = 0, y = 10, z = 0})

@@ -367,7 +367,7 @@ eq(select(3, sites.new(measured_env(), {candidates = 4})), "invalid_env", "N oth
 local L = sites.new(measured_env(), {candidates = 9})
 eq(type(L), "table", "lattice lookup builds")
 eq(L.candidates, 9, "lattice reports 9 candidates")
-eq(L.overhang, 88, "activation overhang is 88 nodes for the measured basis")
+eq(L.overhang, 78, "activation overhang is 78 nodes for the measured basis")
 
 -- Determinism (any order, any instance) and id format.
 local lat_seen = {}
@@ -403,16 +403,16 @@ for cz = -30, 29 do for cx = -30, 29 do
 	end
 end end
 eq(lat_ok, true, "every max_rect keeps one mapchunk from its cell edges")
-eq(omin >= -176 and omax <= 176, true, "offsets stay within +/-176")
-eq(omin, -176, "lattice reaches -176")
-eq(omax, 176, "lattice reaches +176")
-eq(over <= 88, true, "activation overhang is at most 88")
-eq(over, 88, "overhang reaches 88 in the sample")
+eq(omin >= -166 and omax <= 166, true, "offsets stay within +/-166")
+eq(omin, -166, "lattice reaches -166")
+eq(omax, 166, "lattice reaches +166")
+eq(over <= 78, true, "activation overhang is at most 78")
+eq(over, 78, "overhang reaches 78 in the sample")
 
 -- Each lattice slot stays within its jitter of its nominal offset.
 local slot_ok = true
 for k, c in ipairs(L.cell("2014", 4, -2)) do
-	local nx, nz = (((k - 1) % 3) - 1) * 170, ((math.floor((k - 1) / 3)) - 1) * 170
+	local nx, nz = (((k - 1) % 3) - 1) * 160, ((math.floor((k - 1) / 3)) - 1) * 160
 	if math.abs(c.center.x - (4 * CELL + 512 + nx)) > 6 or math.abs(c.center.z - (-2 * CELL + 512 + nz)) > 6 then
 		slot_ok = false
 	end

@@ -455,7 +455,7 @@ else
 	-- Measured with the installed Living Villages (668c5fc) and VoxeLibre schematic table, 2026-11-02.
 	eq(lenv.village_reach, 178, "measured village reach (LV 668c5fc)")
 	eq(lenv.max_rect.x2, 245, "measured max rect east edge (LV 668c5fc)")
-	eq(lenv.fit.fits, true, "measured 1,024 cell fit (LV 668c5fc)")
+	eq(lenv.fit.fits, false, "palace-expanded activation envelope exceeds the single-candidate cell clearance")
 	eq(dofile("src/auto_sites.lua").new(lenv, {candidates = 9}) ~= nil, true,
 		"production candidate lattice fits palace-expanded town reservations")
 	local production = dofile("src/auto_environment.lua")
