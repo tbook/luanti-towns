@@ -53,7 +53,7 @@ return {
 		-- Keep the palace beyond the southern neighborhoods and cross streets.
 		-- The cardo meets its portico directly, without a forecourt (#462).
 		south = {street = "cardo_south", length = 72, profile = "lane",
-			terminal = {name = "roman_palace", id = "roman_palace", rotation = 180}},
+			terminal = {name = "roman_palace", id = "roman_palace", rotation = 90}},
 		east = {street = "decumanus_east", length = 59, arch = "arch_east", arch_rotation = 90, profile = "lane"},
 		west = {street = "decumanus_west", length = 59, arch = "arch_west", arch_rotation = 270, profile = "lane"},
 	},

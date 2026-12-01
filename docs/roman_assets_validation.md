@@ -2,7 +2,7 @@
 
 ## Palace placement (#462), 2026-11-30
 
-The palace replaces the southern arch, faces the forum at rotation 180, and
+The palace replaces the southern arch, faces the forum at rotation 90 (#468), and
 meets the extended cardo without a forecourt. It keeps the town grading datum,
 its authored materials and entrance steps. All 18 beds supply residents.
 

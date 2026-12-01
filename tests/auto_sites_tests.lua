@@ -353,7 +353,7 @@ for cz = -3, 3 do
 	end
 end
 eq(rw, 737, "fake-provider activation width (not the measured 847)")
-eq(rj, 53, "jitter follows the environment's fit")
+eq(rj, 43, "jitter follows the environment's fit")
 eq(rmin >= -rj and rmax <= rj, true, "centre offsets follow the environment's jitter")
 eq(real_ok, true, "activation keeps one mapchunk from the cell edges for this environment too")
 

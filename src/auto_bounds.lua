@@ -83,7 +83,7 @@
 -- Measured basis (2026-11-02; planner.plan over 200 seeds with the default landmark
 -- profile for medieval, and Roman; see docs/automatic_towns_probe_results.md):
 --   medieval plan.bounds relative to centre: x -132..132, z -132..132 (210x151, 151x210).
---   roman plan.bounds relative to centre:    x -95..85,   z -143..110 (181x254; palace #462).
+--   roman plan.bounds relative to centre:    x -95..85,   z -153..110 (181x264; palace #468).
 --   PLAN_EXTENT is their union. A plan outside it is declined.
 
 local M = {}
@@ -104,7 +104,7 @@ M.CELL = 1024
 M.CELL_EDGE_CLEARANCE = M.CHUNKSIZE  -- one mapchunk from each cell edge
 
 -- Measured plan extents relative to the site centre (inclusive). See the header.
-M.PLAN_EXTENT = {x1 = -132, z1 = -143, x2 = 132, z2 = 132}
+M.PLAN_EXTENT = {x1 = -132, z1 = -153, x2 = 132, z2 = 132}
 
 -- Named finite caps. FROZEN (PROVISIONAL = false): frozen on the A12 evidence (the write-capable
 -- containment test passed and the PM accepted it, docs/automatic_towns_probe_results.md).

@@ -2096,9 +2096,10 @@
     },
     {
       "entrance": {
-        "x": 28,
+        "facing": "-X",
+        "x": 5,
         "y": 2,
-        "z": 2
+        "z": 25
       },
       "entrance_kind": "opening",
       "ground_offset": 0,

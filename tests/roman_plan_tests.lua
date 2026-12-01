@@ -804,10 +804,10 @@ do
 	local k = plan.boundary.rects[2]
 	eq(k.x2 - k.x1 + 1, 28, "compound is 28 nodes across")
 	eq(k.z2 - k.z1 + 1, 31, "compound is 31 nodes deep")
-	-- The palace compound extends site-search reach to 143 nodes from centre.
+	-- The palace compound extends site-search reach to 153 nodes from centre.
 	local c = plan.center
 	local pb = plan.bounds
-	eq(math.max(c.x - pb.x1, pb.x2 - c.x, c.z - pb.z1, pb.z2 - c.z), 143, "bounds edge is 143 from the centre")
+	eq(math.max(c.x - pb.x1, pb.x2 - c.x, c.z - pb.z1, pb.z2 - c.z), 153, "bounds edge is 153 from the centre")
 
 	-- Literal rects at the origin (seed 1): a one-node slip in any of these fails.
 	local origin = assert(planner.plan({x = 0, z = 0}, 1, {town_type = "roman"}))
@@ -898,8 +898,8 @@ for _, c in ipairs({{0, 0}, {777, -333}, {-4200, 3100}}) do
 	eq(#p.boundary.rects, 3, "main rectangle plus two compounds")
 	pin(p.boundary.rects[1], -95, -87, 85, 85, "main rectangle")
 	pin(p.boundary.rects[2], -14, 80, 13, 110, "Jupiter compound")
-	pin(p.boundary.rects[3], -35, -143, 34, -88, "palace compound")
-	pin(p.bounds, -95, -143, 85, 110, "bounds")
+	pin(p.boundary.rects[3], -30, -153, 29, -88, "palace compound")
+	pin(p.bounds, -95, -153, 85, 110, "bounds")
 	local m = p.boundary.rects
 	local function member(x, z)
 		for _, r in ipairs(m) do
@@ -1140,13 +1140,13 @@ for _, c in ipairs({{0, 0}, {777, -333}, {-4200, 3100}}) do
 	eq(p.sites.arch_south, nil, "palace replaces the southern arch")
 	eq(p.sites.palace_forecourt, nil, "no palace forecourt")
 	eq(palace.terminal, true, "palace is a terminal landmark")
-	eq(palace.rotation, 180, "palace portico faces the forum")
+	eq(palace.rotation, 90, "palace portico faces the forum")
 	eq(palace.facing.x == 0 and palace.facing.z == 1, true, "palace faces toward Jupiter")
-	eq(palace.rect.x1 == c[1] - 31 and palace.rect.x2 == c[1] + 30
-		and palace.rect.z1 == c[2] - 139 and palace.rect.z2 == c[2] - 88, true, "palace footprint")
+	eq(palace.rect.x1 == c[1] - 26 and palace.rect.x2 == c[1] + 25
+		and palace.rect.z1 == c[2] - 149 and palace.rect.z2 == c[2] - 88, true, "palace footprint")
 	eq(street.rect.z1, palace.rect.z2 + 1, "cardo directly abuts palace")
 	local ap = palace.approach.pos
-	eq(ap.x == c[1] + 2 and ap.z == c[2] - 87, true, "portico approach is on full-height cardo pavement")
+	eq(ap.x == c[1] - 1 and ap.z == c[2] - 87, true, "portico approach is on full-height cardo pavement")
 	eq(ap.x >= street.rect.x1 and ap.x <= street.rect.x2, true, "entrance aligns with street")
 	for _, st in ipairs(p.streets) do
 		eq(overlap(st.rect, palace.rect), false, st.name .. " clears palace")
