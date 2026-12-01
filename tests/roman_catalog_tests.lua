@@ -10,7 +10,7 @@ local fixtures = {
 	temple = {{18,11,12}, 2, 0, {{3,5},{5,14},{14,6},{6,3}}, 2},
 	domus = {{38,11,22}, 2, 1, {{1,9},{9,36},{36,12},{12,1}}, 2},
 	theatre = {{21,11,14}, 5, 3, {{10,1},{1,10},{10,12},{12,10}}, 1},
-	amphitheater = {{29,9,29}, 3, 2, {{15,0},{0,13},{13,28},{28,15}}, 1},
+	amphitheater = {{29,13,29}, 7, 6, {{15,0},{0,13},{13,28},{28,15}}, 1},
 	bath = {{88,18,44}, 4, 2, {{4,21},{21,83},{83,22},{22,4}}, 2},
 	insula = {{35,20,27}, 3, 2, {{17,2},{2,17},{17,24},{24,17}}, 1},
 	vespasianum = {{10,8,8}, 3, 2, {{1,3},{3,8},{8,4},{4,1}}, 2},
@@ -134,8 +134,8 @@ eq(bath.at(0,1,0), "mcl_core:dirt", "bath lower plinth layer")
 eq(bath.at(0,2,0), "mcl_core:dirt_with_grass", "bath surface datum")
 eq(bath.at(40,1,34), "mcl_beds:bed_brown_bottom", "bath basement retained below datum")
 -- Issue #370: file Z=0 is the pediment row at workshop Z=398 (copper slabs, file Y 12..16).
-eq(bath.at(18,12,0), "mcl_stairs:slab_waxed_copper_cut_top", "bath -Z pediment row outer corner")
-eq(bath.at(25,16,0), "mcl_stairs:slab_waxed_copper_cut", "bath -Z pediment row apex")
+eq(bath.at(18,12,0), "mcl_stairs:slab_copper_oxidized_cut_top", "bath -Z pediment row outer corner")
+eq(bath.at(25,16,0), "mcl_stairs:slab_copper_oxidized_cut", "bath -Z pediment row apex")
 
 -- Temple (#134): the terrain row sits below the quartz platform, so the floor
 -- is row 1, the door is on it, and row 0 (the ground datum) is dirt/grass.
@@ -172,3 +172,13 @@ entrance.facing = facing
 snapshot.temple.entrance.facing = "+X"
 eq(entrance.facing, "-X", "snapshot facing is independent")
 catalog.verify(function(path) return cache[path] end, ".")
+
+-- #422: the colosseum retains its deep basement and the raised entrance datum.
+do
+ local s = cache["./schematics/imports/roman/amphitheater.mts"]
+ eq(s.at(18,0,6), "mcl_core:stone", "colosseum basement floor retained")
+ eq(s.at(18,1,6), "mcl_farming:hay_block", "colosseum basement furnishing retained")
+ eq(s.at(14,2,10), "mcl_doors:iron_door_b_1", "colosseum basement door retained")
+ eq(s.at(15,3,8), "mcl_dispensers:dispenser_down", "colosseum basement mechanism retained")
+ eq(s.at(0,6,0), "mcl_core:dirt_with_grass", "colosseum raised outside datum")
+end

@@ -17,7 +17,7 @@ local ground_samples = {
  temple = {{x=0,y=0,z=0},'mcl_core:dirt_with_grass'},
  domus = {{x=0,y=1,z=0},'mcl_core:dirt_with_grass'},
  theatre = {{x=0,y=3,z=0},'mcl_core:dirt_with_grass'},
- amphitheater = {{x=0,y=2,z=0},'mcl_core:dirt_with_grass'},
+ amphitheater = {{x=0,y=6,z=0},'mcl_core:dirt_with_grass'},
  bath = {{x=0,y=2,z=0},'mcl_core:dirt_with_grass'},
  insula = {{x=0,y=2,z=0},'mcl_core:gravel'},
  vespasianum = {{x=0,y=2,z=0},'mcl_core:dirt_with_grass'},
@@ -135,7 +135,7 @@ local function run()
    end
    local beds = residents.enumerate({structure}, residents.core_env(core))
    if id == "roman_palace" then
-    assert(beds.count == 18 and #beds.skipped == 0, "palace must have 18 usable beds")
+    assert(beds.count == 20 and #beds.skipped == 0, "palace must have 20 usable beds; got " .. beds.count)
    end
    report.placements[#report.placements+1] = {
     id=id,rotation=rotation,origin=pos,ground_y=ground,entrance=shape.entrance,

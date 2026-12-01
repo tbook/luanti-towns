@@ -512,7 +512,11 @@ def apply(ids, world, engine, repo=ROOT, validate=True, allow_clipped=False, mar
     manifests_before = {k: read_manifest(repo, k) for k in MANIFESTS}
     geom_before = {i: geometry_of(repo, reg, i) for i in ids}
     outside_before = git_status_outside(repo)
-    for kind, group in group_by_kind(reg, ids).items():
+    # Template validation places the complete catalog, including Roman imports.
+    # Export those first so validation sees their new geometry and schematics together.
+    groups = group_by_kind(reg, ids)
+    for kind in sorted(groups, key=lambda k: k == 'template'):
+        group = groups[kind]
         print('Exporting %s: %s' % (kind, ', '.join(group)), flush=True)
         ok, out, reason = run_exporter(repo, kind, group, world, engine, validate and kind == 'template')
         sys.stdout.write(out)
@@ -603,6 +607,10 @@ def main(argv=None):
         report = compare(args.world, args.engine, False, None, args.margin, False, False)
         ids = [e['id'] for e in report['buildings'] if e['status'] in ('changed', 'geometry')]
         print(format_report(report))
+        failed = [e['id'] for e in report['buildings'] if e['status'] == 'fails']
+        if failed:
+            raise SystemExit('Comparison failed for: ' + ', '.join(failed)
+                             + '. Fix these exports before applying all changed buildings.')
         if not ids:
             print('Nothing changed.')
             return 0
