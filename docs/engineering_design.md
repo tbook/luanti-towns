@@ -470,7 +470,12 @@ Three blocks face the new bath roads: west_bath_east and west_bath_middle
 also face the decumanus, while west_bath_west stops south of the arch. The
 six-node frontage between the theatre and bath is too short for ordinary
 buildings. The south_west band runs
-along the bath’s south edge. Three insulae (issue #202)
+along the bath’s south edge.
+The main rectangle extends one node farther south to provide nine nodes of
+building depth below south_outer. Blocks southeast_edge (east of the eastern
+road) and palace_east_edge (a nine-node frontage east of the palace) use the
+existing ring-block format. The palace facade and its cardo approach stay open;
+the eastern road extends to the new southern boundary. Three insulae (issue #202)
 stand flush against the inner north and south bands on their outer side.
 The imported basilica (issue #217) replaces the domus nearest the forum: it
 stands on the south side of the east arm, inside the ring, rotated so its
