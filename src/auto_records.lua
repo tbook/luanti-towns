@@ -36,6 +36,7 @@ local exits = sibling("town_exits.lua")
 
 local KEY = "towns.auto_records.v1"
 local SEED_LIMIT = 2 ^ 30 - 1
+local SEQ_LIMIT = 2 ^ 31 - 1
 local Registry = {}
 Registry.__index = Registry
 
@@ -73,6 +74,7 @@ local function copy(r)
 	if type(r.site_id) == "string" then out.site_id = r.site_id end
 	if r.published ~= nil then out.published = exits.copy_published(r.published) end
 	if r.published_invalid then out.published_invalid = true end
+	if r.completion_seq ~= nil then out.completion_seq = r.completion_seq end
 	return out
 end
 
@@ -121,8 +123,14 @@ end
 
 local function valid_records(records)
 	if type(records) ~= "table" then return false end
+	local seen = {}
 	for k, r in pairs(records) do
 		if type(k) ~= "string" or not valid_record(r) or k ~= cell_key(r.cell) then return false end
+		if r.completion_seq ~= nil then
+			local seq = r.completion_seq
+			if not integer(seq) or seq < 1 or seq > SEQ_LIMIT or r.state ~= "complete" or seen[seq] then return false end
+			seen[seq] = true
+		end
 	end
 	return true
 end
@@ -187,6 +195,16 @@ function Registry:is_enabled()
 	return not self.disabled, self.disabled
 end
 
+-- Derived from immutable records; no separate counter can get out of sync.
+function Registry:completion_head()
+	if self.disabled then return nil, self.disabled, "disabled" end
+	local head = 0
+	for _, r in pairs(self.records) do
+		if r.completion_seq and r.completion_seq > head then head = r.completion_seq end
+	end
+	return head
+end
+
 function Registry:lookup(cell)
 	if self.disabled then return nil, self.disabled, "disabled" end
 	if not valid_cell(cell) then return nil, "cell must have integer x and z", "invalid_cell" end
@@ -213,7 +231,7 @@ function Registry:begin(record)
 	-- A new reservation never carries published data; it arrives with update.
 	local plain = {}
 	for k, v in pairs(record) do plain[k] = v end
-	plain.published, plain.published_invalid = nil, nil
+	plain.published, plain.published_invalid, plain.completion_seq = nil, nil, nil
 	local r = copy(plain)
 	r.state = "building"
 	if not valid_record(r) then return false, "invalid automatic town record", "invalid_record" end
@@ -259,7 +277,12 @@ function Registry:update(cell, state, published)
 	for old_key, r in pairs(self.records) do updated[old_key] = r end
 	local next_record = copy(old)
 	next_record.state = state
-	if published ~= nil then next_record.published = exits.copy_published(published) end
+	if published ~= nil then
+		local head = self:completion_head()
+		if head >= SEQ_LIMIT then return false, "completion sequence exhausted", "sequence_exhausted" end
+		next_record.published = exits.copy_published(published)
+		next_record.completion_seq = head + 1
+	end
 	updated[k] = next_record
 	local ok, why = persist(self, updated)
 	if not ok then return false, why, "store_failed" end

@@ -69,6 +69,7 @@ local function shape(rec)
 			max = {x = rec.envelope.max.x, y = rec.envelope.max.y, z = rec.envelope.max.z}},
 		core = rect_copy(p.core), structures = {}, exits = {}}
 	if rec.site_id then out.site_id = rec.site_id end
+	if rec.completion_seq then out.completion_seq = rec.completion_seq end
 	for i, r in ipairs(p.structures) do out.structures[i] = rect_copy(r) end
 	local list = {}
 	for _, e in ipairs(p.exits) do list[#list + 1] = e end
@@ -105,6 +106,13 @@ function M.new(deps)
 		local r, why = registry()
 		if not r then return false, why end
 		return true
+	end
+
+	-- Global durable high-water mark for published completion events.
+	function api.completion_head()
+		local reg, why = registry()
+		if not reg then return nil, why, "unavailable" end
+		return reg:completion_head()
 	end
 
 	-- Completed settlements with valid published data near pos, nearest first.
