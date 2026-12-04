@@ -29,6 +29,19 @@ false (for example the stored records were malformed) every other query
 function except `writer()` fails with code `"unavailable"`; Roads should not
 treat that as "no towns here" and should not write near unexplored land.
 
+### `towns_api.completion_head()` -> `integer` | `nil, reason, code`
+
+A durable world-wide high-water mark for published automatic settlement completions,
+initially 0. Each new published completion receives the next positive sequence in
+the same save as its completed record. Failed saves and repeated updates do not
+advance it. The head survives restart; `unavailable` means it cannot be read.
+Detect this additive v1 function before using it with older Towns versions.
+The head is a change signal, not a query cursor: settlement searches remain
+spatial and capped. Existing published settlements from before this addition have
+no sequence and do not contribute to the head. Do not compare heads between
+different worlds or after restoring an older world backup. Downgrading Towns may
+discard sequence fields and invalidate the monotonicity guarantee.
+
 ### `towns_api.settlements(pos, radius)` -> `list` | `nil, reason, code`
 
 Completed, published settlements whose centre is within `radius` nodes
@@ -93,6 +106,7 @@ operation started (seconds on a monotonic clock; compare only with other
 {
   id          = "auto:<cx>:<cz>",   -- the automatic cell key of the record
   site_id     = "...",              -- the auto_sites id; informational, may be absent
+  completion_seq = integer,        -- optional; absent on older published records
   state       = "complete",
   town_type   = "medieval" | "roman",
   center      = {x, y, z},          -- y is the town ground level

@@ -185,12 +185,15 @@ local eq = ...
 		eq(code, "store_failed", "save failure code")
 		eq(r:lookup(cell).state, "building", "save failure leaves the record building")
 		eq(r:lookup(cell).published, nil, "save failure publishes nothing")
+		eq(r:completion_head(), 0, "save failure does not advance head")
 		values.fail = nil
 		-- Success stores published with the state, in one write.
 		ok = r:update(cell, "complete", published())
 		eq(ok, true, "complete with published succeeds")
 		local got = r:lookup(cell)
 		eq(got.state, "complete", "state complete")
+		eq(got.completion_seq, 1, "published completion gets sequence")
+		eq(r:completion_head(), 1, "head advances after save")
 		eq(got.published.exits[1].id, "+x:12:3", "published exit stored")
 		got.published.exits[1].id = "changed"
 		eq(r:lookup(cell).published.exits[1].id, "+x:12:3", "lookup returns a copy")
@@ -199,9 +202,15 @@ local eq = ...
 		eq(ok, false, "second publish rejected")
 		eq(code, "terminal_state", "second publish code")
 		eq(r:update(cell, "complete"), true, "plain repeat update is still idempotent")
+		eq(r:completion_head(), 1, "repeat does not advance head")
 		-- Restart: round trip keeps it.
 		local reloaded = new_registry(st)
 		eq(reloaded:lookup(cell).state, "complete", "complete survives restart")
+		eq(reloaded:completion_head(), 1, "head survives restart")
+		eq(reloaded:lookup(cell).completion_seq, 1, "sequence survives restart")
+		eq(reloaded:begin(record(6, 0)), true, "next record begins")
+		eq(reloaded:update({x = 6, z = 0}, "complete", published()), true, "next published completion succeeds")
+		eq(reloaded:lookup({x = 6, z = 0}).completion_seq, 2, "sequence increases after restart")
 		eq(reloaded:lookup(cell).published.core.x2, 10, "published survives restart")
 		eq(reloaded:lookup(cell).published.omitted[1].reason, "mismatch", "omissions survive restart")
 		-- Restart converts building to interrupted and never publishes it.
@@ -217,6 +226,8 @@ local eq = ...
 		local old_loaded = new_registry(old_store)
 		eq(old_loaded:lookup({x = 5, z = 0}).state, "complete", "old complete record loads")
 		eq(old_loaded:lookup({x = 5, z = 0}).published, nil, "old complete record is unpublished")
+		eq(old_loaded:lookup({x = 5, z = 0}).completion_seq, nil, "old record is unsequenced")
+		eq(old_loaded:completion_head(), 0, "old records do not advance head")
 		eq(old_loaded:lookup({x = 5, z = 0}).published_invalid, nil, "old record is not flagged invalid")
 		-- Malformed published data is dropped and flagged; the registry stays enabled.
 		local raw = old_values["towns.auto_records.v1"]

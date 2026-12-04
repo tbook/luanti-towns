@@ -74,6 +74,7 @@ local api = api_mod.new({registry = function() return reg end,
 
 eq(api.version, 1, "api version")
 eq(api.available(), true, "available with a healthy registry")
+eq(api.completion_head(), 0, "empty completion head")
 
 -- Nothing recorded yet.
 local list = api.settlements({x = 0, y = 0, z = 0}, 500)
@@ -90,6 +91,10 @@ assert(reg:begin(record(3, 0, 3000, 0)))
 assert(reg:begin(record(4, 0, 4000, 0)))
 assert(reg:update({x = 4, z = 0}, "interrupted"))
 complete(reg, 0, 1, 0, 1010)
+
+eq(api.completion_head(), 2, "only published completions advance head")
+eq(api.settlement("auto:1:0").completion_seq, 1, "settlement has completion sequence")
+eq(api.settlement("auto:0:1").completion_seq, 2, "later settlement has later sequence")
 
 -- Completion filtering: only complete + published settlements are listed.
 list = api.settlements({x = 0, y = 0, z = 0}, 1024)
@@ -188,6 +193,22 @@ do
 	end
 	s, status = api.settlement(nil)
 	eq(status, "not_found", "nil id is not_found")
+end
+
+-- A published record from before completion sequencing remains visible.
+do
+	local legacy, saved = new_registry()
+	complete(legacy, 8, 0, 8000, 0)
+	local serialize, deserialize = serializers()
+	local decoded = deserialize(saved["towns.auto_records.v1"])
+	decoded["8:0"].completion_seq = nil
+	saved["towns.auto_records.v1"] = serialize(decoded)
+	local restored = new_registry(saved)
+	local a = api_mod.new({registry = function() return restored end})
+	eq(a.completion_head(), 0, "legacy published record does not advance head")
+	eq(a.settlement("auto:8:0").completion_seq, nil, "legacy published record remains unsequenced")
+	complete(restored, 9, 0, 9000, 0)
+	eq(a.settlement("auto:9:0").completion_seq, 1, "new completion starts sequence")
 end
 
 -- Malformed stored published data: reported invalid, registry still enabled.
@@ -310,6 +331,8 @@ do
 	local ok, why = a.available()
 	eq(ok, false, "disabled registry is not available")
 	eq(type(why), "string", "unavailable reason")
+	local _, _, head_code = a.completion_head()
+	eq(head_code, "unavailable", "completion head unavailable")
 	local _, _, code = a.settlements({x = 0, z = 0}, 10)
 	eq(code, "unavailable", "settlements unavailable")
 	_, _, code = a.exclusions({x1 = 0, z1 = 0, x2 = 1, z2 = 1})
