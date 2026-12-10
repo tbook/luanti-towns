@@ -41,10 +41,19 @@ end
 
 local function rect_copy(r) return {x1 = r.x1, z1 = r.z1, x2 = r.x2, z2 = r.z2} end
 
-local function settlement_id(rec) return "auto:" .. rec.cell.x .. ":" .. rec.cell.z end
+local function settlement_id(rec)
+	if rec.manual then return "manual:" .. rec.manual end
+	return "auto:" .. rec.cell.x .. ":" .. rec.cell.z
+end
 
+-- The registry reference for a settlement id, or nil.
 local function parse_id(id)
 	if type(id) ~= "string" then return nil end
+	local n = tonumber(id:match("^manual:([1-9]%d*)$"))
+	if n then
+		if not integer(n) or settlement_id({manual = n}) ~= id then return nil end
+		return {manual = n}
+	end
 	local x, z = id:match("^auto:(%-?%d+):(%-?%d+)$")
 	x, z = tonumber(x), tonumber(z)
 	if not x or not z or not integer(x) or not integer(z) then return nil end

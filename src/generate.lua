@@ -101,7 +101,8 @@ M.HELP = "WARNING: builds a town on the chosen site immediately, OVERWRITING it 
 	.. "it and builds the "
 	.. "town at once. The seed is an integer from -" .. LIMIT .. " to " .. LIMIT
 	.. "; when omitted one is generated and printed. The same seed at the "
-	.. "same centre reproduces the layout. Requires the 'server' privilege. "
+	.. "same centre reproduces the layout. Refuses a site that overlaps an "
+	.. "already completed town. Requires the 'server' privilege. "
 	.. "Use walls=on or walls=off to override medieval wall selection. "
 	.. "Usage: /towns_generate [medieval|roman] [seed] [walls=on|walls=off]"
 
@@ -465,6 +466,7 @@ function M.format_report(summary, command)
 			add("Aqueduct skipped: %s.", tostring(aq.reason))
 		end
 	end
+	if s.unpublished then add("Town not published for Roads: %s.", s.unpublished) end
 	return lines
 end
 

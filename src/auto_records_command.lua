@@ -14,7 +14,7 @@ end
 function M.register(c, records)
 	c.register_chatcommand("towns_nearest", {
 		params = "",
-		description = "Show the nearest recorded automatic town (developer only).",
+		description = "Show the nearest recorded town (developer only).",
 		privs = {server = true},
 		func = function(name)
 			local player = c.get_player_by_name(name)

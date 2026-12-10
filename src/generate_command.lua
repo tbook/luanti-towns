@@ -10,6 +10,7 @@
 -- enumeration (#47) -> resident spawning and claiming once per bed (#48,
 -- guarded by a per-bed record in mod storage, see residents.initialize).
 -- Bed and resident problems never fail the build; they appear in the report.
+-- The town is also recorded so Roads can use it (#480, see manual_publication).
 
 local towns = ...  -- the global table built by init.lua
 
@@ -88,11 +89,11 @@ local function bounds_union(boxes)
 	return out
 end
 
--- Record a graded approach as a candidate exit (Roads integration, #458). Only
--- automatic towns record exits; call it after the approach's writes succeeded.
--- Candidates are re-read from the world in publish_exits before being trusted.
-local function record_exit(result, automatic_context, source, columns, direction, length, profile)
-	if not automatic_context or type(columns) ~= "table" or #columns == 0 or not profile then return end
+-- Record a graded approach as a candidate exit (Roads integration, #458); call
+-- it after the approach's writes succeeded. Candidates are re-read from the
+-- world in publish_exits before being trusted.
+local function record_exit(result, source, columns, direction, length, profile)
+	if type(columns) ~= "table" or #columns == 0 or not profile then return end
 	local cols = {}
 	for i, c in ipairs(columns) do cols[i] = {x = c.x, z = c.z} end
 	result.exit_candidates = result.exit_candidates or {}
@@ -101,13 +102,13 @@ local function record_exit(result, automatic_context, source, columns, direction
 end
 
 -- Record every ramp of a town_roads.grade / inspect_graded `graded` list.
-local function record_graded(result, automatic_context, source, graded)
+local function record_graded(result, source, graded)
 	for _, g in ipairs(graded or {}) do
-		record_exit(result, automatic_context, source, g.columns, g.direction, g.length, g.profile)
+		record_exit(result, source, g.columns, g.direction, g.length, g.profile)
 	end
 end
 
--- Build summary.published for a completed automatic town: core, structure
+-- Build summary.published for a completed town: core, structure
 -- rects and the exits whose every built node reads back as planned. A failure
 -- publishes no exits; the town itself still completes.
 local function publish_exits(summary, result)
@@ -138,7 +139,7 @@ local function publish_exits(summary, result)
 	summary.published = published
 end
 
-local function finalize(summary, result, automatic_context)
+local function finalize(summary, result)
 	if not summary or not summary.town then return summary end
 	if summary.site == nil then
 		summary.site = {wet = result.wet and {count = result.wet.count,
@@ -171,13 +172,60 @@ local function finalize(summary, result, automatic_context)
 		core.log("warning", "towns: bed enumeration failed: " .. tostring(rep))
 		summary.town.beds_error = tostring(rep)
 	end
-	if automatic_context then
-		local published_ok, published_err = pcall(publish_exits, summary, result)
-		if not published_ok then
-			core.log("warning", "towns: could not publish town exits: " .. tostring(published_err))
-		end
+	local published_ok, published_err = pcall(publish_exits, summary, result)
+	if not published_ok then
+		core.log("warning", "towns: could not publish town exits: " .. tostring(published_err))
 	end
 	return summary
+end
+
+-- Records a manual town in the registry (#480); automatic.lua does this for
+-- automatic ones. The reservation is saved just before the first write and
+-- completed, with the verified exits, when the build ends. A site overlapping a
+-- completed town is refused. A registry that cannot record the town does not
+-- stop the build; the report says the town was not published.
+local function manual_publication(result)
+	local registry = towns.auto_records
+	local record, unpublished
+	local publication = {}
+	function publication.before_write()
+		if not registry then
+			unpublished = "town records are not loaded"
+			return true
+		end
+		local called, saved, info, code = pcall(function()
+			return registry:begin_manual(towns.auto_records_factory.record_for_manual(result))
+		end)
+		if called and saved then record = info
+		elseif called and code == "overlaps_complete" then return false, info
+		else unpublished = tostring(called and info or saved) end
+		return true
+	end
+	-- summary is nil when the build failed.
+	function publication.finish(summary)
+		if record then
+			-- The same bar as an automatic town: built and fully populated.
+			local complete = summary and summary.town and summary.town.complete == true
+				and #towns.generate.report_problems(summary) == 0
+			local state = complete and "complete" or "interrupted"
+			local published = complete and summary.published or nil
+			local called, saved, why, code = pcall(registry.update, registry, record, state, published)
+			if called and not saved and code == "invalid_published" then
+				core.log("error", "towns: published exit data rejected, completing without it: " .. tostring(why))
+				published = nil
+				called, saved, why = pcall(registry.update, registry, record, state)
+			end
+			if not called or not saved then
+				unpublished = "its record could not be saved: " .. tostring(called and why or saved)
+			elseif not complete then unpublished = "construction was incomplete"
+			elseif not published then unpublished = "its exit data is unavailable" end
+		end
+		if unpublished and summary then
+			summary.unpublished = unpublished
+			core.log("warning", "towns: manual town not published: " .. unpublished)
+		end
+	end
+	return publication
 end
 
 local function warning(summary, message)
@@ -248,7 +296,7 @@ local function automatic_context_ok(context)
 		and type(context.before_write) == "function")
 end
 
-local function build_urban(result, automatic_context, done)
+local function build_urban(result, automatic_context, done, publication)
 	local walls = towns.medieval_walls
 	if automatic_context then result.automatic_wall_omission = nil end
 	if walls and result.plan.town_type == "medieval" then
@@ -392,13 +440,17 @@ local function build_urban(result, automatic_context, done)
 		end end
 	end
 	local write_started = false
+	local before_write = publication and publication.before_write
+	if automatic_context then
+		before_write = function()
+			local ok, why = automatic_context.before_write()
+			if ok then write_started = true end
+			return ok, why
+		end
+	end
 	local function write_urban()
 		local summary, bmsg, bcode, extra = towns.builder.build_town(
-			result, {entries = towns.catalog.entries, before_write = automatic_context and function()
-				local ok, why = automatic_context.before_write()
-				if ok then write_started = true end
-				return ok, why
-			end}, env)
+			result, {entries = towns.catalog.entries, before_write = before_write}, env)
 		if not summary then
 			if bcode == "write_failed" then
 				extra = extra or {}
@@ -485,9 +537,15 @@ end
 
 local function build(result, done, automatic_context)
 	local completed = false
+	local publication = not automatic_context and manual_publication(result) or nil
 	local function finish(summary, message, code, extra)
 		if completed then return end
 		completed = true
+		-- Before done, so the record is settled while the generation lock is held.
+		if publication then
+			local ok, err = pcall(publication.finish, summary)
+			if not ok then core.log("error", "towns: could not record the manual town: " .. tostring(err)) end
+		end
 		done(summary, message, code, extra)
 	end
 	if not automatic_context_ok(automatic_context) then
@@ -591,7 +649,7 @@ local function build(result, done, automatic_context)
 		end
 		local step = towns.aqueduct_step
 		if not step or not result.plan or result.plan.town_type ~= "roman" then
-			return finish(finalize(summary, result, automatic_context), message or "", nil)
+			return finish(finalize(summary, result), message or "", nil)
 		end
 		if aqueduct_started then return end
 		aqueduct_started = true
@@ -601,7 +659,7 @@ local function build(result, done, automatic_context)
 		-- it fails the build here with the combined bounds of everything written.
 		local function proceed()
 			if completed then return end
-			local ok, err = pcall(function() finish(finalize(summary, result, automatic_context), message or "", nil) end)
+			local ok, err = pcall(function() finish(finalize(summary, result), message or "", nil) end)
 			if not ok and not completed then
 				core.log("error", "towns: finalizing the town failed: " .. tostring(err))
 				fail_writer("Town finalization failed: " .. tostring(err), nil, {reason = "finalize"})
@@ -758,7 +816,7 @@ local function build(result, done, automatic_context)
 					return fail_writer("road exit write failed: " .. tostring(err), nil,
 						{bounds = bounds, reason = "road_write"})
 				end
-				record_graded(result, automatic_context, "street", graded_ramps)
+				record_graded(result, "street", graded_ramps)
 				local meta_ok, meta_err = pcall(towns.medieval_walls.clear_metadata, core, changes)
 				if not meta_ok then warning(summary, "road exit metadata cleanup failed: " .. tostring(meta_err)) end
 				result.wall_feature_footprints = result.wall_feature_footprints or {}
@@ -918,7 +976,7 @@ local function build(result, done, automatic_context)
 					if not meta_ok then warning(summary, "tower metadata cleanup failed: " .. tostring(meta_error)) end
 					placed_candidates[#placed_candidates + 1] = feature
 					if feature.approach_length and feature.outside_approach then
-						record_exit(result, automatic_context,
+						record_exit(result,
 							feature.asset == "wall_postern" and "wall_postern" or "wall_gatehouse",
 							feature.outside_approach, feature.outside_approach[1].direction,
 							feature.approach_length, feature.approach_profile)
@@ -994,7 +1052,7 @@ local function build(result, done, automatic_context)
 			if not wrote then
 				return fail_writer("wall write failed: " .. tostring(err), nil, {bounds = bounds, reason = "wall_write"})
 			end
-			record_graded(result, automatic_context, "wall_opening", bare_ramps)
+			record_graded(result, "wall_opening", bare_ramps)
 			-- Graded bare openings keep their ramps reserved from outskirts terraforming.
 			for _, rect in ipairs(ramp_footprints or {}) do
 				result.wall_feature_footprints[#result.wall_feature_footprints + 1] = rect
@@ -1123,7 +1181,7 @@ local function build(result, done, automatic_context)
 	end
 	end
 	local built, message, code, extra = build_urban(result, automatic_context,
-		automatic_context and continue_build or nil)
+		automatic_context and continue_build or nil, publication)
 	if not automatic_context or built or message then continue_build(built, message, code, extra) end
 end
 
