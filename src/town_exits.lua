@@ -14,6 +14,10 @@ local M = {}
 M.FORMAT = 1
 M.MAX_EXITS = 32
 M.MAX_STRUCTURES = 128
+M.MAX_OUTLINE = 128
+-- Walls stand one node outside the plan boundary and their parapets overhang
+-- one node further.
+M.OUTLINE_MARGIN = 2
 M.MAX_OMITTED = 32
 M.MAX_COLUMNS = 4
 M.MAX_LENGTH = 16
@@ -145,16 +149,34 @@ function M.core_rect(bounds)
 	return valid_rect(r) and r or nil
 end
 
-local function contains(outer, inner)
-	return inner.x1 >= outer.x1 and inner.x2 <= outer.x2 and inner.z1 >= outer.z1 and inner.z2 <= outer.z2
+-- Town outline: each plan boundary rect widened to take in its walls. nil when
+-- there is no usable boundary; the core then stands in for it.
+function M.outline_rects(boundary)
+	if type(boundary) ~= "table" or #boundary < 1 or #boundary > M.MAX_OUTLINE then return nil end
+	local out, m = {}, M.OUTLINE_MARGIN
+	for i, r in ipairs(boundary) do
+		if not valid_rect(r) then return nil end
+		out[i] = {x1 = r.x1 - m, z1 = r.z1 - m, x2 = r.x2 + m, z2 = r.z2 + m}
+	end
+	table.sort(out, rect_less)
+	return out
 end
 
--- Footprints of everything written beyond the core (outskirts structures and
--- terraform boxes, wall features). boxes hold {x1,z1,x2,z2} rects or
--- {min, max} boxes. Rects inside the core or malformed are dropped; the rest
--- are sorted and de-duplicated. Beyond MAX_STRUCTURES they collapse to their
--- union, which only ever protects more.
-function M.structure_rects(boxes, core)
+local function covered(rects, inner)
+	for _, outer in ipairs(rects) do
+		if inner.x1 >= outer.x1 and inner.x2 <= outer.x2 and inner.z1 >= outer.z1 and inner.z2 <= outer.z2 then
+			return true
+		end
+	end
+	return false
+end
+
+-- Footprints of everything written beyond the town outline (outskirts
+-- structures and terraform boxes, wall features). boxes hold {x1,z1,x2,z2}
+-- rects or {min, max} boxes. Rects inside one of the `town` rects or malformed
+-- are dropped; the rest are sorted and de-duplicated. Beyond MAX_STRUCTURES
+-- they collapse to their union, which only ever protects more.
+function M.structure_rects(boxes, town)
 	local rects, seen = {}, {}
 	for _, b in ipairs(boxes or {}) do
 		local r
@@ -163,7 +185,7 @@ function M.structure_rects(boxes, core)
 		elseif type(b) == "table" then
 			r = b
 		end
-		if valid_rect(r) and not (core and contains(core, r)) then
+		if valid_rect(r) and not covered(town, r) then
 			local k = r.x1 .. ":" .. r.z1 .. ":" .. r.x2 .. ":" .. r.z2
 			if not seen[k] then seen[k] = true; rects[#rects + 1] = rect_copy(r) end
 		end
@@ -180,20 +202,23 @@ function M.structure_rects(boxes, core)
 	return rects
 end
 
--- The published record of a completed town: {format, core, structures, exits,
--- omitted}. candidates are verified with get_node. Errors propagate.
-function M.build(args, get_node)
+local function record(args, exits, omitted)
 	local core = assert(M.core_rect(args.bounds), "invalid town bounds")
-	local exits, omitted = M.verify(args.candidates, get_node)
-	return {format = M.FORMAT, core = core, structures = M.structure_rects(args.boxes, core),
-		exits = exits, omitted = omitted}
+	local outline = M.outline_rects(args.boundary)
+	return {format = M.FORMAT, core = core, outline = outline,
+		structures = M.structure_rects(args.boxes, outline or {core}), exits = exits, omitted = omitted}
+end
+
+-- The published record of a completed town: {format, core, outline?,
+-- structures, exits, omitted}. candidates are verified with get_node. Errors
+-- propagate.
+function M.build(args, get_node)
+	return record(args, M.verify(args.candidates, get_node))
 end
 
 -- A published record with no exits; used when verification could not run.
 function M.without_exits(args, reason)
-	local core = assert(M.core_rect(args.bounds), "invalid town bounds")
-	return {format = M.FORMAT, core = core, structures = M.structure_rects(args.boxes, core),
-		exits = {}, omitted = {{reason = reason}}}
+	return record(args, {}, {{reason = reason}})
 end
 
 -- Structural validation of a published record (as stored or about to be
@@ -202,6 +227,15 @@ function M.valid_published(p)
 	if type(p) ~= "table" then return false, "published is not a table" end
 	if p.format ~= M.FORMAT then return false, "unsupported published format" end
 	if not valid_rect(p.core) then return false, "invalid core rect" end
+	-- Optional: records saved before outlines existed have none.
+	if p.outline ~= nil then
+		if type(p.outline) ~= "table" or #p.outline < 1 or #p.outline > M.MAX_OUTLINE then
+			return false, "invalid outline"
+		end
+		for _, r in ipairs(p.outline) do
+			if not valid_rect(r) then return false, "invalid outline rect" end
+		end
+	end
 	if type(p.structures) ~= "table" or #p.structures > M.MAX_STRUCTURES then
 		return false, "invalid structures"
 	end
@@ -229,6 +263,10 @@ end
 -- Deep copy of a valid published record (fresh tables only).
 function M.copy_published(p)
 	local out = {format = p.format, core = rect_copy(p.core), structures = {}, exits = {}, omitted = {}}
+	if p.outline then
+		out.outline = {}
+		for i, r in ipairs(p.outline) do out.outline[i] = rect_copy(r) end
+	end
 	for i, r in ipairs(p.structures) do out.structures[i] = rect_copy(r) end
 	for i, e in ipairs(p.exits) do out.exits[i] = M.normalize(e) end
 	for i, o in ipairs(p.omitted) do out.omitted[i] = {id = o.id, reason = o.reason} end

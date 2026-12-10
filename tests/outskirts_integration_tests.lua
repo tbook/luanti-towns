@@ -1200,6 +1200,7 @@ do
 		eq(#listed, 1, "manual town is listed")
 		eq(listed[1].id, "manual:1", "manual settlement id")
 		eq(#listed[1].exits, 2, "manual exits published")
+		eq(listed[1].outline and listed[1].outline[1].x2, 21, "the plan boundary is published as the outline")
 		eq(listed[1].completion_seq, 1, "manual completion is sequenced")
 		eq(api.completion_head(), 1, "manual completion advances the head")
 		towns.auto_records = open_registry()
