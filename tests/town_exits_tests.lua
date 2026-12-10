@@ -134,6 +134,8 @@ do
 	eq(#om, exits.MAX_OMITTED, "omissions capped")
 end
 
+local function text(r) return r.x1 .. "," .. r.z1 .. "," .. r.x2 .. "," .. r.z2 end
+
 -- Core and structures.
 do
 	local core = exits.core_rect({x1 = 0, z1 = 0, x2 = 10, z2 = 12})
@@ -144,15 +146,51 @@ do
 		{x1 = 20, z1 = 20, x2 = 22, z2 = 22},
 		{x1 = 0, z1 = 0, x2 = 5, z2 = 5},
 		{x1 = "a"},
-	}, core)
+	}, {core})
 	eq(#rects, 2, "duplicates, inner and malformed rects dropped")
 	eq(rects[1].x1, 20, "sorted")
 	local many = {}
 	for i = 1, 200 do many[i] = {x1 = 100 + i * 5, z1 = 0, x2 = 102 + i * 5, z2 = 3} end
-	local merged = exits.structure_rects(many, core)
+	local merged = exits.structure_rects(many, {core})
 	eq(#merged, 1, "oversized list collapses to its union")
 	eq(merged[1].x1, 105, "union x1")
 	eq(merged[1].x2, 1102, "union x2")
+end
+
+-- A non-rectangular outline: an L whose bounding box has an empty corner.
+do
+	local args = {bounds = {x1 = 0, z1 = 0, x2 = 100, z2 = 100},
+		boundary = {{x1 = 0, z1 = 0, x2 = 100, z2 = 30}, {x1 = 0, z1 = 31, x2 = 30, z2 = 100}},
+		candidates = {}, boxes = {
+			{x1 = 5, z1 = 5, x2 = 9, z2 = 9},       -- a building inside the town
+			{x1 = 29, z1 = 60, x2 = 35, z2 = 66},   -- a tower poking out of the recessed side
+			{x1 = 70, z1 = 70, x2 = 80, z2 = 80},   -- outskirts in the empty corner of the bounds
+		}}
+	local p = exits.build(args, function() return "air", 0 end)
+	eq(text(p.core), "-1,-1,101,101", "core is still the widened bounds")
+	eq(#p.outline, 2, "one outline rect per boundary rect")
+	eq(text(p.outline[1]), "-2,-2,102,32", "outline takes in the wall and parapet")
+	eq(text(p.outline[2]), "-2,29,32,102", "second outline rect")
+	eq(#p.structures, 2, "only rects inside the outline are dropped")
+	eq(text(p.structures[1]), "29,60,35,66", "protruding wall feature kept")
+	eq(text(p.structures[2]), "70,70,80,80", "outskirts inside the bounds but outside the outline kept")
+	eq(exits.valid_published(p), true, "record with an outline is valid")
+	local c = exits.copy_published(p)
+	eq(text(c.outline[2]), "-2,29,32,102", "outline copied")
+	c.outline[1].x1 = 50
+	eq(p.outline[1].x1, -2, "outline copy is deep")
+	local without = exits.without_exits(args, "verification failed")
+	eq(#without.outline, 2, "record without exits keeps the outline")
+	eq(#without.structures, 2, "and the same structures")
+
+	-- Records saved before outlines existed stay valid and gain none.
+	p.outline = nil
+	eq(exits.valid_published(p), true, "record without an outline is valid")
+	eq(exits.copy_published(p).outline, nil, "copy adds no outline")
+	for _, bad in ipairs({"x", {}, {{x1 = 0}}}) do
+		p.outline = bad
+		eq(exits.valid_published(p), false, "malformed outline rejected")
+	end
 end
 
 -- build + validation + copy.

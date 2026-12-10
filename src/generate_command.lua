@@ -108,12 +108,13 @@ local function record_graded(result, source, graded)
 	end
 end
 
--- Build summary.published for a completed town: core, structure
+-- Build summary.published for a completed town: core, outline, structure
 -- rects and the exits whose every built node reads back as planned. A failure
 -- publishes no exits; the town itself still completes.
 local function publish_exits(summary, result)
 	local exits_api = towns.town_exits
-	local args = {bounds = result.plan.bounds, candidates = result.exit_candidates or {}, boxes = {}}
+	local args = {bounds = result.plan.bounds, boundary = result.plan.boundary and result.plan.boundary.rects,
+		candidates = result.exit_candidates or {}, boxes = {}}
 	for _, st in ipairs(summary.town.structures or {}) do
 		if st.min and st.max then args.boxes[#args.boxes + 1] = {min = st.min, max = st.max} end
 	end

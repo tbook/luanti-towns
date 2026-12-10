@@ -79,6 +79,10 @@ local function shape(rec)
 		core = rect_copy(p.core), structures = {}, exits = {}}
 	if rec.site_id then out.site_id = rec.site_id end
 	if rec.completion_seq then out.completion_seq = rec.completion_seq end
+	if p.outline then
+		out.outline = {}
+		for i, r in ipairs(p.outline) do out.outline[i] = rect_copy(r) end
+	end
 	for i, r in ipairs(p.structures) do out.structures[i] = rect_copy(r) end
 	local list = {}
 	for _, e in ipairs(p.exits) do list[#list + 1] = e end
@@ -181,7 +185,9 @@ function M.new(deps)
 		for _, rec in ipairs(reg:all()) do
 			local rects
 			if classify(rec) == "ok" then
-				rects = {rect_copy(rec.published.core)}
+				rects = {}
+				-- Records saved without an outline only have the bounding core.
+				for _, r in ipairs(rec.published.outline or {rec.published.core}) do rects[#rects + 1] = rect_copy(r) end
 				for _, r in ipairs(rec.published.structures) do rects[#rects + 1] = rect_copy(r) end
 			else
 				-- Building, interrupted, unsupported or invalid: the whole reservation.

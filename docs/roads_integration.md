@@ -76,10 +76,13 @@ listed when any of its `rects` overlaps the query; `y_min`/`y_max` bound all of
 the item's rects vertically.
 
 - `kind = "settlement"`, `id` = the settlement id.
-  - Complete with published data: `rects` = the town `core` plus the
-    `structures` rects (what Towns actually built). The rest of the
+  - Complete with published data: `rects` = the town `outline` rects plus the
+    `structures` rects (what Towns actually built). A settlement published
+    without an `outline` reports its `core` instead. The rest of the
     reservation (the outskirts belt Towns owns but did not build on) is not an
-    exclusion: roads may cross it.
+    exclusion: roads may cross it. That includes the parts of `core` outside a
+    non-rectangular town's `outline`, even where Towns smoothed or cleared
+    terrain there.
   - Any other state (building, interrupted, or complete without published
     data): `rects` = one rect, the whole reservation envelope, because Towns may
     have written (or may be about to write) anywhere inside it.
@@ -111,9 +114,13 @@ operation started (seconds on a monotonic clock; compare only with other
   town_type   = "medieval" | "roman",
   center      = {x, y, z},          -- y is the town ground level
   reservation = {min = {x,y,z}, max = {x,y,z}},   -- everything Towns owns (read envelope)
-  core        = {x1, z1, x2, z2},   -- town plan bounds widened by the wall line (1 node)
+  core        = {x1, z1, x2, z2},   -- bounding box: town plan bounds widened by 1 node
+  outline     = {{x1,z1,x2,z2}...}, -- optional; the town's actual shape: its (possibly
+                                    --   overlapping) plan rects, each widened by 2 nodes
+                                    --   to take in the wall and its parapet; sorted
   structures  = {{x1,z1,x2,z2}...}, -- outskirts structures/terraform and wall features
-                                    --   outside the core, sorted, at most 128
+                                    --   not inside one outline rect (not inside `core`
+                                    --   when there is no outline), sorted, at most 128
   exits       = {exit...},          -- sorted by id, at most 32
 }
 ```
@@ -123,6 +130,17 @@ record's cell (automatic) or number (manual; numbers are never reused). `site_id
 site lattice version changes); do not use it for identity. If more than 128
 outside rects exist, Towns publishes one rect: their union (only ever more
 protective).
+
+**Town footprint.** To ask "is this point inside the town?" (choosing road
+targets and arrival landings), use `outline` plus `structures`, and fall back
+to `core` plus `structures` when `outline` is absent. `core` is only a bounding
+box: on a recessed side of a town it covers open ground that published exits
+lead into. `outline` can extend one node beyond `core`. Settlements published
+before `outline` was added never gain one.
+
+The built exit ramps are not part of `outline` or `structures` unless they
+happen to lie inside them: a consumer that must not write over them uses the
+`exits` geometry.
 
 ### Exit
 
@@ -283,6 +301,7 @@ completed after an earlier slice was checked.
 | `exclusions` rect side | 2048 nodes; 256 items (else `too_many`) |
 | exits per settlement | 32 |
 | structure rects per settlement | 128 (collapsed to their union above that) |
+| outline rects per settlement | 128 (omitted above that) |
 | exit columns / length | 1..4 columns, 4..16 steps |
 | omission entries | 32 |
 

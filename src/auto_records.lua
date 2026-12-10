@@ -8,7 +8,7 @@
 -- bounds come from the inspected union read envelope.
 --
 -- Published settlement data (Roads integration, #458): a record may carry
--- `published` ({format, core, structures, exits, omitted}, see town_exits.lua)
+-- `published` ({format, core, outline?, structures, exits, omitted}, see town_exits.lua)
 -- and an informational `site_id` (the auto_sites id). published is accepted by
 -- update only on the building -> complete transition and is saved in the same
 -- write as the state change, so an interrupted, unsaved or failed town can

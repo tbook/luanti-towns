@@ -300,6 +300,30 @@ do
 	live_list = {}
 end
 
+-- A non-rectangular town excludes its outline, not its bounding core (#484).
+-- Records without an outline (the fixtures above) still exclude the core.
+do
+	local r = new_registry()
+	local pub = published(1000, 0)
+	pub.outline = {{x1 = 970, z1 = -30, x2 = 1030, z2 = 0}, {x1 = 970, z1 = 1, x2 = 990, z2 = 30}}
+	complete(r, 1, 0, 1000, 0, pub)
+	local a = api_mod.new({registry = function() return r end, lock = lock})
+	local recess = {x1 = 1010, z1 = 10, x2 = 1020, z2 = 20}
+	eq(#a.exclusions(recess), 0, "the empty corner of the bounding core is not excluded")
+	local items = a.exclusions({x1 = 975, z1 = 10, x2 = 976, z2 = 11})
+	eq(#items, 1, "the second outline rect triggers the exclusion")
+	eq(#items[1].rects, 3, "outline plus structures")
+	eq(items[1].rects[2].z2, 30, "outline rects reported instead of the core")
+	eq(items[1].rects[3].x1, 1060, "structures still reported")
+	local s = a.settlement("auto:1:0")
+	eq(s.core.x2, 1030, "core keeps its meaning")
+	eq(#s.outline, 2, "settlement shape carries the outline")
+	s.outline[1].x1 = -1
+	eq(a.settlement("auto:1:0").outline[1].x1, 970, "outline is a copy")
+	eq(api.settlement("auto:1:0").outline, nil, "older records have no outline")
+	eq(#api.exclusions({x1 = 1010, z1 = 10, x2 = 1020, z2 = 20}), 1, "older records still exclude the core")
+end
+
 -- writer() follows the generation lock.
 do
 	eq(api.writer(), nil, "idle lock: no writer")
