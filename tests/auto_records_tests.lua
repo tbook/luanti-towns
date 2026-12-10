@@ -252,3 +252,84 @@ local eq = ...
 		eq(mismatch:is_enabled(), true, "published on interrupted keeps the registry enabled")
 		eq(mismatch:lookup({x = 5, z = 0}).published, nil, "published on interrupted is dropped")
 	end
+
+-- Manual town records (#480).
+do
+	local records_mod = dofile("src/auto_records.lua")
+	local function copy(v)
+		if type(v) ~= "table" then return v end
+		local out = {}
+		for k, x in pairs(v) do out[k] = copy(x) end
+		return out
+	end
+	local values, objects, serial = {}, {}, 0
+	local function open()
+		return records_mod.new({store = {get = function(k) return values[k] end, set = function(k, v)
+				if values.fail then error("disk full") end
+				values[k] = v
+			end},
+			serialize = function(v) serial = serial + 1; objects[tostring(serial)] = copy(v); return tostring(serial) end,
+			deserialize = function(v) return copy(objects[v]) end})
+	end
+	local function site(x, seed)
+		return {center = {x = x, z = 0}, ground_y = 10,
+			plan = {seed = seed or -5, town_type = "roman", bounds = {x1 = x - 50, z1 = -50, x2 = x + 50, z2 = 50}},
+			build_volume = {min = {x = x - 58, y = -6, z = -58}, max = {x = x + 58, y = 60, z = 58}}}
+	end
+	local function auto(cx, x)
+		return {cell = {x = cx, z = 0}, version = 1, seed = 41, town_type = "medieval",
+			center = {x = x, y = 10, z = 0},
+			envelope = {min = {x = x - 100, y = -20, z = -100}, max = {x = x + 100, y = 90, z = 100}}, state = "building"}
+	end
+	local function manual(x) return records_mod.record_for_manual(site(x)) end
+
+	local rec = manual(0)
+	eq(rec.envelope.min.x, -50 - records_mod.MANUAL_MARGIN, "manual reservation extends beyond the plan")
+	eq(rec.seed, -5, "manual seeds may be negative")
+	eq(records_mod.record_for_manual({}), nil, "invalid site has no record")
+
+	local reg = open()
+	eq(reg:begin(rec), false, "the automatic entry point refuses a manual record")
+	local ok, saved = reg:begin_manual(rec)
+	eq(ok, true, "manual town reserved")
+	eq(saved.manual, 1, "first manual number")
+	eq(values["towns.manual_records.v1"] ~= nil, true, "manual records have their own key")
+	for _, r in pairs(objects[values["towns.auto_records.v1"]]) do eq(r, nil, "automatic data holds no manual record") end
+	eq(reg:begin(auto(0, 150)), false, "automatic town avoids a manual reservation")
+
+	-- Restart: building becomes interrupted, then may be replaced.
+	reg = open()
+	eq(reg:is_enabled(), true, "manual records reload")
+	eq(reg:lookup({manual = 1}).state, "interrupted", "restart interrupts a building manual town")
+	values.fail = true
+	local _, _, code = reg:begin_manual(manual(0))
+	eq(code, "store_failed", "save failure is reported")
+	eq(reg:lookup({manual = 1}) ~= nil, true, "save failure keeps the old record")
+	values.fail = nil
+
+	-- Replaces unfinished automatic and manual records together.
+	eq(reg:begin(auto(1, 400)), true, "automatic town elsewhere")
+	eq(reg:update({x = 1, z = 0}, "interrupted"), true, "automatic town interrupted")
+	ok, saved = reg:begin_manual(manual(220))
+	eq(ok, true, "unfinished records do not block")
+	eq(saved.manual, 2, "a replaced number is not reused")
+	eq(reg:lookup({manual = 1}), nil, "overlapped manual record replaced")
+	eq(reg:lookup({x = 1, z = 0}), nil, "overlapped automatic record replaced")
+	eq(#open():all(), 1, "replacement is durable")
+
+	-- A completed town blocks, with or without published exits.
+	eq(reg:update(saved, "complete"), true, "manual town completes without exits")
+	ok, _, code = reg:begin_manual(manual(220))
+	eq(ok, false, "completed manual town blocks")
+	eq(code, "overlaps_complete", "overlap code")
+	eq(reg:begin(auto(5, 2000)), true, "far automatic town")
+	eq(reg:update({x = 5, z = 0}, "complete"), true, "far automatic town completes")
+	_, _, code = reg:begin_manual(manual(2000))
+	eq(code, "overlaps_complete", "completed automatic town blocks")
+	eq(#reg:all(), 2, "refusals change nothing")
+	eq(reg:all()[2].manual, 2, "manual records sort after automatic ones")
+	eq(reg:nearest({x = 220, y = 0, z = 0}).manual, 2, "nearest includes manual towns")
+
+	values["towns.manual_records.v1"] = "garbage"
+	eq(open():is_enabled(), false, "malformed manual records disable the registry")
+end

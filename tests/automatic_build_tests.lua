@@ -12,14 +12,16 @@ local site = {id = "one", version = 1, seed = 10, town_type = "roman", cell = {x
  center = {x = 0, z = 0}, max_rect = {x1 = -10, z1 = -10, x2 = 10, z2 = 10},
  activation_rect = {x1 = -10, z1 = -10, x2 = 10, z2 = 10}}
 local function fixture(case, kind)
- local f = {covers_calls = {}, writes = 0, reports = {}, timers = {}, saved = nil, begin_count = 0, build_count = 0}
+ local f = {covers_calls = {}, writes = 0, reports = {}, timers = {}, begin_count = 0, build_count = 0}
  local saved_objects, serial = {}, 0
- local registry = records.new({store = {get = function() return f.saved end, set = function(_, v)
-   if case == "storage" then return false end; f.saved = v end},
+ local values = {}
+ local function get(k) return values[k] end
+ local registry = records.new({store = {get = get, set = function(k, v)
+   if case == "storage" then return false end; values[k] = v end},
   serialize = function(v) serial = serial + 1; saved_objects[tostring(serial)] = v; return tostring(serial) end,
   deserialize = function(v) return copy(saved_objects[v]) end})
- f.reload = function() return records.new({store = {get = function() return f.saved end,
-  set = function(_, v) f.saved = v end}, serialize = function(v) serial = serial + 1; saved_objects[tostring(serial)] = v; return tostring(serial) end,
+ f.reload = function() return records.new({store = {get = get,
+  set = function(k, v) values[k] = v end}, serialize = function(v) serial = serial + 1; saved_objects[tostring(serial)] = v; return tostring(serial) end,
   deserialize = function(v) return copy(saved_objects[v]) end}) end
  local state, covered = nil, true
  local session = {state = function() return state end,

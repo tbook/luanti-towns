@@ -343,3 +343,31 @@ do
 	local none = api_mod.new({registry = function() return nil end, lock = lock})
 	eq((none.available()), false, "no registry is not available")
 end
+
+-- Manual settlements (#480) share ids, completion sequence and exclusions.
+do
+	local r = new_registry()
+	complete(r, 0, 0, 0, 0)
+	local site = {center = {x = 2000, z = 0}, ground_y = 22,
+		plan = {seed = 3, town_type = "medieval", bounds = {x1 = 1950, z1 = -50, x2 = 2050, z2 = 50}},
+		build_volume = {min = {x = 1942, y = 0, z = -58}, max = {x = 2058, y = 60, z = 58}}}
+	local ok, rec = r:begin_manual(records_mod.record_for_manual(site))
+	eq(ok, true, "manual fixture reserved")
+	local a = api_mod.new({registry = function() return r end, lock = lock})
+	local _, status = a.settlement("manual:1")
+	eq(status, "incomplete", "building manual town is not published")
+	eq(#a.settlements({x = 2000, z = 0}, 100), 0, "building manual town is not listed")
+	local items = a.exclusions({x1 = 2000, z1 = 0, x2 = 2001, z2 = 1})
+	eq(items[1].id, "manual:1", "building manual town is excluded")
+	eq(items[1].rects[1].x1, rec.envelope.min.x, "whole reservation excluded while building")
+	assert(r:update(rec, "complete", published(2000, 0)))
+	local s = a.settlement("manual:1")
+	eq(s and s.id, "manual:1", "manual settlement by id")
+	eq(s.completion_seq, 2, "sequence is shared with automatic towns")
+	eq(a.completion_head(), 2, "head covers both kinds")
+	eq(a.settlements({x = 2000, z = 0}, 100)[1].id, "manual:1", "manual settlement listed")
+	for _, id in ipairs({"manual:0", "manual:01", "manual:2", "manual:-1", "manual:1:1"}) do
+		local _, st = a.settlement(id)
+		eq(st, "not_found", id .. " is not found")
+	end
+end

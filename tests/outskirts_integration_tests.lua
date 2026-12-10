@@ -1097,8 +1097,8 @@ do
 		eq(#sets, bounded_sets, kind .. " omitted roads perform no writes")
 		eq(#loads, 1, kind .. " omitted roads request no additional load")
 	end
-	-- Roads integration (#458): an automatic build records each successfully written ramp and
-	-- publishes it only when the world reads back as planned. Manual builds record nothing.
+	-- Roads integration (#458): a build records each successfully written ramp and
+	-- publishes it only when the world reads back as planned.
 	do
 		towns.town_exits = dofile("src/town_exits.lua")
 		local saved_get = core.get_node
@@ -1139,8 +1139,117 @@ do
 			"a ramp the world does not reflect is dropped")
 		eq(completed.published.omitted[1] ~= nil, true, "the dropped exit is reported as omitted")
 		f, completed = build_auto("matches", false)
-		eq(f.exit_candidates, nil, "manual builds record no exits")
-		eq(completed and completed.published, nil, "manual builds publish nothing")
+		eq(completed and completed.published and #completed.published.exits, 2, "manual builds verify exits too")
+		eq(completed.unpublished, "town records are not loaded", "no registry: built but reported unpublished")
+		eq(report_text(completed, towns.generate):find("Town not published for Roads", 1, true) ~= nil, true,
+			"the report says the town was not published")
+
+		-- Manual towns (#480): /towns_generate records and publishes its town.
+		local records = dofile("src/auto_records.lua")
+		local api_mod = dofile("src/towns_api.lua")
+		towns.auto_records_factory = records
+		local values, objects, serial = {}, {}, 0
+		local function copy(v)
+			if type(v) ~= "table" then return v end
+			local o = {}
+			for k, x in pairs(v) do o[k] = copy(x) end
+			return o
+		end
+		local function open_registry()
+			return assert(records.new({store = {get = function(k) return values[k] end,
+				set = function(k, v) values[k] = v end},
+				serialize = function(v) serial = serial + 1; objects[tostring(serial)] = copy(v); return tostring(serial) end,
+				deserialize = function(v) return copy(objects[v]) end}))
+		end
+		local api = api_mod.new({registry = function() return towns.auto_records end})
+		local saved_build_town = towns.builder.build_town
+		local states_at_write, urban_fault = {}, nil
+		towns.builder.build_town = function(r, opts, env)
+			if urban_fault == "before_write" then return nil, "inspection boom", "inspection_failed" end
+			local summary, message, code = saved_build_town(r, opts, env)
+			if summary then
+				for _, rec in ipairs(towns.auto_records:all()) do states_at_write[#states_at_write + 1] = rec.state end
+				summary.town.complete = urban_fault ~= "incomplete"
+			end
+			return summary, message, code
+		end
+		local function build_manual(offset)
+			local x = offset or 0
+			local town = fixture("medieval", {{id = 1, kind = "principal", rect = {x1 = x, z1 = 7, x2 = x + 19, z2 = 12}}})
+			town.center = {x = x + 10, z = 10}
+			town.plan.bounds = {x1 = x, z1 = 0, x2 = x + 19, z2 = 19}
+			town.plan.boundary = {rects = {town.plan.bounds}}
+			sets, emerged, search_footprints, stage_order, solid = {}, nil, nil, {}, 10
+			core.get_node = function(p)
+				for _, c in ipairs(sets) do
+					if c.x == p.x and c.y == p.y and c.z == p.z then return {name = c.name, param2 = 0} end
+				end
+				return saved_get(p)
+			end
+			local done_summary, done_message, done_code
+			towns.populated.build(town, function(a, b, c) done_summary, done_message, done_code = a, b, c end)
+			core.get_node = saved_get
+			return done_summary, done_message, done_code
+		end
+
+		towns.auto_records = open_registry()
+		completed = build_manual()
+		eq(states_at_write[1], "building", "manual town is reserved before its first write")
+		eq(completed and completed.unpublished, nil, "successful manual town is published")
+		local listed = api.settlements({x = 10, z = 10}, 100)
+		eq(#listed, 1, "manual town is listed")
+		eq(listed[1].id, "manual:1", "manual settlement id")
+		eq(#listed[1].exits, 2, "manual exits published")
+		eq(listed[1].completion_seq, 1, "manual completion is sequenced")
+		eq(api.completion_head(), 1, "manual completion advances the head")
+		towns.auto_records = open_registry()
+		eq(api.settlement("manual:1") ~= nil, true, "manual settlement survives restart")
+		eq(api.completion_head(), 1, "head survives restart")
+
+		-- Duplicate: refused before anything is written.
+		local duplicate, why, code = build_manual()
+		eq(duplicate, nil, "overlapping a completed town is refused")
+		eq(code, "before_write_denied", "refused at the write gate")
+		eq(tostring(why):find("overlaps the completed town", 1, true) ~= nil, true, "refusal is explained")
+		eq(#sets, 0, "refusal writes nothing")
+		eq(#towns.auto_records:all(), 1, "refusal records nothing")
+		eq(towns.generate.format_build_failure(why, code):find("Nothing was changed", 1, true) ~= nil, true,
+			"refusal message says nothing changed")
+
+		-- A write failure leaves an interrupted record; failing again before any
+		-- write keeps it, and a later build replaces it.
+		commit_mode = "throw"
+		local failed = build_manual(1000)
+		commit_mode = "ok"
+		eq(failed, nil, "road write failure fails the build")
+		local _, status = api.settlement("manual:2")
+		eq(status, "incomplete", "failed town is not published")
+		eq(towns.auto_records:lookup({manual = 2}).state, "interrupted", "failed town is interrupted")
+		eq(api.completion_head(), 1, "failed town does not advance the head")
+		urban_fault = "before_write"
+		build_manual(1000)
+		eq(towns.auto_records:lookup({manual = 2}) ~= nil, true, "old record survives a build that wrote nothing")
+		eq(#towns.auto_records:all(), 2, "a build that wrote nothing records nothing")
+		urban_fault = "incomplete"
+		completed = build_manual(1000)
+		eq(completed.unpublished, "construction was incomplete", "incomplete town is reported unpublished")
+		eq(towns.auto_records:lookup({manual = 2}), nil, "unfinished record is replaced")
+		eq(towns.auto_records:lookup({manual = 3}).state, "interrupted", "incomplete town is interrupted")
+		urban_fault = nil
+		completed = build_manual(1000)
+		eq(completed and completed.unpublished, nil, "rebuild over unfinished records publishes")
+		eq(api.settlement("manual:4") ~= nil, true, "replacement gets a new id")
+		eq(#towns.auto_records:all(), 2, "unfinished record was replaced")
+
+		-- Disabled registry: the command still builds.
+		towns.auto_records = records.new({store = {get = function() return "broken" end, set = function() end},
+			serialize = function() return "" end, deserialize = function() error("bad") end})
+		completed = build_manual(3000)
+		eq(completed ~= nil and #sets > 0, true, "disabled registry still builds")
+		eq(completed.unpublished ~= nil, true, "disabled registry reports unpublished")
+
+		towns.builder.build_town = saved_build_town
+		towns.auto_records, towns.auto_records_factory = nil, nil
 		sets, stage_order = kept_sets, kept_order
 		towns.town_exits = nil
 	end

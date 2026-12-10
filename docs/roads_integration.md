@@ -1,8 +1,8 @@
 # Roads integration API (`towns_api`)
 
 Towns publishes a small, versioned, read-only API so an optional consumer
-(the Roads mod) can find completed automatic settlements and their verified
-road exits, avoid Towns-built land, and avoid writing terrain while Towns is
+(the Roads mod) can find completed settlements (automatic, or built with
+`/towns_generate`) and their verified road exits, avoid Towns-built land, and avoid writing terrain while Towns is
 writing. Issue #458. Towns generates no roads and never depends on Roads;
 Roads lists `towns` in `optional_depends`.
 
@@ -31,7 +31,7 @@ treat that as "no towns here" and should not write near unexplored land.
 
 ### `towns_api.completion_head()` -> `integer` | `nil, reason, code`
 
-A durable world-wide high-water mark for published automatic settlement completions,
+A durable world-wide high-water mark for published settlement completions,
 initially 0. Each new published completion receives the next positive sequence in
 the same save as its completed record. Failed saves and repeated updates do not
 advance it. The head survives restart; `unavailable` means it cannot be read.
@@ -104,8 +104,8 @@ operation started (seconds on a monotonic clock; compare only with other
 
 ```
 {
-  id          = "auto:<cx>:<cz>",   -- the automatic cell key of the record
-  site_id     = "...",              -- the auto_sites id; informational, may be absent
+  id          = "auto:<cx>:<cz>" | "manual:<n>",   -- treat as opaque
+  site_id     = "...",              -- the auto_sites id; informational, absent on manual towns
   completion_seq = integer,        -- optional; absent on older published records
   state       = "complete",
   town_type   = "medieval" | "roman",
@@ -119,7 +119,7 @@ operation started (seconds on a monotonic clock; compare only with other
 ```
 
 `id` is stable for the life of the world: it is derived from the persistent
-record's cell. `site_id` is not a stable key (candidate ids change when the
+record's cell (automatic) or number (manual; numbers are never reused). `site_id` is not a stable key (candidate ids change when the
 site lattice version changes); do not use it for identity. If more than 128
 outside rects exist, Towns publishes one rect: their union (only ever more
 protective).
@@ -166,6 +166,7 @@ nodes were written and verified.
 ## Lifecycle and the publish rule
 
 1. Before the first write Towns saves a `building` record (reservation).
+   A town that is not built and fully populated ends `interrupted`.
 2. During the build, each approach that was graded and written is recorded as
    an *unverified* candidate in memory only.
 3. After the town is built and populated, Towns re-reads every column and step
@@ -178,20 +179,44 @@ nodes were written and verified.
    the record stays `building` in memory and on disk; nothing is published.
 5. A restart converts any `building` record to `interrupted`; interrupted
    records are never published, and a published record can never be changed.
-   An interrupted or failed town is an exclusion over its whole reservation,
-   forever.
+   An interrupted or failed town is an exclusion over its whole reservation
+   until `/towns_generate` builds over it (see Manual towns).
 
 Published data is limited to 32 exits (the rest are recorded as omitted),
 128 outside rects and 32 omission entries. Omitted exits are not exposed
 through the API; they are logged by Towns.
 
+## Manual towns (`/towns_generate`)
+
+Manual towns follow the same lifecycle and are published the same way, with
+ids `manual:<n>`. This does not depend on `towns_auto_mode` or the mapgen.
+
+- The reservation is the plan bounds widened by 104 nodes on every side (the
+  reach of the Roman aqueduct, which is further than the outskirts).
+  Automatic towns whose reservation would overlap it are not built.
+- The command refuses, before writing anything, a site whose reservation
+  overlaps that of a completed town (manual or automatic, with or without
+  published exits). An automatic town's reservation is large, about 245 nodes
+  each way from its centre.
+- It may build over `interrupted` (failed) records. They are removed in the
+  same save that reserves the new town, just before its first write, so they
+  survive a command that fails before writing.
+- If the registry is disabled or the record cannot be saved, the town is still
+  built and the command reports that it was not published.
+- Manual records are stored under their own mod storage key,
+  `towns.manual_records.v1`. An older Towns ignores it (and does not protect
+  those towns).
+
 ## Unsupported settlements (no backfill)
 
-Only automatic settlements completed by a Towns version with this API have
+Only settlements completed by a Towns version that records them have
 published data. Towns never reconstructs exits from a centre, seed or by
 scanning for cobblestone. The following are *unsupported destinations*:
 
-- towns built by `/towns_generate` (manual towns: never recorded);
+- towns built by `/towns_generate` before manual towns were recorded: they
+  have no record at all, so they are neither listed nor excluded, and the
+  command does not refuse to build over them. They are not backfilled: the
+  plan bounds and verified exit data were never saved;
 - automatic towns completed before this feature (a `complete` record without
   published data);
 - automatic towns whose stored published data is malformed (reported
@@ -200,8 +225,6 @@ scanning for cobblestone. The following are *unsupported destinations*:
 Unsupported records are still reservations: `exclusions()` reports their whole
 reservation envelope, so Roads never writes over them, but they are never
 returned by `settlements()` and `settlement(id)` reports `unsupported`.
-Manual towns are not recorded at all; `writer()` is the only protection while
-one is being built.
 
 **Downgrade.** The storage key is unchanged (`towns.auto_records.v1`); the new
 fields are optional. An older Towns that reads this data ignores them (and
@@ -266,6 +289,7 @@ completed after an earlier slice was checked.
 ## Tests and demonstration
 
 `lua5.1 tests/run.lua` covers the pure modules (`town_exits`, `auto_records`,
-`towns_api`) and the coordination cases in `tests/automatic_integration_tests.lua`.
+`towns_api`), the coordination cases in `tests/automatic_integration_tests.lua`
+and manual publication in `tests/outskirts_integration_tests.lua`.
 `tools/roads_api_demo/` runs the API in a scratch world against an actual
 automatically generated settlement (see its README).
