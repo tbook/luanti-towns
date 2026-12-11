@@ -91,6 +91,27 @@ function M.normalize(c)
 		columns = columns, length = c.length, profile = profile}
 end
 
+-- {min, max} box covering every node of a candidate's profile (all columns,
+-- all steps), or nil when the candidate is malformed. The caller loads these
+-- boxes before verifying: unloaded nodes read as "ignore" and would otherwise
+-- drop a successfully graded exit (#487).
+function M.profile_box(c)
+	local e = M.normalize(c)
+	if not e then return nil end
+	local box = {min = {x = math.huge, y = math.huge, z = math.huge},
+		max = {x = -math.huge, y = -math.huge, z = -math.huge}}
+	for _, col in ipairs(e.columns) do
+		for n = 0, e.length - 1 do
+			local p = {x = col.x + e.direction.x * n, y = e.profile[n + 1].y, z = col.z + e.direction.z * n}
+			for _, axis in ipairs({"x", "y", "z"}) do
+				box.min[axis] = math.min(box.min[axis], p[axis])
+				box.max[axis] = math.max(box.max[axis], p[axis])
+			end
+		end
+	end
+	return box
+end
+
 local function mismatch(e, get_node)
 	for _, col in ipairs(e.columns) do
 		for n = 0, e.length - 1 do
