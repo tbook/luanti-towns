@@ -186,19 +186,27 @@ function M.candidates(wall, ground, entries, walls, missing_join)
     or (spec.inline and M.inline_candidates(wall, ground, entry, entries[INLINE_ALT_ASSET] ~= nil))
     or M.corner_candidates(wall, ground, entry)
    -- A postern whose stair column does not fit may still be built without
-   -- the stairs. Both versions list the same crossings in the same order.
-   local fallbacks = spec.postern and entries[POSTERN_NOSTAIRS_ASSET]
-    and walls.postern_candidates(wall, ground, entries[POSTERN_NOSTAIRS_ASSET])
-   for index, candidate in ipairs(found) do
+   -- the stairs. Pair the two versions by crossing (street, direction and
+   -- first opening), not by list position.
+   local function pair_id(c)
+    local first = c.openings[1]
+    return ("%s:%d:%d:%d:%d"):format(tostring(c.street), c.direction.x, c.direction.z, first.x, first.z)
+   end
+   local fallbacks = {}
+   if spec.postern and entries[POSTERN_NOSTAIRS_ASSET] then
+    for _, c in ipairs(walls.postern_candidates(wall, ground, entries[POSTERN_NOSTAIRS_ASSET])) do
+     fallbacks[pair_id(c)] = c
+    end
+   end
+   for _, candidate in ipairs(found) do
     if spec.gate or spec.postern then reserve(candidate) end
     if (not spec.gate and not spec.postern) or M.gate_joins(candidate, wall) then
      candidates[#candidates + 1] = candidate
-     local fallback = fallbacks and fallbacks[index]
+     local fallback = spec.postern and fallbacks[pair_id(candidate)]
      if fallback then
       reserve(fallback)
       -- Pair by id, not reference, so selected features stay plain data.
-      local first = candidate.openings[1]
-      candidate.postern_pair = ("%s:%d:%d"):format(tostring(candidate.street), first.x, first.z)
+      candidate.postern_pair = pair_id(candidate)
       fallback.postern_pair, fallback.stairless = candidate.postern_pair, true
       candidates[#candidates + 1] = fallback
      end

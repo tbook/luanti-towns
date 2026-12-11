@@ -128,6 +128,9 @@ do
 		local both = features.candidates(wall, 12, {wall_postern = full, wall_postern_nostairs = stairless}, walls)
 		eq(#both, 2, "postern lists the full and stairless versions" .. label)
 		local f, s = both[1], both[2]
+		eq(s.postern_pair, f.postern_pair, "fallback pairs by crossing key" .. label)
+		eq(f.postern_pair:sub(-#(":" .. f.openings[1].x .. ":" .. f.openings[1].z)),
+			":" .. f.openings[1].x .. ":" .. f.openings[1].z, "pair key names the first opening" .. label)
 		eq(f.asset, "wall_postern", "full postern comes first" .. label)
 		eq(s.asset, "wall_postern_nostairs", "stairless fallback follows" .. label)
 		eq(f.rotation, d.rotation, "full postern rotation" .. label)
@@ -163,6 +166,47 @@ do
 		selected, _, rejected = features.select(both, {block(plane, 10)}, {}, nil)
 		eq(#selected, 0, "wall plane blocked: no postern" .. label)
 		eq(#rejected, 2, "wall plane blocked: both versions rejected" .. label)
+
+		-- Pairing does not depend on the order postern_candidates lists crossings.
+		do
+			local real = walls.postern_candidates
+			local reversed = {postern_candidates = function(w, g, e)
+				local list = real(w, g, e)
+				if e.size.x == 2 then
+					local out = {}
+					for i = #list, 1, -1 do out[#out + 1] = list[i] end
+					return out
+				end
+				return list
+			end}
+			setmetatable(reversed, {__index = walls})
+			local second = {cells = {}, openings = {}}
+			for _, c in ipairs(wall.cells) do second.cells[#second.cells + 1] = c end
+			for _, o in ipairs(wall.openings) do second.openings[#second.openings + 1] = o end
+			for t = 22, 45 do
+				if t < 30 or t > 33 then
+					local p = at(plane, t)
+					second.cells[#second.cells + 1] = {x = p.x, z = p.z, direction = {x = d.x, z = d.z}}
+				end
+			end
+			for t = 30, 33 do
+				local p = at(plane, t)
+				second.openings[#second.openings + 1] = {x = p.x, z = p.z, direction = {x = d.x, z = d.z},
+					street = 10, kind = "secondary", material = "road",
+					street_rect = {x1 = -99, z1 = -99, x2 = 99, z2 = 99}}
+			end
+			local pairs_found = features.candidates(second, 12,
+				{wall_postern = full, wall_postern_nostairs = stairless}, reversed)
+			local seen = 0
+			for i, c in ipairs(pairs_found) do
+				if c.stairless then
+					seen = seen + 1
+					eq(pairs_found[i - 1].street, c.street, "fallback follows its own crossing" .. label)
+				end
+			end
+			eq(seen, 2, "both crossings keep a fallback" .. label)
+			eq(seen, #pairs_found / 2, "every kept postern has a paired fallback" .. label)
+		end
 
 		-- Without the stairless asset the old behavior stands.
 		local only_full = features.candidates(wall, 12, {wall_postern = full}, walls)

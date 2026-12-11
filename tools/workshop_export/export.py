@@ -28,6 +28,24 @@ def lua(value):
     return str(value)
 
 
+def seed_records(previous, only):
+    """Manifest records carried over by a selective export, with per-record provenance."""
+    records = {b['id']: b for b in previous.get('buildings', [])} if only else {}
+    for record in records.values():
+        # Derived assets are never captured, so they have no snapshot to record.
+        if not record.get('derived_from'):
+            record.setdefault('snapshot_sha256', previous.get('snapshot_sha256'))
+    return records
+
+
+def keep_derived(records, previous):
+    """Hand-derived assets (e.g. wall_postern_nostairs) are not captured from the
+    workshop; keep their manifest records so a full export does not drop them."""
+    for old in previous.get('buildings', []):
+        if old.get('derived_from') and old['id'] not in records:
+            records[old['id']] = old
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--world', type=Path, required=True)
@@ -73,9 +91,7 @@ def main():
     output.mkdir(exist_ok=True)
     previous_path = output / 'manifest.json'
     previous = json.loads(previous_path.read_text()) if previous_path.exists() else {}
-    records = {b['id']: b for b in previous.get('buildings', [])} if args.only else {}
-    for record in records.values():
-        record.setdefault('snapshot_sha256', previous.get('snapshot_sha256'))
+    records = seed_records(previous, args.only)
     manifest = {'world': str(source), 'snapshot_sha256': snapshot_sha,
                 'last_export_buildings': [r['id'] for r in results], 'buildings': []}
     if args.only and previous.get('world'):
@@ -91,11 +107,7 @@ def main():
         record['snapshot_sha256'] = snapshot_sha
         records[name] = record
         print(name, result['size'], 'source', result['source_min'], result['source_max'])
-    # Hand-derived assets (e.g. wall_postern_nostairs) are never captured from the
-    # workshop; keep their manifest records so a full export does not drop them.
-    for old in previous.get('buildings', []):
-        if old.get('derived_from') and old['id'] not in records:
-            records[old['id']] = old
+    keep_derived(records, previous)
     manifest['buildings'] = list(records.values())
     for name, result in records.items():
         entries[name] = {'path': 'schematics/templates/' + name + '.mts', 'size': result['size'],
