@@ -121,6 +121,18 @@ local function publish_exits(summary, result)
 	for _, b in ipairs(summary.outskirts and summary.outskirts.boxes or {}) do
 		args.boxes[#args.boxes + 1] = b
 	end
+	-- Load every candidate's full profile before reading it back (#487): the
+	-- graded blocks may have unloaded, and an unloaded node reads as "ignore".
+	-- A failed load leaves that node unreadable, so the candidate is omitted.
+	for _, c in ipairs(args.candidates) do
+		local box = exits_api.profile_box(c)
+		if box then
+			local loaded, load_err = pcall(core.load_area, box.min, box.max)
+			if not loaded then
+				core.log("warning", "towns: road exit profile load failed: " .. tostring(load_err))
+			end
+		end
+	end
 	local ok, published = pcall(exits_api.build, args, function(x, y, z)
 		local node = core.get_node({x = x, y = y, z = z})
 		return node.name, node.param2

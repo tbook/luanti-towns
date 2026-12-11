@@ -215,3 +215,14 @@ do
 		eq(exits.valid_published(broken), false, "malformed published rejected")
 	end
 end
+
+-- Profile boxes (#487): the area publication loads covers every profile node.
+-- The load-then-publish behaviour is tested in outskirts_integration_tests.lua.
+do
+	local f = flat("street", 10, 20, {x = 1, z = 0}, 2)
+	local box = exits.profile_box(f)
+	eq(box.min.x .. "," .. box.min.y .. "," .. box.min.z, "10,5,20", "profile box minimum")
+	eq(box.max.x .. "," .. box.max.y .. "," .. box.max.z, "13,5,21", "profile box maximum")
+	eq(exits.profile_box({source = "street", direction = {x = 2, z = 0}, columns = {{x = 0, z = 0}},
+		length = 1, profile = {{y = 5, name = COBBLE, param2 = 0}}}), nil, "malformed candidate has no box")
+end
