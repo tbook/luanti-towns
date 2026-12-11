@@ -216,8 +216,8 @@ do
 	end
 end
 
--- Regression (#487): an exit whose map blocks were unloaded at publication is
--- published once its profile is loaded; a real mismatch stays omitted.
+-- Profile boxes (#487): the area publication loads covers every profile node.
+-- The load-then-publish behaviour is tested in outskirts_integration_tests.lua.
 do
 	local f = flat("street", 10, 20, {x = 1, z = 0}, 2)
 	local box = exits.profile_box(f)
@@ -225,25 +225,4 @@ do
 	eq(box.max.x .. "," .. box.max.y .. "," .. box.max.z, "13,5,21", "profile box maximum")
 	eq(exits.profile_box({source = "street", direction = {x = 2, z = 0}, columns = {{x = 0, z = 0}},
 		length = 1, profile = {{y = 5, name = COBBLE, param2 = 0}}}), nil, "malformed candidate has no box")
-	local _, world = world_for({f})
-	local loaded = false
-	local function get(x, y, z)
-		if not loaded then return "ignore", 0 end
-		return world(x, y, z)
-	end
-	local args = {bounds = {x1 = -20, z1 = -20, x2 = -5, z2 = -5}, candidates = {f}}
-	local before = exits.build(args, get)
-	eq(#before.exits, 0, "unloaded exit omitted before loading")
-	eq(before.omitted[1].reason:find("not loaded", 1, true) ~= nil, true, "unloaded omission reported")
-	-- Stands in for core.load_area over the profile box.
-	loaded = true
-	local after = exits.build(args, get)
-	eq(#after.exits, 1, "loaded exit with matching nodes is published")
-	eq(#after.omitted, 0, "no omission once loaded")
-	local mismatched = exits.build(args, function(x, y, z)
-		if x == 11 then return "air", 0 end
-		return get(x, y, z)
-	end)
-	eq(#mismatched.exits, 0, "actual mismatch after loading stays omitted")
-	eq(mismatched.omitted[1].reason:find("expected", 1, true) ~= nil, true, "mismatch reported")
 end

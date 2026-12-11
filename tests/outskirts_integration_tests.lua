@@ -1101,11 +1101,36 @@ do
 	-- publishes it only when the world reads back as planned.
 	do
 		towns.town_exits = dofile("src/town_exits.lua")
-		local saved_get = core.get_node
+		local saved_get, saved_load = core.get_node, core.load_area
+		local real_exit_build = towns.town_exits.build
 		local kept_sets, kept_order = sets, stage_order
-		local function build_auto(world, automatic)
+		-- loader (#487): nil leaves every node readable. "loads" marks the
+		-- area as loaded, "noop" does nothing and "throws" errors. Exit nodes
+		-- read "ignore" until a load_area call has covered them.
+		local function build_auto(world, automatic, loader)
 			local f = fixture("medieval", {{id = 1, kind = "principal", rect = {x1 = 0, z1 = 7, x2 = 19, z2 = 12}}})
 			sets, emerged, search_footprints, stage_order, solid = {}, nil, nil, {}, 10
+			local loaded_boxes, load_calls = {}, 0
+			local function is_loaded(x, y, z)
+				for _, b in ipairs(loaded_boxes) do
+					if x >= b.min.x and x <= b.max.x and y >= b.min.y and y <= b.max.y
+							and z >= b.min.z and z <= b.max.z then return true end
+				end
+				return false
+			end
+			core.load_area = function(minp, maxp)
+				load_calls = load_calls + 1
+				if loader == "throws" then error("load boom") end
+				if loader == "loads" then loaded_boxes[#loaded_boxes + 1] = {min = minp, max = maxp} end
+			end
+			if loader then
+				towns.town_exits.build = function(args, get)
+					return real_exit_build(args, function(x, y, z)
+						if not is_loaded(x, y, z) then return "ignore", 0 end
+						return get(x, y, z)
+					end)
+				end
+			end
 			if world == "matches" then
 				core.get_node = function(p)
 					for _, c in ipairs(sets) do
@@ -1121,8 +1146,9 @@ do
 				ensure_loaded = function(_, _, cb) cb(true) end,
 				before_write = function() return true end,
 			} or nil)
-			core.get_node = saved_get
-			return f, completed
+			core.get_node, core.load_area = saved_get, saved_load
+			towns.town_exits.build = real_exit_build
+			return f, completed, load_calls
 		end
 		local f, completed = build_auto("matches", true)
 		eq(completed ~= nil, true, "automatic road build completes")
@@ -1138,6 +1164,20 @@ do
 		eq(completed and completed.published and #completed.published.exits, 0,
 			"a ramp the world does not reflect is dropped")
 		eq(completed.published.omitted[1] ~= nil, true, "the dropped exit is reported as omitted")
+		-- Unloaded exit blocks (#487): publication loads each profile before reading it.
+		local calls
+		f, completed, calls = build_auto("matches", true, "loads")
+		eq(calls >= 2, true, "publication loads each candidate profile")
+		eq(completed and completed.published and #completed.published.exits, 2,
+			"graded exits in unloaded blocks are published once loaded")
+		for _, mode in ipairs({"noop", "throws"}) do
+			f, completed = build_auto("matches", true, mode)
+			eq(completed and completed.published and #completed.published.exits, 0,
+				mode .. " load publishes no unloaded exits")
+			eq(#completed.published.omitted, 2, mode .. " load reports both exits omitted")
+			eq(completed.published.omitted[1].reason:find("not loaded", 1, true) ~= nil, true,
+				mode .. " omission says the node is not loaded")
+		end
 		f, completed = build_auto("matches", false)
 		eq(completed and completed.published and #completed.published.exits, 2, "manual builds verify exits too")
 		eq(completed.unpublished, "town records are not loaded", "no registry: built but reported unpublished")
