@@ -2261,6 +2261,23 @@
       "wall_count": 10,
       "wall_mismatches": 0,
       "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9"
+    },
+    {
+      "derived_from": "wall_postern",
+      "entrance": {
+        "x": 0,
+        "y": 2,
+        "z": 6
+      },
+      "entrance_kind": "door",
+      "ground_offset": 1,
+      "id": "wall_postern_nostairs",
+      "label": "Secondary-road postern without stair flight",
+      "size": {
+        "x": 2,
+        "y": 8,
+        "z": 10
+      }
     }
   ],
   "runtime_validation": {

@@ -91,6 +91,11 @@ def main():
         record['snapshot_sha256'] = snapshot_sha
         records[name] = record
         print(name, result['size'], 'source', result['source_min'], result['source_max'])
+    # Hand-derived assets (e.g. wall_postern_nostairs) are never captured from the
+    # workshop; keep their manifest records so a full export does not drop them.
+    for old in previous.get('buildings', []):
+        if old.get('derived_from') and old['id'] not in records:
+            records[old['id']] = old
     manifest['buildings'] = list(records.values())
     for name, result in records.items():
         entries[name] = {'path': 'schematics/templates/' + name + '.mts', 'size': result['size'],

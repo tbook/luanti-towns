@@ -88,6 +88,91 @@ do
 	eq(#remaining.openings, 0, "placed postern masks the full four-wide wall opening")
 end
 
+-- A postern whose stair column does not fit falls back to the stairless
+-- variant (#479); when the full postern fits nothing changes.
+do
+	local full = {id = "wall_postern", size = {x = 3, y = 8, z = 10}, ground_offset = 1}
+	local stairless = {id = "wall_postern_nostairs", size = {x = 2, y = 8, z = 10}, ground_offset = 1}
+	local directions = {
+		{x = 1, z = 0, rotation = 0}, {x = -1, z = 0, rotation = 180},
+		{x = 0, z = 1, rotation = 270}, {x = 0, z = -1, rotation = 90},
+	}
+	local function span(c, axis) return c.max[axis] - c.min[axis] + 1 end
+	for _, d in ipairs(directions) do
+		local plane = 20
+		-- (n, t) are coordinates along and across the outward direction.
+		local function at(n, t)
+			if d.x ~= 0 then return {x = d.x * n, z = t} end
+			return {x = t, z = d.z * n}
+		end
+		local wall = {cells = {}, openings = {}}
+		-- Wall on both sides of the opening; the postern is asymmetric, so
+		-- its end joins land at different columns per rotation.
+		for t = 2, 21 do
+			if t < 10 or t > 13 then
+			local p = at(plane, t)
+			wall.cells[#wall.cells + 1] = {x = p.x, z = p.z, direction = {x = d.x, z = d.z}}
+			end
+		end
+		for t = 10, 13 do
+			local p = at(plane, t)
+			wall.openings[#wall.openings + 1] = {x = p.x, z = p.z, direction = {x = d.x, z = d.z},
+				street = 9, kind = "secondary", material = "road",
+				street_rect = {x1 = -99, z1 = -99, x2 = 99, z2 = 99}}
+		end
+		local function block(n, t)
+			local p = at(n, t)
+			return {name = "blocker", rect = {x1 = p.x, z1 = p.z, x2 = p.x, z2 = p.z}}
+		end
+		local label = (" (%d,%d)"):format(d.x, d.z)
+		local both = features.candidates(wall, 12, {wall_postern = full, wall_postern_nostairs = stairless}, walls)
+		eq(#both, 2, "postern lists the full and stairless versions" .. label)
+		local f, s = both[1], both[2]
+		eq(f.asset, "wall_postern", "full postern comes first" .. label)
+		eq(s.asset, "wall_postern_nostairs", "stairless fallback follows" .. label)
+		eq(f.rotation, d.rotation, "full postern rotation" .. label)
+		eq(s.rotation, d.rotation, "stairless postern rotation matches" .. label)
+		local normal, tangent = d.x ~= 0 and "x" or "z", d.x ~= 0 and "z" or "x"
+		eq(span(f, normal), 3, "full postern is three deep" .. label)
+		eq(span(s, normal), 2, "stairless postern is two deep" .. label)
+		eq(span(f, tangent), span(s, tangent), "both span the same wall length" .. label)
+		for i = 1, 2 do
+			eq(s.door_cells[i].x, f.door_cells[i].x, "door x unchanged" .. label)
+			eq(s.door_cells[i].z, f.door_cells[i].z, "door z unchanged" .. label)
+			eq(s.outside_approach[i].x, f.outside_approach[i].x, "approach x unchanged" .. label)
+			eq(s.outside_approach[i].z, f.outside_approach[i].z, "approach z unchanged" .. label)
+		end
+		-- Only the inner (stair) column is dropped: the outer edge matches.
+		local outer = d[normal] > 0 and "max" or "min"
+		eq(s[outer][normal], f[outer][normal], "outer face unchanged" .. label)
+		eq(s.reserve_rect ~= nil and s.passage.width, 2, "stairless passage is two wide" .. label)
+
+		local selected, _, rejected = features.select(both, {}, {}, nil)
+		eq(#selected, 1, "stairs fit: one postern" .. label)
+		eq(selected[1].asset, "wall_postern", "stairs fit: full postern chosen" .. label)
+		eq(#rejected, 0, "stairs fit: nothing rejected" .. label)
+
+		-- Something occupies only the inner stair column.
+		selected, _, rejected = features.select(both, {block(plane - 1, 10)}, {}, nil)
+		eq(#selected, 1, "stairs blocked: one postern" .. label)
+		eq(selected[1].asset, "wall_postern_nostairs", "stairs blocked: stairless chosen" .. label)
+		eq(#rejected, 0, "stairs blocked: full postern is not reported omitted" .. label)
+		eq(features.gate_joins(selected[1], wall), true, "stairless postern still joins the wall" .. label)
+
+		-- Something blocks the wall plane itself: neither version fits.
+		selected, _, rejected = features.select(both, {block(plane, 10)}, {}, nil)
+		eq(#selected, 0, "wall plane blocked: no postern" .. label)
+		eq(#rejected, 2, "wall plane blocked: both versions rejected" .. label)
+
+		-- Without the stairless asset the old behavior stands.
+		local only_full = features.candidates(wall, 12, {wall_postern = full}, walls)
+		eq(#only_full, 1, "no stairless asset: one candidate" .. label)
+		selected, _, rejected = features.select(only_full, {block(plane - 1, 10)}, {}, nil)
+		eq(#selected, 0, "no stairless asset: blocked postern is omitted" .. label)
+		eq(#rejected, 1, "no stairless asset: rejection reported" .. label)
+	end
+end
+
 -- The real inline MTS has its outer parapet/corbel facing canonical -X.
 -- Check the candidate rotation for each wall normal and that the captured
 -- corbel remains on that outward side after the rotation.

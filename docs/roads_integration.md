@@ -177,7 +177,8 @@ still check what it needs at write time.
 
 `source` records provenance: `street` (an unwalled town's street ramp),
 `wall_gatehouse` and `wall_postern` (an outside approach of a placed gatehouse
-or postern feature), `wall_opening` (a bare wall opening graded like a street).
+or postern feature; a postern built without its stair flight, `wall_postern_nostairs`,
+still reports `wall_postern`), `wall_opening` (a bare wall opening graded like a street).
 Planned openings from the planner are not exits: an exit exists only after its
 nodes were written and verified.
 

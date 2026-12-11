@@ -299,10 +299,15 @@ end
 -- The postern is 3 nodes deep and 10 wide; its double door at local
 -- (x=1,z=6..7) is centered on the inner two columns of the road. The long
 -- capture dimension runs along the wall, replacing the wall around that door.
+-- The stairless variant (#479) is 2 nodes deep: the same template without the
+-- inner stair column, so its wall plane and door sit at local x=0 and the
+-- outer face stays one node beyond the wall.
 function M.postern_candidates(wall, ground, entry)
 	assert(type(wall) == "table" and type(wall.openings) == "table", "wall openings are required")
 	assert(type(entry) == "table" and type(entry.size) == "table", "postern catalog entry is required")
-	assert(entry.size.x == 3 and entry.size.z == 10, "postern attachment contract requires a 3 by 10 template")
+	assert((entry.size.x == 3 or entry.size.x == 2) and entry.size.z == 10,
+		"postern attachment contract requires a 3 by 10 or 2 by 10 template")
+	local door_x = entry.size.x - 2
 	local groups = {}
 	for _, opening in ipairs(wall.openings) do
 		if opening.kind == "secondary" and opening.street ~= nil then
@@ -342,8 +347,8 @@ function M.postern_candidates(wall, ground, entry)
 		local previous
 		local function finish_run()
 			if #run ~= 4 then run = {}; return end
-			local door_a_x, door_a_z = rotate(1, 6, rotation)
-			local door_b_x, door_b_z = rotate(1, 7, rotation)
+			local door_a_x, door_a_z = rotate(door_x, 6, rotation)
+			local door_b_x, door_b_z = rotate(door_x, 7, rotation)
 			local normal_axis = d.x ~= 0 and "x" or "z"
 			local tangent_axis = d.x ~= 0 and "z" or "x"
 			local normal_a = normal_axis == "x" and door_a_x or door_a_z
@@ -374,7 +379,7 @@ function M.postern_candidates(wall, ground, entry)
 			}
 			candidate.bounds = {min = candidate.min, max = candidate.max}
 			candidate.door_cells = {}
-			for _, local_door in ipairs({{1, 6}, {1, 7}}) do
+			for _, local_door in ipairs({{door_x, 6}, {door_x, 7}}) do
 				local rx, rz = rotate(local_door[1], local_door[2], rotation)
 				candidate.door_cells[#candidate.door_cells + 1] = {x = pos.x + rx, z = pos.z + rz}
 			end

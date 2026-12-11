@@ -28,7 +28,7 @@ end
 -- Use the same asset validation before population and again before placement.
 local function valid_wall_entries()
  local valid_entries = {}
- for _, id in ipairs({"wall_gatehouse", "wall_postern", "wall_tower", "wall_tower_inline", "wall_tower_inline_alt"}) do
+ for _, id in ipairs({"wall_gatehouse", "wall_postern", "wall_postern_nostairs", "wall_tower", "wall_tower_inline", "wall_tower_inline_alt"}) do
   local entry = towns.catalog.entries[id]
   local ok, valid = pcall(function()
    local sc = assert(core.read_schematic(towns.modpath .. "/" .. entry.path, {}))
@@ -990,7 +990,7 @@ local function build(result, done, automatic_context)
 					placed_candidates[#placed_candidates + 1] = feature
 					if feature.approach_length and feature.outside_approach then
 						record_exit(result,
-							feature.asset == "wall_postern" and "wall_postern" or "wall_gatehouse",
+							(feature.asset == "wall_postern" or feature.asset == "wall_postern_nostairs") and "wall_postern" or "wall_gatehouse",
 							feature.outside_approach, feature.outside_approach[1].direction,
 							feature.approach_length, feature.approach_profile)
 					end

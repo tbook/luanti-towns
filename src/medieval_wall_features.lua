@@ -156,8 +156,27 @@ function M.inline_candidates(wall, ground, entry, alternate)
 end
 
 -- Shared candidate construction for planning reservations and actual placement.
+local POSTERN_NOSTAIRS_ASSET = "wall_postern_nostairs"
+
 function M.candidates(wall, ground, entries, walls, missing_join)
  local candidates = {}
+ -- Reserve the volume a gate-like candidate needs: its capture plus the
+ -- outside road and one extra column beside it.
+ local function reserve(candidate)
+  candidate.min, candidate.max = candidate.bounds.min, candidate.bounds.max
+  candidate.reserve_rect = M.footprint(candidate)
+  for _, c in ipairs(candidate.outside_approach or {}) do
+   for n = 0, 3 do
+    local x, z = c.x + c.direction.x * n, c.z + c.direction.z * n
+    local r = candidate.reserve_rect
+    r.x1, r.x2 = math.min(r.x1, x), math.max(r.x2, x)
+    r.z1, r.z2 = math.min(r.z1, z), math.max(r.z2, z)
+   end
+  end
+  local r = candidate.reserve_rect
+  if candidate.direction.x ~= 0 then r.z1, r.z2 = r.z1 - 1, r.z2 + 1
+  else r.x1, r.x2 = r.x1 - 1, r.x2 + 1 end
+ end
  for _, spec in ipairs({{id = "wall_gatehouse", gate = true}, {id = "wall_postern", postern = true}, {id = "wall_tower"},
 	{id = "wall_tower_inline", inline = true}}) do
   local entry = entries[spec.id]
@@ -166,24 +185,23 @@ function M.candidates(wall, ground, entries, walls, missing_join)
     or (spec.postern and walls.postern_candidates(wall, ground, entry))
     or (spec.inline and M.inline_candidates(wall, ground, entry, entries[INLINE_ALT_ASSET] ~= nil))
     or M.corner_candidates(wall, ground, entry)
-   for _, candidate in ipairs(found) do
-    if spec.gate or spec.postern then
-     candidate.min, candidate.max = candidate.bounds.min, candidate.bounds.max
-     candidate.reserve_rect = M.footprint(candidate)
-     for _, c in ipairs(candidate.outside_approach or {}) do
-      for n = 0, 3 do
-       local x, z = c.x + c.direction.x * n, c.z + c.direction.z * n
-       local r = candidate.reserve_rect
-       r.x1, r.x2 = math.min(r.x1, x), math.max(r.x2, x)
-       r.z1, r.z2 = math.min(r.z1, z), math.max(r.z2, z)
-      end
-     end
-     local r = candidate.reserve_rect
-     if candidate.direction.x ~= 0 then r.z1, r.z2 = r.z1 - 1, r.z2 + 1
-     else r.x1, r.x2 = r.x1 - 1, r.x2 + 1 end
-    end
+   -- A postern whose stair column does not fit may still be built without
+   -- the stairs. Both versions list the same crossings in the same order.
+   local fallbacks = spec.postern and entries[POSTERN_NOSTAIRS_ASSET]
+    and walls.postern_candidates(wall, ground, entries[POSTERN_NOSTAIRS_ASSET])
+   for index, candidate in ipairs(found) do
+    if spec.gate or spec.postern then reserve(candidate) end
     if (not spec.gate and not spec.postern) or M.gate_joins(candidate, wall) then
      candidates[#candidates + 1] = candidate
+     local fallback = fallbacks and fallbacks[index]
+     if fallback then
+      reserve(fallback)
+      -- Pair by id, not reference, so selected features stay plain data.
+      local first = candidate.openings[1]
+      candidate.postern_pair = ("%s:%d:%d"):format(tostring(candidate.street), first.x, first.z)
+      fallback.postern_pair, fallback.stairless = candidate.postern_pair, true
+      candidates[#candidates + 1] = fallback
+     end
     elseif missing_join then
      missing_join(candidate)
     end
@@ -272,7 +290,10 @@ end
 -- feature, protected).
 function M.select(candidates, structures, streets, protected, ignore_limits)
 	local selected, footprints, rejected = {}, {}, {}
+	local chosen = {}
 	for _, candidate in ipairs(candidates) do
+	 -- The stairless postern is only tried when the full postern was rejected.
+	 if not (candidate.stairless and chosen[candidate.postern_pair]) then
 		local rect, clear, intrudes = candidate.reserve_rect or M.footprint(candidate), true, {}
 		local why
         if not ignore_limits then
@@ -311,9 +332,17 @@ function M.select(candidates, structures, streets, protected, ignore_limits)
 		if clear then
 			candidate.intrudes = intrudes
 			selected[#selected + 1] = candidate; footprints[#footprints + 1] = rect
+			if candidate.postern_pair then chosen[candidate.postern_pair] = true end
 		else
 			rejected[#rejected + 1] = {candidate = candidate, reason = why}
 		end
+	 end
+	end
+	-- A full postern replaced by its stairless fallback was not omitted.
+	for i = #rejected, 1, -1 do
+		local rejected_candidate = rejected[i].candidate
+		if not rejected_candidate.stairless and rejected_candidate.postern_pair
+				and chosen[rejected_candidate.postern_pair] then table.remove(rejected, i) end
 	end
 	return selected, footprints, rejected
 end
