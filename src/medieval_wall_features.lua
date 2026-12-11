@@ -189,8 +189,8 @@ function M.candidates(wall, ground, entries, walls, missing_join)
    -- the stairs. Pair the two versions by crossing (street, direction and
    -- first opening), not by list position.
    local function pair_id(c)
-    local first = c.openings[1]
-    return ("%s:%d:%d:%d:%d"):format(tostring(c.street), c.direction.x, c.direction.z, first.x, first.z)
+    local first = c.openings and c.openings[1] or c.wall_plane or c.min
+    return ("%s:%d:%d:%d:%d"):format(tostring(c.street), c.direction.x, c.direction.z, first.x or 0, first.z or 0)
    end
    local fallbacks = {}
    if spec.postern and entries[POSTERN_NOSTAIRS_ASSET] then
