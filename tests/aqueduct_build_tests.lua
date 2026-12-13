@@ -337,3 +337,12 @@ env = make()
 local n = 0
 ab.build(plan, env, {ground_y = 10, footprints = {}}, function() n = n + 1; error("caller boom") end)
 eq(n, 1, "done is not called again when it raises")
+
+-- Seasons nodes (issue #483) keep their base classification by name: grass
+-- blocks are ground, seasonal leaves, tall grass and dormant flowers are plants.
+eq(ab.is_vegetation_name("seasons:dirt_with_grass_winter"), false, "winter grass block is ground")
+eq(ab.is_vegetation_name("seasons:dirt_with_grass_spring"), false, "spring grass block is ground")
+eq(ab.is_vegetation_name("seasons:oak_leaves_winter_orphan"), true, "seasonal orphan leaves are vegetation")
+eq(ab.is_vegetation_name("seasons:tallgrass_winter"), true, "seasonal tall grass is vegetation")
+eq(ab.is_vegetation_name("seasons:double_grass_top_spring"), true, "seasonal double grass is vegetation")
+eq(ab.is_vegetation_name("seasons:mcl_flowers_dandelion_dormant"), true, "dormant flower is vegetation")

@@ -134,3 +134,23 @@ do
 	eq(#failures, 1, "blocked crossing fails")
 	eq(#graded, 0, "failed crossing is not reported as graded")
 end
+
+-- Seasons grass (issue #483): winter and spring grass blocks are natural
+-- terrain like the grass block they replace, so a ramp grades onto them.
+do
+	eq(roads.natural("seasons:dirt_with_grass_winter"), true, "winter grass is natural")
+	eq(roads.natural("seasons:dirt_with_grass_spring"), true, "spring grass is natural")
+	eq(roads.natural("mcl_core:dirt_with_grass"), true, "plain grass is still natural")
+	eq(roads.natural("seasons:oak_leaves_winter"), false, "seasonal leaves are not terrain")
+	local function info(name) return {walkable = name ~= "air"} end
+	local out = {}
+	for t = 0, 1 do
+		out[#out + 1] = {x = 10, z = 20 + t, direction = {x = 1, z = 0}, street = 1, kind = "secondary"}
+	end
+	local winter = {get = function(_, y)
+		return y <= 0 and "seasons:dirt_with_grass_winter" or "air"
+	end}
+	local _, failures, _, graded = roads.grade(out, 0, winter, info, function() return false end)
+	eq(#failures, 0, "winter ground grades without failures")
+	eq(#graded, 1, "winter ground reports one ramp")
+end
