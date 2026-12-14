@@ -48,9 +48,9 @@ do
 	local plan = assert(planner.plan({x = 0, z = 0}, 1, {town_type = "roman"}))
 	eq(plan.town_type, "roman", "Roman plan type")
 	local exits = roads.exits(plan)
-	eq(#exits, 18, "Roman exit columns")
-	eq(#roads.crossings(exits), 4, "Roman exits form four crossings")
-	eq(table.concat(widths(exits), ","), "2,2,4,4", "Roman crossing widths")
+	eq(#exits, 23, "Roman exit columns")
+	eq(#roads.crossings(exits), 5, "Roman exits form five crossings")
+	eq(table.concat(widths(exits), ","), "2,2,2,4,4", "Roman crossing widths")
 	local dirs = {}
 	for _, e in ipairs(exits) do
 		dirs[e.direction.x .. "," .. e.direction.z] = true

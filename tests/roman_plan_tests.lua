@@ -30,7 +30,7 @@ local plan = plan_at(100, -50, 7)
 eq(plan.town_type, "roman", "Roman plan carries its town type")
 eq(planner.validate(plan), true, "selected Roman plan passes authored validation")
 
--- Exact monument census: 19 placements from thirteen templates (vespasianum, #218;
+-- Exact monument census: 19 placements from fourteen templates (vespasianum, #218;
 -- temple_of_vesta, #352; hippodrome, #353).
 local list = landmarks(plan)
 eq(#list, 19, "19 monument placements")
@@ -41,12 +41,12 @@ for _, s in ipairs(list) do
 	names[s.name] = true
 	eq(plan.sites[s.name], s, s.name .. " is keyed by its own name")
 end
-for id, want in pairs({arch = 2, roman_palace = 1, temple_of_jupiter = 1, temple_of_vesta = 1, temple = 2, domus = 3, basilica = 1, theatre = 1, amphitheater = 1, bath = 1, insula = 3, vespasianum = 1, hippodrome = 1}) do
+for id, want in pairs({arch = 2, roman_palace = 1, temple_of_jupiter = 1, temple_of_vesta = 1, temple = 2, domus = 2, small_domus = 1, basilica = 1, theatre = 1, amphitheater = 1, bath = 1, insula = 3, vespasianum = 1, hippodrome = 1}) do
 	eq(counts[id], want, id .. " count")
 	n = n + 1
 end
 eq(counts.villa, nil, "villa remains absent from the Roman authored plan")
-eq(n, 13, "thirteen templates")
+eq(n, 14, "fourteen templates")
 eq(#plan.site_order, 21, "forum, forecourt and 19 monuments in site order")
 
 -- Vespasianum (#218): one latrine at the far end of the east arm's north
@@ -137,6 +137,7 @@ local crossings = {
 	["cardo_north/ring_north"] = true, ["cardo_north/ring_north_outer"] = true,
 	["decumanus_east/ring_east"] = true,
 	["ring_north/ring_east"] = true, ["ring_north/ring_west"] = true, ["decumanus_west/ring_west"] = true,
+	["ring_north/ring_west_outer"] = true,
 	["decumanus_west/ring_west_outer"] = true,
 	["ring_north_outer/ring_east"] = true, ["ring_north_outer/ring_west"] = true,
 	["ring_south/ring_east"] = true, ["ring_south_outer/ring_east"] = true,
@@ -170,7 +171,7 @@ end
 do
 	local p0 = assert(planner.plan({x = 0, z = 0}, 1, {town_type = "roman"}))
 	local pins = {
-		north = {-43, 34, 81, 38}, north_outer = {-91, 66, 81, 70},
+		north = {-95, 34, 81, 38}, north_outer = {-91, 66, 81, 70},
 		south = {3, -47, 81, -43}, south_outer = {3, -79, 81, -75},
 		east = {38, -88, 42, 70}, west = {-43, -23, -39, 85},
 		west_outer = {-72, -23, -68, 40}, south_west = {-91, -72, -4, -68},
@@ -815,7 +816,7 @@ do
 	local origin = assert(planner.plan({x = 0, z = 0}, 1, {town_type = "roman"}))
 	local pins = {
 		{"domus_1", 43, 39, 80, 60}, {"basilica", 15, -31, 30, -4},
-		{"domus_3", 44, -41, 65, -4}, {"domus_4", -65, 3, -44, 40},
+		{"domus_3", 44, -41, 65, -4}, {"domus_4", -64, 3, -44, 33},
 		{"amphitheater", 44, 3, 72, 31}, {"vespasianum_east", 30, 3, 37, 12},
 		{"insula_north_east", 3, 39, 37, 65}, {"insula_north_west", -38, 39, -4, 65},
 		{"insula_south", 3, -74, 37, -48},
@@ -842,7 +843,7 @@ do
 		{"ring_south_inner_east", 12, -42, 37, -34}, {"ring_north_inner_west", -38, 25, -16, 33},
 		{"ring_west_inner_north", -38, 12, -30, 23}, {"ring_east_inner_north", 29, 13, 37, 23},
 		{"ring_south_outer_east", 53, -56, 81, -48}, {"ring_south_outer_inner_east", 53, -74, 81, -66},
-		{"west_outer_west", -81, 6, -73, 40}, {"south_west_outer", -91, -81, -7, -73},
+		{"west_outer_west", -81, 6, -73, 33}, {"south_west_outer", -91, -81, -7, -73},
 		{"east_amph_north", 73, 25, 81, 33}, {"east_outer_east", 72, -41, 80, -7},
 		{"west_bath_east", -52, -23, -44, -4},
 		{"west_bath_middle", -67, -23, -59, -4},
@@ -1080,7 +1081,19 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 	end
 
 	-- Band extensions and additions.
-	pin(street.ring_north.rect, -43, 34, 81, 38, "ring_north spans to x 81")
+	pin(street.ring_north.rect, -95, 34, 81, 38, "ring_north reaches west boundary")
+	local d = p.sites.domus_4
+	eq(d.id, "small_domus", "small domus replaces the western domus" .. at)
+	eq(d.rotation, 0, "small domus faces the decumanus" .. at)
+	eq(d.rect.z2 + 1, street.ring_north.rect.z1, "small domus clears the extended road" .. at)
+	eq(overlap(street.ring_north.rect, street.ring_west_outer.rect), true, "extended road crosses west_outer" .. at)
+	local exit_count = 0
+	for _, e in ipairs(dofile("src/town_roads.lua").exits(p)) do
+		if e.direction.x == -1 and e.x == cx - 96 and e.z >= cz + 34 and e.z <= cz + 38 then
+			exit_count = exit_count + 1
+		end
+	end
+	eq(exit_count, 5, "extended road exposes a west boundary exit" .. at)
 	pin(street.ring_north_outer.rect, -91, 66, 81, 70, "ring_north_outer spans -91..81")
 	pin(street.ring_south.rect, 3, -47, 81, -43, "ring_south spans to x 81")
 	pin(street.ring_south_outer.rect, 3, -79, 81, -75, "ring_south_outer spans to x 81")
