@@ -2,9 +2,7 @@
   "world": "/Users/tad/Library/Application Support/minetest/worlds/TownsWorkshop",
   "snapshot_sha256": "89004666a537699f5ee3f4ed3a22d51559b79c06e40e42c17f849ae2087ad3f8",
   "last_export_buildings": [
-    "town_square_fountain",
-    "cathedral",
-    "roman_palace"
+    "small_domus"
   ],
   "buildings": [
     {
@@ -2261,12 +2259,124 @@
       "wall_count": 10,
       "wall_mismatches": 0,
       "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9"
+    },
+    {
+      "entrance": {
+        "x": 10,
+        "y": 2,
+        "z": 1
+      },
+      "entrance_kind": "door",
+      "ground_offset": 1,
+      "id": "small_domus",
+      "label": "Small domus",
+      "required_nodes": [
+        "mcl_amethyst:calcite",
+        "mcl_armor_stand:armor_stand",
+        "mcl_beds:bed_orange_bottom",
+        "mcl_beds:bed_orange_top",
+        "mcl_beds:bed_red_bottom",
+        "mcl_beds:bed_red_top",
+        "mcl_beds:bed_silver_bottom",
+        "mcl_beds:bed_silver_top",
+        "mcl_beds:bed_white_bottom",
+        "mcl_beds:bed_white_top",
+        "mcl_cartography_table:cartography_table",
+        "mcl_cauldrons:cauldron_3",
+        "mcl_chests:chest_left",
+        "mcl_chests:chest_right",
+        "mcl_chests:chest_small",
+        "mcl_colorblocks:hardened_clay_orange",
+        "mcl_colorblocks:hardened_clay_white",
+        "mcl_colorblocks:hardened_clay_yellow",
+        "mcl_composters:composter",
+        "mcl_core:andesite",
+        "mcl_core:cobble",
+        "mcl_core:darkwood",
+        "mcl_core:diorite",
+        "mcl_core:diorite_smooth",
+        "mcl_core:dirt",
+        "mcl_core:dirt_with_grass",
+        "mcl_core:granite",
+        "mcl_core:granite_smooth",
+        "mcl_core:gravel",
+        "mcl_core:sprucewood",
+        "mcl_core:tree",
+        "mcl_core:vine",
+        "mcl_core:water_source",
+        "mcl_core:wood",
+        "mcl_crafting_table:crafting_table",
+        "mcl_decor:armchair_1_red",
+        "mcl_decor:armchair_2_red",
+        "mcl_decor:armchair_3_red",
+        "mcl_decor:armchair_red",
+        "mcl_decor:chair_spruce",
+        "mcl_decor:table_spruce",
+        "mcl_decor:table_wooden",
+        "mcl_deepslate:deepslate_cobbled",
+        "mcl_doors:spruce_door_b_1",
+        "mcl_doors:spruce_door_b_3",
+        "mcl_doors:spruce_door_t_1",
+        "mcl_doors:spruce_door_t_3",
+        "mcl_doors:spruce_trapdoor_open",
+        "mcl_doors:trapdoor_open",
+        "mcl_doors:wooden_door_b_1",
+        "mcl_doors:wooden_door_b_3",
+        "mcl_doors:wooden_door_t_1",
+        "mcl_doors:wooden_door_t_3",
+        "mcl_farming:melon",
+        "mcl_fences:dark_oak_fence",
+        "mcl_fences:fence",
+        "mcl_furnaces:furnace",
+        "mcl_itemframes:frame",
+        "mcl_itemframes:invisible_frame",
+        "mcl_smoker:smoker",
+        "mcl_stairs:slab_darkwood_top",
+        "mcl_stairs:slab_granite",
+        "mcl_stairs:slab_granite_double",
+        "mcl_stairs:slab_granite_top",
+        "mcl_stairs:slab_wood",
+        "mcl_stairs:slab_wood_top",
+        "mcl_stairs:stair_diorite_smooth",
+        "mcl_stonecutter:stonecutter",
+        "mcl_torches:torch_wall",
+        "mcl_walls:granite_0",
+        "mcl_wool:white_carpet",
+        "xpanes:pane_natural_flat",
+        "xpanes:pane_white_flat"
+      ],
+      "role": "landmark",
+      "rotation": 0,
+      "size": {
+        "x": 21,
+        "y": 15,
+        "z": 31
+      },
+      "source_max": {
+        "x": 298,
+        "y": 21,
+        "z": 476
+      },
+      "source_min": {
+        "x": 278,
+        "y": 7,
+        "z": 446
+      },
+      "source_size": {
+        "x": 21,
+        "y": 15,
+        "z": 31
+      },
+      "verified_nodes": 9765,
+      "wall_count": 18,
+      "wall_mismatches": 0,
+      "snapshot_sha256": "3e0ff148949b070270e0267aae9745c9684b98d3ac5faabb803ae03b763267da"
     }
   ],
   "runtime_validation": {
-    "inventory_lists": 2652,
-    "metadata_nodes": 5344,
-    "non_air_nodes": 569200,
-    "placements": 168
+    "inventory_lists": 2864,
+    "metadata_nodes": 5628,
+    "non_air_nodes": 585372,
+    "placements": 172
   }
 }
