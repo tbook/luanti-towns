@@ -1,5 +1,12 @@
 # Roman expansion layout (issue #221)
 
+Current layout update (#490): `domus_4` is the smaller Workshop domus,
+at x -64..-44, z 3..33, facing the western decumanus. The north band
+now runs x -95..81, z 34..38: it passes the domus and hippodrome, crosses
+`west_outer`, and opens at the west edge of the main rectangle. The
+`west_outer_west` block ends at z 33 to clear the road. Coordinates are
+relative to the forum centre; the diagrams and tables below are historical.
+
 Current layout update (#462): the southern arch is replaced by the inhabited
 52×62 palace at x -26..25, z -149..-88, rotation 90. The southern cardo
 extends to z -87 (length 72), directly meeting its portico without a forecourt.

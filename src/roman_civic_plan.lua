@@ -72,7 +72,8 @@ return {
 	-- south edge of the bath. Listed in street order.
 	band_material = "mcl_core:gravel",
 	bands = {
-		{name = "north", arm = "north", from = 19, to = 23, span = {-43, 81}},
+		-- #490: continue west beside the hippodrome to the site boundary.
+		{name = "north", arm = "north", from = 19, to = 23, span = {-95, 81}},
 		{name = "north_outer", arm = "north", from = 51, to = 55, span = {-91, 81}},
 		{name = "south", arm = "south", from = 27, to = 31, span = {3, 81}},
 		{name = "south_outer", arm = "south", from = 59, to = 63, span = {3, 81}},
@@ -112,7 +113,7 @@ return {
 		-- Rotation 270 turns its front door (+X) to +z, toward the decumanus.
 		{name = "basilica", id = "basilica", arm = "east", side = "-z", at = 0, rotation = 270},
 		{name = "domus_3", id = "domus", arm = "east", side = "-z", at = 29, rotation = 90},
-		{name = "domus_4", id = "domus", arm = "west", side = "+z", at = 28, rotation = 270},
+		{name = "domus_4", id = "small_domus", arm = "west", side = "+z", at = 28, rotation = 0},
 		-- Public latrine (#218) at the far end of the east arm's north frontage,
 		-- beyond block east_forum_north (which keeps the forum-edge run). Rotation
 		-- 270 turns its -X opening toward -z, the decumanus; the approach is paved.
@@ -159,7 +160,7 @@ return {
 		{name = "ring_east_inner_north", ring = "east", side = "inner", from = 13, to = 23},
 		{name = "ring_south_outer_east", ring = "south", side = "outer", from = 53, to = 81},
 		{name = "ring_south_outer_inner_east", ring = "south_outer", side = "inner", from = 53, to = 81},
-		{name = "west_outer_west", ring = "west_outer", side = "outer", from = 6, to = 40},
+		{name = "west_outer_west", ring = "west_outer", side = "outer", from = 6, to = 33},
 		{name = "south_west_outer", ring = "south_west", side = "outer", from = -91, to = -7},
 		{name = "east_amph_north", ring = "north", side = "inner", from = 73, to = 81},
 		{name = "east_outer_east", ring = "east_outer", side = "outer", from = -41, to = -7},
