@@ -21,6 +21,7 @@ M.RAMP_MIN = 4
 -- terrain from authored blocks. Wall support itself uses any solid node.
 local NATURAL = {
 	["mcl_core:stone"] = true, ["mcl_core:granite"] = true,
+	["mcl_core:andesite"] = true, ["mcl_core:diorite"] = true,
 	["mcl_core:dirt"] = true,
 	["mcl_core:dirt_with_grass"] = true, ["mcl_core:dirt_with_snow"] = true,
 	["mcl_core:dirt_with_grass_snow"] = true,
