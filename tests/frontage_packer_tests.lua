@@ -203,6 +203,30 @@ for seed = 1, 6 do
 	eq(#out.unused, 0, "3-6 gap fully covered seed " .. seed)
 end
 
+-- Mixed pool: the 8-wide building takes the first 8 nodes, then the leftover
+-- 6-node gap after it is filled by the 3-wide filler (two of them).
+local fourteen = {id = 9, facing = {x = 0, z = 1}, rect = R(10, 29, 23, 29)}
+for seed = 1, 6 do
+	local out = packer.pack{run = fourteen, block = wide_block, entries = WITH_TINY, seed = seed}
+	eq(sig_of(out), "big@10,tiny@18,tiny@21", "big then filler in gap seed " .. seed)
+end
+
+-- Boundary: a 6-wide entry is a filler, a 7-wide entry is not.
+local SIX_SEVEN = {
+	six   = {size = {x = 6, y = 5, z = 4}, entrance = {x = 1, y = 1, z = 0}},
+	seven = {size = {x = 7, y = 5, z = 4}, entrance = {x = 1, y = 1, z = 0}},
+}
+local seven_run = {id = 9, facing = {x = 0, z = 1}, rect = R(10, 29, 16, 29)}
+local six_run = {id = 9, facing = {x = 0, z = 1}, rect = R(10, 29, 15, 29)}
+for seed = 1, 6 do
+	-- 7 nodes: the 7-wide is a normal candidate and the 6-wide filler is not picked.
+	local out = packer.pack{run = seven_run, block = wide_block, entries = SIX_SEVEN, seed = seed}
+	eq(sig_of(out), "seven@10", "6-wide not picked while 7-wide fits seed " .. seed)
+	-- 6 nodes: only the 6-wide fits, so the filler fallback picks it.
+	out = packer.pack{run = six_run, block = wide_block, entries = SIX_SEVEN, seed = seed}
+	eq(sig_of(out), "six@10", "6-wide filler fallback seed " .. seed)
+end
+
 if standalone then
 	print(("%d checks, %d failures"):format(count, failures))
 	os.exit(failures == 0 and 0 or 1)
