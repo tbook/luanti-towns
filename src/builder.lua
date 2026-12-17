@@ -68,7 +68,7 @@
 --   counts = {streets, principal, secondary, blocks, frontage, columns,
 --             paved_columns},
 --   nodes = {examined, changed, by_kind = {clear, fill, support, surface,
---            pave}, by_name = {[name] = n}},
+--            pave, quay}, by_name = {[name] = n}},
 --   palette = {names}
 --   liquids = {buried, wet, sealed} (ticket #104): liquid/ice nodes replaced
 --             inside the owned rows (buried in terrain / in landfilled wet
@@ -99,6 +99,12 @@ end
 local plan_sites = load_sibling("plan_sites.lua")
 M.layout = TL
 M.preflight = preflight
+
+-- Quay face and parapet material (issue #496): stone brick in Roman towns,
+-- cobble in medieval towns.
+local function quay_material(plan)
+	return plan.town_type == "roman" and "mcl_core:stonebrick" or "mcl_core:cobble"
+end
 
 local function is_int(v)
 	return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
@@ -442,6 +448,46 @@ local function build_impl(result, opts, env, st)
 			by_kind = {clear = 0, fill = 0, support = 0, surface = 0, pave = 0},
 			by_name = {}, paved = 0,
 			liquids = {buried = 0, wet = 0, sealed = 0}}
+		-- Quay edges (issue #496): a town column whose outside horizontal
+		-- neighbour is water at or below ground, unless that neighbour is a
+		-- planned medieval wall cell. Water whose surface is above ground is
+		-- sealed by the seal below instead.
+		local walled = {}
+		for _, wc in ipairs(result.wall and result.wall.cells or {}) do
+			walled[wc.x .. "," .. wc.z] = true
+		end
+		local function wet_name(name)
+			local i = env.node_info(name)
+			return i ~= nil and (i.liquid or i.ice) and true or false
+		end
+		local function water_at_ground(x, z)
+			if wet_name(region.get(x, g + 1, z)) then return false end
+			for y = g, read_bounds.min.y, -1 do
+				local name = region.get(x, y, z)
+				if wet_name(name) then return true end
+				local info = env.node_info(name)
+				if not info or info.walkable then return false end
+			end
+			return false
+		end
+		local function quay_edge(x, z)
+			for _, d in ipairs(NEIGH) do
+				local nx, nz = x + d[1], z + d[2]
+				if not L.in_town(nx, nz) and not walled[nx .. "," .. nz] and water_at_ground(nx, nz) then
+					return true
+				end
+			end
+			return false
+		end
+		-- Structure footprints (the unpaved holes): quay face only, no parapet.
+		local function in_structure(x, z)
+			for _, r in ipairs(st.town.holes) do
+				if x >= r.x1 and x <= r.x2 and z >= r.z1 and z <= r.z2 then return true end
+			end
+			return false
+		end
+		local quay = quay_material(plan)
+		local quay_checked = false
 		for _, c in ipairs(L.columns) do
 			local x, z = c.x, c.z
 			if L.pavement(x, z) then D.paved = D.paved + 1 end
@@ -450,6 +496,17 @@ local function build_impl(result, opts, env, st)
 				return fail("bad_result", ("column (%d,%d) rows %d..%d leave the build volume"):format(
 					x, z, ylo, yhi))
 			end
+			local quay_col = quay_edge(x, z)
+			if quay_col and not quay_checked then
+				-- The quay material is checked only when a quay is built, so
+				-- towns without water edges need no stonebrick or cobble.
+				quay_checked = true
+				local qmissing = palette_problem(env, {quay})
+				if qmissing then return fail("invalid_palette", "node '" .. qmissing .. "' is not registered") end
+			end
+			-- Ground and parapet stay as the layout has them on road, square
+			-- and structure columns.
+			local top_free = quay_col and not L.pavement(x, z) and not in_structure(x, z)
 			for y = ylo, yhi do
 				local want, kind = L.node_at(x, y, z)
 				local have = region.get(x, y, z)
@@ -466,6 +523,9 @@ local function build_impl(result, opts, env, st)
 					write = not (is_ground(info) and not info.falling)
 					if wet_have and y <= result.heights[x][z] then D.liquids.buried = D.liquids.buried + 1 end
 				else
+					if quay_col and (kind == "fill" or top_free and (y == g or y == g + 1)) then
+						want, kind = quay, "quay"
+					end
 					if wet_have then
 						-- Liquid or ice is expected only in landfilled wet
 						-- columns and buried in terrain (at or below the
