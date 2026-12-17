@@ -1065,6 +1065,9 @@ do
 		eq(w.get(QX, g + 2, QZ), "air", "quay: nothing above the parapet")
 		eq(w.get(QX, g, CENTER.z + 1), STONEBRICK, "quay: dry edge facing water gets the face")
 		eq(w.get(QX, g + 1, CENTER.z + 1), STONEBRICK, "quay: dry edge facing water gets a parapet")
+		-- Corner column: its only water neighbour is diagonal (QX + 1, CZ + 1).
+		eq(w.get(QX, g, CENTER.z), STONEBRICK, "quay: diagonal-only corner gets the face")
+		eq(w.get(QX, g + 1, CENTER.z), STONEBRICK, "quay: diagonal-only corner gets the parapet")
 		eq(w.get(QX + 1, g, CENTER.z + 3), WATER, "quay: outside water left alone")
 		local outside = false
 		for _, wr in ipairs(w.writes) do
@@ -1075,7 +1078,8 @@ do
 		local same = true
 		for x = CENTER.x, QX do
 			for z = CENTER.z, CENTER.z + 8 do
-				local quay_column = x == QX and z >= CENTER.z + 1 and z <= CENTER.z + 7
+				-- The east column is excluded: its corners now touch the water diagonally.
+				local quay_column = x == QX
 				if not quay_column then
 					for y = 30, g + 4 do
 						if w.get(x, y, z) ~= dry.get(x, y, z) then same = false end
@@ -1089,7 +1093,11 @@ do
 	-- Medieval: cobble, and no quay on the edge whose outside cell is a planned
 	-- wall cell.
 	local mres = wet_result("medieval")
-	mres.wall = {cells = {{x = QX + 1, z = QZ, direction = {x = 1, z = 0}}}, runs = {}, corners = {}, openings = {}}
+	-- The wall run covers the three outside cells beside the column, so its
+	-- diagonal neighbours are walled too (the wall runs along the edge).
+	local wall_cells = {}
+	for dz = -1, 1 do wall_cells[#wall_cells + 1] = {x = QX + 1, z = QZ + dz, direction = {x = 1, z = 0}} end
+	mres.wall = {cells = wall_cells, runs = {}, corners = {}, openings = {}}
 	local mw = new_world({terrain = qterrain, world = shore})
 	local ms, mm = build(mres, mw)
 	eq(ms ~= nil, true, "quay: medieval walled town built (" .. tostring(mm) .. ")")

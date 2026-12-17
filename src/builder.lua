@@ -470,8 +470,11 @@ local function build_impl(result, opts, env, st)
 			end
 			return false
 		end
+		-- Side and diagonal neighbours: a diagonal-only water cell at an inside
+		-- corner of a notched boundary still needs the quay ring to close.
+		local QUAY_NEIGH = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}, {1, 1}, {1, -1}, {-1, 1}, {-1, -1}}
 		local function quay_edge(x, z)
-			for _, d in ipairs(NEIGH) do
+			for _, d in ipairs(QUAY_NEIGH) do
 				local nx, nz = x + d[1], z + d[2]
 				if not L.in_town(nx, nz) and not walled[nx .. "," .. nz] and water_at_ground(nx, nz) then
 					return true
