@@ -123,9 +123,9 @@ return {
 		-- Align the bath entrance with the south ring across the cardo (#469).
 		{name = "bath", id = "bath", arm = "south", side = "-x", at = 8, rotation = 180},
 		-- Hippodrome (issue #353) in the north-west interior; its long-side portico
-		-- (rotation 180) opens +z onto ring_north_outer. Its east edge meets the
-		-- west ring and its south edge meets the west_outer road.
-		{name = "hippodrome", id = "hippodrome", ring = "north_outer", side = "inner", at = -80, rotation = 180},
+		-- (rotation 180) opens +z onto ring_north_outer. Its entrance lines up with the
+		-- west_outer road (#495), and its south edge meets that road.
+		{name = "hippodrome", id = "hippodrome", ring = "north_outer", side = "inner", at = -88, rotation = 180},
 	},
 
 	-- Buildable blocks for ordinary buildings: explicit rectangles in the
