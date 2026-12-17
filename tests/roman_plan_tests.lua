@@ -821,7 +821,7 @@ do
 		{"insula_north_east", 3, 39, 37, 65}, {"insula_north_west", -38, 39, -4, 65},
 		{"insula_south", 3, -74, 37, -48},
 		{"jupiter_forecourt", -10, 72, 9, 79}, {"temple_of_jupiter", -10, 80, 9, 106},
-		{"temple_of_vesta", 3, -26, 13, -16}, {"hippodrome", -80, 41, -44, 65},
+		{"temple_of_vesta", 3, -26, 13, -16}, {"hippodrome", -88, 41, -52, 65},
 	}
 	local function rect_pin(r, pin, label)
 		eq(r.x1, pin[2], label .. " x1")
@@ -1133,11 +1133,11 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 	-- Hippodrome: footprint, approach and entrance.
 	local h = p.sites.hippodrome
 	eq(h ~= nil and h.id == "hippodrome" and h.rotation == 180, true, "hippodrome placed at rotation 180" .. at)
-	pin(h.rect, -80, 41, -44, 65, "hippodrome footprint")
+	pin(h.rect, -88, 41, -52, 65, "hippodrome footprint")
 	eq(inside(h.rect, main), true, "hippodrome inside the main rectangle" .. at)
-	eq(h.entrance.x == cx - 62 and h.entrance.z == cz + 62, true, "hippodrome entrance" .. at)
-	eq(h.approach.pos.x == cx - 62 and h.approach.pos.z == cz + 66, true, "hippodrome approach" .. at)
-	eq(h.rect.x2 + 1 == street.ring_west.rect.x1, true, "hippodrome meets the west ring" .. at)
+	eq(h.entrance.x == cx - 70 and h.entrance.z == cz + 62, true, "hippodrome entrance" .. at)
+	eq(h.approach.pos.x == cx - 70 and h.approach.pos.z == cz + 66, true, "hippodrome approach" .. at)
+	eq(h.entrance.x, cx + (street.ring_west_outer.rect.x1 + street.ring_west_outer.rect.x2 - 2 * cx) / 2, "hippodrome entrance lines up with west_outer" .. at)
 	eq(h.rect.z1 - 1, street.ring_west_outer.rect.z2, "hippodrome meets west_outer" .. at)
 	eq(seen[h.approach.pos.x .. "," .. h.approach.pos.z], true, "hippodrome approach is connected pavement" .. at)
 	eq(h.rect.z2 + 1, street.ring_north_outer.rect.z1, "hippodrome meets ring_north_outer" .. at)
