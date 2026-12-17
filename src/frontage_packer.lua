@@ -36,6 +36,11 @@ local ROTATION = {
 
 local MOD = 2147483647
 
+-- Filler entries (ticket #499): a candidate at most this wide along the run
+-- is only picked when no wider non-filler candidate fits at that position.
+local FILLER_MAX_WIDTH = 6
+M.FILLER_MAX_WIDTH = FILLER_MAX_WIDTH
+
 local function new_rng(seed)
 	local s = seed % MOD
 	for _ = 1, 8 do s = (s * 48271 + 1013904223) % MOD end
@@ -148,7 +153,7 @@ function M.pack(args)
 
 	local c = lo
 	while c <= hi do -- every pass advances c by at least one node
-		local cands = {}
+		local cands, fillers = {}, {}
 		for _, id in ipairs(ids) do
 			local s = entries[id].size
 			-- Rotation turns file X into the run axis whatever the facing,
@@ -157,9 +162,16 @@ function M.pack(args)
 			if c + w - 1 <= hi then
 				local b = box(c, w, d)
 				local reserve = reserved_rect(b, run.facing, entries[id].clearance)
-				if free(b, reserve) then cands[#cands + 1] = {id = id, rect = b, reserved_rect = reserve, w = w} end
+				if free(b, reserve) then
+					local cand = {id = id, rect = b, reserved_rect = reserve, w = w}
+					local list = w <= FILLER_MAX_WIDTH and fillers or cands
+					list[#list + 1] = cand
+				end
 			end
 		end
+		-- Fillers only when no non-filler fits here. With no fillers in the
+		-- pool this is the plain uniform pick over cands, as before.
+		if #cands == 0 then cands = fillers end
 		if #cands == 0 then
 			gap_start = gap_start or c
 			c = c + 1
