@@ -151,6 +151,58 @@ eq(differ, true, "seeds vary result")
 fails(function() packer.pack{run = RUNS["-z"], block = block, entries = E, seed = 1.5} end,
 	"integer seed", "non-integer seed rejected")
 
+-- Fillers (ticket #499): width <= FILLER_MAX_WIDTH is only used when no
+-- wider candidate fits at that position.
+eq(packer.FILLER_MAX_WIDTH, 6, "filler threshold is 6")
+
+-- No fillers in the pool: output must match the pre-filler packer exactly
+-- (baseline recorded before the change, seeds 1-6).
+local NOFILL = {
+	big  = {size = {x = 8, y = 5, z = 7}, entrance = {x = 2, y = 1, z = 0}},
+	huge = {size = {x = 11, y = 5, z = 9}, entrance = {x = 3, y = 1, z = 0}},
+	mid  = {size = {x = 7, y = 5, z = 4}, entrance = {x = 1, y = 1, z = 0}},
+}
+local wide_block = {id = 7, rect = R(10, 10, 49, 29)}
+local wide_run = {id = 4, facing = {x = 0, z = 1}, rect = R(10, 29, 49, 29)}
+local BASELINE = {
+	[1] = "mid@10,huge@17,huge@28,mid@39",
+	[2] = "mid@10,big@17,huge@25,big@36",
+	[3] = "big@10,big@18,huge@26,mid@37",
+	[4] = "huge@10,mid@21,huge@28,huge@39",
+	[5] = "mid@10,huge@17,mid@28,mid@35,mid@42",
+	[6] = "big@10,big@18,mid@26,huge@33",
+}
+local function sig_of(out)
+	local t = {}
+	for _, p in ipairs(out.placements) do t[#t + 1] = p.building_id .. "@" .. p.rect.x1 end
+	return table.concat(t, ",")
+end
+for seed = 1, 6 do
+	local out = packer.pack{run = wide_run, block = wide_block, entries = NOFILL, seed = seed}
+	eq(sig_of(out), BASELINE[seed], "no fillers unchanged seed " .. seed)
+end
+
+-- A filler is not picked while a larger building fits. The 16-wide run takes
+-- two 8-wide buildings, so the filler-bearing pool must match the big-only pool.
+local BIG = {big = NOFILL.big}
+local WITH_TINY = {big = NOFILL.big, tiny = {size = {x = 3, y = 5, z = 4}, entrance = {x = 1, y = 1, z = 0}}}
+local sixteen = {id = 9, facing = {x = 0, z = 1}, rect = R(10, 29, 25, 29)}
+for seed = 1, 6 do
+	local a = packer.pack{run = sixteen, block = wide_block, entries = BIG, seed = seed}
+	local b = packer.pack{run = sixteen, block = wide_block, entries = WITH_TINY, seed = seed}
+	eq(sig_of(b), sig_of(a), "filler not used when larger fits seed " .. seed)
+	eq(sig_of(b), "big@10,big@18", "two bigs seed " .. seed)
+end
+
+-- A 6-node gap with only fillers able to fit gets fillers: 3-wide tiny buildings
+-- fill the whole run.
+local six = {id = 9, facing = {x = 0, z = 1}, rect = R(10, 29, 15, 29)}
+for seed = 1, 6 do
+	local out = packer.pack{run = six, block = wide_block, entries = WITH_TINY, seed = seed}
+	eq(sig_of(out), "tiny@10,tiny@13", "3-6 gap gets filler seed " .. seed)
+	eq(#out.unused, 0, "3-6 gap fully covered seed " .. seed)
+end
+
 if standalone then
 	print(("%d checks, %d failures"):format(count, failures))
 	os.exit(failures == 0 and 0 or 1)
