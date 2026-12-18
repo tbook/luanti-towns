@@ -147,6 +147,7 @@ local function nodes_table()
 	return {
 		[GRASS] = {walkable = true}, [DIRT] = {walkable = true}, [STONE] = {walkable = true},
 		[PAVING] = {walkable = true}, [ROAD] = {walkable = true},
+		[STONEBRICK] = {walkable = true}, ["mcl_core:cobble"] = {walkable = true},
 		["fake:wall"] = {walkable = true}, ["fake:door"] = {walkable = true, door = true},
 		["mcl_core:tree"] = {walkable = true, clearable = true, tree = true},
 		["mcl_core:leaves"] = {walkable = true, clearable = true, vegetation = true},
@@ -1022,5 +1023,130 @@ do
 		eq(w2.get(ex, g + 1, ez) ~= "air", true, "seal: edge cell beside the liquid kept solid")
 		eq(w2.get(ex, g + 2, ez) ~= "air", true, "seal: second row kept solid")
 		eq(w2.get(ex, eh + 1, ez), "air", "seal: free air above the surface")
+	end
+end
+
+-- Quay edges (issue #496): town edge columns beside water at or below ground
+-- get a quay face to ground and a parapet; land edges, wall cells, pavement
+-- and structure ground stay as they are, and nothing outside the town is written.
+do
+	local g = 40
+	local QX, QZ = CENTER.x + 15, CENTER.z + 3 -- east edge, partly landfilled (bed at 37)
+	local function qterrain(x, z)
+		if x == QX and z == QZ then return 37 end
+		return terrain(x, z)
+	end
+	-- Water at ground level just outside the east edge (rz 1..7), not at the corners.
+	local function shore(x, y, z)
+		if x == QX + 1 and y == g and z >= CENTER.z + 1 and z <= CENTER.z + 7 then return WATER end
+	end
+	local function wet_result(plan_type)
+		local r = make_result(qterrain)
+		r.wet = {count = 1, max_depth = g - 37, surfaces = {[QX] = {[QZ] = g}}}
+		if plan_type then
+			local p = {}
+			for k, v in pairs(r.plan) do p[k] = v end
+			p.town_type = plan_type
+			r.plan = p
+		end
+		return r
+	end
+	local dry = new_world({terrain = qterrain})
+	local w = new_world({terrain = qterrain, world = shore})
+	local summary, msg = build(wet_result(), w)
+	eq(summary ~= nil, true, "quay: roman town built (" .. tostring(msg) .. ")")
+	local dry_summary = build(wet_result(), dry)
+	eq(dry_summary ~= nil, true, "quay: dry baseline built")
+	if summary then
+		for y = 38, g do
+			eq(w.get(QX, y, QZ), STONEBRICK, "quay: face row " .. y .. " is stone brick")
+		end
+		eq(w.get(QX, g + 1, QZ), STONEBRICK, "quay: parapet at ground + 1")
+		eq(w.get(QX, g + 2, QZ), "air", "quay: nothing above the parapet")
+		eq(w.get(QX, g, CENTER.z + 1), STONEBRICK, "quay: dry edge facing water gets the face")
+		eq(w.get(QX, g + 1, CENTER.z + 1), STONEBRICK, "quay: dry edge facing water gets a parapet")
+		-- Corner column: its only water neighbour is diagonal (QX + 1, CZ + 1).
+		eq(w.get(QX, g, CENTER.z), STONEBRICK, "quay: diagonal-only corner gets the face")
+		eq(w.get(QX, g + 1, CENTER.z), STONEBRICK, "quay: diagonal-only corner gets the parapet")
+		eq(w.get(QX + 1, g, CENTER.z + 3), WATER, "quay: outside water left alone")
+		local outside = false
+		for _, wr in ipairs(w.writes) do
+			if wr.x > QX or wr.x < CENTER.x or wr.z < CENTER.z or wr.z > CENTER.z + 8 then outside = true end
+		end
+		eq(outside, false, "quay: no write outside the town")
+		-- Every other town column matches the dry baseline.
+		local same = true
+		for x = CENTER.x, QX do
+			for z = CENTER.z, CENTER.z + 8 do
+				-- The east column is excluded: its corners now touch the water diagonally.
+				local quay_column = x == QX
+				if not quay_column then
+					for y = 30, g + 4 do
+						if w.get(x, y, z) ~= dry.get(x, y, z) then same = false end
+					end
+				end
+			end
+		end
+		eq(same, true, "quay: land columns unchanged")
+	end
+
+	-- Medieval: cobble, and no quay on the edge whose outside cell is a planned
+	-- wall cell.
+	local mres = wet_result("medieval")
+	-- The wall run covers the three outside cells beside the column, so its
+	-- diagonal neighbours are walled too (the wall runs along the edge).
+	local wall_cells = {}
+	for dz = -1, 1 do wall_cells[#wall_cells + 1] = {x = QX + 1, z = QZ + dz, direction = {x = 1, z = 0}} end
+	mres.wall = {cells = wall_cells, runs = {}, corners = {}, openings = {}}
+	local mw = new_world({terrain = qterrain, world = shore})
+	local ms, mm = build(mres, mw)
+	eq(ms ~= nil, true, "quay: medieval walled town built (" .. tostring(mm) .. ")")
+	if ms then
+		local COBBLE = "mcl_core:cobble"
+		eq(mw.get(QX, g, CENTER.z + 1), COBBLE, "quay: medieval face is cobble")
+		eq(mw.get(QX, g + 1, CENTER.z + 1), COBBLE, "quay: medieval parapet is cobble")
+		eq(mw.get(QX, g, QZ) ~= COBBLE and mw.get(QX, g, QZ) ~= STONEBRICK, true,
+			"quay: walled edge gets no quay")
+		eq(mw.get(QX, g + 1, QZ), "air", "quay: walled edge gets no parapet")
+	end
+	local un = wet_result("medieval")
+	local uw = new_world({terrain = qterrain, world = shore})
+	local us = build(un, uw)
+	eq(us ~= nil, true, "quay: medieval unwalled town built")
+	if us then
+		eq(uw.get(QX, g + 1, QZ), "mcl_core:cobble", "quay: unwalled medieval edge gets a cobble parapet")
+	end
+
+	-- Pavement: the forum's west edge over water keeps its paving and gets no parapet.
+	local FX = CENTER.x
+	local function west_shore(x, y, z)
+		if x == FX - 1 and y == g and z >= CENTER.z + 1 and z <= CENTER.z + 5 then return WATER end
+	end
+	local pw = new_world({world = west_shore})
+	local pbase = new_world()
+	local ps = build(copy_result(), pw)
+	local pbs = build(copy_result(), pbase)
+	eq(ps ~= nil and pbs ~= nil, true, "quay: paved edge built")
+	if ps and pbs then
+		eq(pw.get(FX, g, CENTER.z + 3), PAVING, "quay: paved edge keeps its paving")
+		eq(pw.get(FX, g + 1, CENTER.z + 3), pbase.get(FX, g + 1, CENTER.z + 3),
+			"quay: paved edge gets no parapet")
+	end
+
+	-- Structure footprint on the north edge (the temple, rz 0 across x 105..113):
+	-- water beyond it gets no parapet on the structure's columns.
+	local function north_shore(x, y, z)
+		if z == CENTER.z - 1 and y == g and x >= CENTER.x + 6 and x <= CENTER.x + 12 then return WATER end
+	end
+	local sw = new_world({world = north_shore})
+	local sb = new_world()
+	local ns = build(copy_result(), sw)
+	local nb = build(copy_result(), sb)
+	eq(ns ~= nil and nb ~= nil, true, "quay: structure edge built")
+	if ns and nb then
+		for x = CENTER.x + 6, CENTER.x + 12 do
+			eq(sw.get(x, g + 1, CENTER.z), sb.get(x, g + 1, CENTER.z),
+				"quay: structure edge gets no parapet at x=" .. x)
+		end
 	end
 end
