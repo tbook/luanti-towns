@@ -1325,8 +1325,9 @@ do
 	s = run(failing)
 	eq(s.roads.failed, 2, "both obstructed exits fail")
 	eq(#s.roads.failures, 2, "failures are listed")
-	eq(s.roads.failures[1].direction ~= nil and s.roads.failures[1].direction.x ~= nil, true,
-		"each failure records its direction")
+	local dirs = {}
+	for _, f in ipairs(s.roads.failures) do dirs[f.direction.x .. "," .. f.direction.z] = true end
+	eq(dirs["1,0"] == true and dirs["-1,0"] == true, true, "failures record their outward directions")
 	eq(#sets, 0, "failed exit leaves no stub")
 	eq(#search_footprints, 0, "failed exit reserves nothing")
 	local joined = table.concat(s.warnings or {}, "\n")

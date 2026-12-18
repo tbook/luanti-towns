@@ -700,10 +700,10 @@ core.register_on_mods_loaded(function() core.after(0, function()
       check(matching, 'published Roman exit matches built nodes: ' .. exit.id)
      end
      -- A side may lack a published exit only when the road stage recorded a
-     -- failed approach there (e.g. water in the approach on a shoreline site).
+     -- approach that failed on water there (shoreline site); other failures still fail.
      local failed_sides = {}
      for _, f in ipairs(summary.roads and summary.roads.failures or {}) do
-      if f.direction then failed_sides[f.direction.x .. ',' .. f.direction.z] = f.reason end
+      if f.direction and f.reason == 'approach: water in approach' then failed_sides[f.direction.x .. ',' .. f.direction.z] = f.reason end
      end
      report.road_failed_sides = failed_sides
      for _, direction in ipairs({'1,0', '-1,0', '0,1', '0,-1'}) do
