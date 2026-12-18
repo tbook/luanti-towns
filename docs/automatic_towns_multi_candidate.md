@@ -1,6 +1,6 @@
 # Automatic towns: several candidates per cell (#431)
 
-Status: implemented in T3-T5 (the busy queue, T6, is not yet implemented). Source:
+Status: implemented in T3-T6 (the busy queue, T6, is implemented in #452). Source:
 architect recommendation for #431, 2026-11-16, with PM decisions recorded below. Items marked **UNCERTAIN**
 were not verified and are settled by the named ticket or by playtesting.
 
@@ -181,4 +181,4 @@ T7 (playtest and tuning) is tracked on #431.
 - T3: `auto_sites` v2 candidate lattice (pure, not wired).
 - T4: `auto_state` cell activation and shared chunk set.
 - T5: cell job in `automatic.lua` (pre-screen ranking, sequential inspections).
-- T6: bounded busy queue.
+- T6: bounded busy queue (implemented, #452: `QUEUE_CAP = 4`, `QUEUE_TTL = 60` in `automatic.lua`).

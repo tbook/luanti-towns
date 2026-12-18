@@ -117,7 +117,13 @@ for _, mode in ipairs({"missing_center", "inspection", "envelope", "cap", "fresh
 			"water at (12,20) deeper than 10 nodes", "automatic report includes the inspector example")
 	end
 	eq(f.session:state("A"), "declined", mode .. " releases reservation")
-	eq(f.locked(), false, mode .. " releases lock")
+	if mode == "missing_center" then
+		-- The same chunk also activated cell B. It waited in the busy queue and starts once A releases.
+		eq(f.session:state("B"), "inspecting", "queued neighbour starts when the lock is released")
+		eq(f.locked(), true, "queued neighbour holds the lock")
+	else
+		eq(f.locked(), false, mode .. " releases lock")
+	end
 	eq(f.writes + f.begins, 0, mode .. " performs no town writes or record begin")
 	if f.last_complete then f.last_complete(true) end
 	for _, timer in ipairs(f.timers) do if timer.delay == 30 then timer.fn() end end
@@ -364,8 +370,8 @@ do
 		eq(#f.api.exclusions({x1 = 0, z1 = 0, x2 = 20, z2 = 20}), 0, "no exclusions remain after the failure")
 	end
 
-	-- A consumer emerge that triggers a second cell during an active job gets a busy decline: no
-	-- second job, no second lock, and the first job is unaffected.
+	-- A consumer emerge that triggers a second cell during an active job queues it (#452): no second
+	-- job, no second lock, and the first job is unaffected. The queued cell starts once the lock frees.
 	do
 		local f = fixture("manual")
 		f.emerge_chunk(0)
@@ -374,13 +380,13 @@ do
 		f.emerge_chunk(1)   -- the consumer's emerge generates cell 1's chunk
 		eq(f.api.writer() ~= nil, true, "still the first job's lock")
 		eq(f.towns.generation_lock.current().owner, owner, "ownership is unchanged")
-		eq(#f.reports, before + 1, "the second cell is reported")
-		eq(f.reports[#f.reports].reason, "busy", "second cell declined as busy")
-		eq(f.session:state(sites[2].id), "declined", "busy cell is declined, not queued")
+		eq(#f.reports, before, "the queued cell is not reported yet")
+		eq(f.session:state(sites[2].id), "contacted", "queued cell stays contacted")
 		eq(#f.jobs, 0, "no second job started")
 		f.run_job(published())
 		eq(f.session:state(owner), "complete", "the first job still completes")
-		eq(f.api.writer(), nil, "idle at the end")
+		eq(f.session:state(sites[2].id), "inspecting", "queued cell starts when the first job releases the lock")
+		eq(f.towns.generation_lock.current().owner, sites[2].id, "queued cell owns the lock")
 	end
 
 	-- The whole cycle finishes in a bounded number of timer steps.

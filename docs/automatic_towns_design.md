@@ -95,8 +95,11 @@ once, then build or decline.
 Reuse `towns.populated.build` for urban terrain, margins, walls, outside roads,
 outskirts, node setup, and residents. Outskirts already accepts a nil player
 position and can omit unsuitable plots. Keep a shared lock with command
-generation, allowing one job at a time. If busy when a site would activate, mark
-that site declined for this session; do not queue a town to appear later.
+generation, allowing one job at a time. A site that activates while another job holds the lock
+waits in a bounded FIFO busy queue (#452): at most 4 activated cells, each expiring 60 s after
+activation. Queued candidates stay contacted, so villages may still decline them. When a queued cell
+starts, player clearance is checked again. If the queue is full, the site is declined as busy for
+this session. This reverses the earlier rule against queueing.
 Do not start nested jobs from terrain generated for an active job.
 
 Before loading and immediately before first town writes, require every online

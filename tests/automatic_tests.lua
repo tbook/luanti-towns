@@ -89,15 +89,19 @@ site = {id = "two", center = {x = 50, z = 0}, cell = {x = 1, z = 0}, seed = 13,
 	town_type = "roman", max_rect = {x1 = 40, z1 = -10, x2 = 60, z2 = 10},
 	activation_rect = {x1 = -20, z1 = -20, x2 = 60, z2 = 20}}
 registered({x = 0, y = 0, z = 0}, {x = 0, y = 10, z = 0})
-eq(states.two, "declined", "nested activation is declined while survey is active")
+eq(states.two, "inspecting", "nested activation is queued while survey is active (#452)")
 eq(#events, 4, "nested callback is still recorded")
 eq(#jobs, 2, "nested callback does not start another loader")
 site = first
 jobs[2].done({})
 eq(states.one, "complete", "successful survey releases reservation")
-eq(lock, nil, "successful survey releases ownership")
+eq(lock ~= nil, true, "queued nested activation takes the lock when the survey ends")
 eq(reports[#reports - 1].outcome, "surveyed", "successful survey is reported")
 eq(reports[#reports - 1].suppressed_villages, 1, "survey counts its own suppressed village")
+pending[#pending]()   -- the queued cell's deferred start
+jobs[3].done(nil, "test stop", "test_stop")
+eq(lock, nil, "queued cell releases ownership when it stops")
+states.two = nil
 -- Busy declines are self-triggered only for a chunk inside a request the active job made and that
 -- has not yet returned. Other chunks are the player's exploration.
 states.one, lock = nil, nil
@@ -110,23 +114,27 @@ local function busy_for(id, minp, maxp)
 		town_type = "roman", max_rect = {x1 = -10, z1 = -10, x2 = 10, z2 = 10},
 		activation_rect = {x1 = -20, z1 = -20, x2 = 20, z2 = 20}}
 	registered(minp, maxp)
-	return reports[#reports - 1]
 end
-local idle = busy_for("two", {x = 0, y = 0, z = 0}, {x = 0, y = 10, z = 0})
-eq(states.two, "declined", "busy decline while the job runs")
-eq(idle.trigger.self_triggered, false, "chunk with no outstanding job request is not self-triggered")
+local before_idle = #reports
+busy_for("two", {x = 0, y = 0, z = 0}, {x = 0, y = 10, z = 0})
+eq(states.two, "inspecting", "activation while the job runs is queued (#452)")
+eq(#reports, before_idle, "queued activation logs nothing until the queue drains")
 job_env.emerge({x = -5, y = -5, z = -5}, {x = 5, y = 15, z = 5}, function() end)
 local answer_request = engine_cb
 local before_reports = #reports
 busy_for("three", {x = 0, y = 0, z = 0}, {x = 0, y = 10, z = 0})
 eq(events[#events].self_triggered, true, "chunk inside the job's outstanding request is marked self-triggered")
-eq(states.three, nil, "self-triggered chunk activates nothing, so it is not declined as busy")
-eq(#reports, before_reports, "self-triggered chunk logs no busy decline")
+eq(states.three, nil, "self-triggered chunk activates nothing, so it is not queued")
+eq(#reports, before_reports, "self-triggered chunk logs nothing")
 answer_request(true)
-local returned = busy_for("four", {x = 0, y = 0, z = 0}, {x = 0, y = 10, z = 0})
-eq(returned.trigger.self_triggered, false, "chunk after the job's request returned is not self-triggered")
-eq(events[#events].self_triggered, nil, "chunk after the request returned is not marked self-triggered")
+busy_for("four", {x = 0, y = 0, z = 0}, {x = 0, y = 10, z = 0})
+eq(events[#events].self_triggered, nil, "chunk after the job's request returned is not marked self-triggered")
 own_job.done(nil, "test stop", "test_stop")
+-- "two" and "four" were queued; they start one after the other and each is stopped in turn.
+pending[#pending]()
+jobs[#jobs].done(nil, "test stop", "test_stop")
+pending[#pending]()
+jobs[#jobs].done(nil, "test stop", "test_stop")
 eq(lock, nil, "test job releases ownership")
 registered = nil
 core.settings.get = function() return "off" end
