@@ -181,6 +181,16 @@ or postern feature), `wall_opening` (a bare wall opening graded like a street).
 Planned openings from the planner are not exits: an exit exists only after its
 nodes were written and verified.
 
+**Access corridor (#481).** Towns keeps a strip beyond each published exit free
+of outskirts plots and outskirts terraforming. Its far end is at step `L`
+(the connector seam) and it runs 12 nodes outward from there; across the
+exit it covers the exit's columns plus 4 nodes on each side. Corridors are
+not listed in `outline` or `structures`, so `exclusions()` does not report
+them and Roads writes there under the usual rules. Corridors are derived
+while the town is built, so an exit that later fails verification was still
+kept clear during the build. Towns published before this change have no
+corridors and are not backfilled.
+
 ## Lifecycle and the publish rule
 
 1. Before the first write Towns saves a `building` record (reservation).
