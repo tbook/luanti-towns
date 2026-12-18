@@ -252,6 +252,7 @@ do
 	end
 	local light = named(plan.changes, roads.PIER_LIGHT)[1]
 	eq(light.x .. ":" .. light.y .. ":" .. light.z, "13:1:21", "light stands on the outer tip corner")
+	eq(light.param2, 1, "floor torch is written upright")
 	eq(plan.boat.x .. ":" .. plan.boat.y .. ":" .. plan.boat.z, "14:-1:19", "boat beside the tip in the water")
 	eq(plan.footprint_length, 6, "footprint runs past the tip")
 
@@ -323,7 +324,7 @@ do
 	eq(#graded2 + #piers2, 0, "failed pier builds nothing")
 
 	-- The pier region covers the pier, its open-water margin and the post depth.
-	local b = roads.pier_bounds(cols(2), 0)
+	local b = roads.approach_bounds(cols(2), 0)
 	eq(b.max.x >= 10 + roads.PIER_MAX_LENGTH + roads.PIER_BEYOND, true, "pier bounds reach past the tip")
 	eq(b.min.z <= 20 - roads.PIER_SIDE, true, "pier bounds reach the open-water margin")
 	eq(b.min.y <= -roads.PIER_POST_DEPTH, true, "pier bounds reach the post depth")

@@ -924,13 +924,13 @@ end
 -- win over wall clearance. A failed grade leaves the street ending at the wall
 -- (no flat stub). Returns changes, omissions, ramp failures, and the footprint
 -- of each graded ramp (for outskirts reservation), then the graded ramps with
--- their node profiles (town_roads.grade).
+-- their node profiles and the gate piers built instead (town_roads.grade).
 function M.inspect_graded(wall, ground, region, node_info, protected)
-	local ramp, failures, footprints, graded = M.grade_openings(wall.openings, ground, region, node_info, protected)
+	local ramp, failures, footprints, graded, piers = M.grade_openings(wall.openings, ground, region, node_info, protected)
 	for _, c in ipairs(wall.openings) do c.graded = true end
 	local changes, omissions = M.inspect(wall, ground, region, node_info, protected)
 	for _, c in ipairs(ramp) do changes[#changes + 1] = c end
-	return changes, omissions, failures, footprints, graded
+	return changes, omissions, failures, footprints, graded, piers
 end
 
 return M

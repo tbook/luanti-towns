@@ -258,7 +258,8 @@ function M.default_config()
 		outer_band_far = outskirts.OUTER_BAND_FAR,
 		outskirts_scan_up = outskirts.SCAN_UP, outskirts_scan_down = outskirts.SCAN_DOWN,
 		-- town_roads, medieval_walls and medieval_wall_features
-		ramp_max = roads.RAMP_MAX,
+		ramp_max = roads.APPROACH_LENGTH,   -- ramp or gate pier reach (#511)
+		approach_side = roads.PIER_SIDE,   -- pier water margin beside a road
 		wall_line_offset = 1,            -- the boundary wall sits one node beyond the town (generate_command)
 		wall_clearance = walls.CLEARANCE,
 		wall_clearance_top = walls.CLEARANCE_TOP,
@@ -320,7 +321,7 @@ local function check_list(list, label)
 end
 
 local CONFIG_INTS = {"cut_fill_margin", "treetop_headroom", "scan_up", "scan_down", "wet_ring", "outer_band_far",
-	"outskirts_scan_up", "outskirts_scan_down", "ramp_max", "wall_line_offset", "wall_clearance",
+	"outskirts_scan_up", "outskirts_scan_down", "ramp_max", "approach_side", "wall_line_offset", "wall_clearance",
 	"wall_clearance_top", "wall_depth", "foundation_depth", "approach_start", "feature_door_extension"}
 
 local function check_providers(p)
@@ -420,9 +421,9 @@ function M.new(providers)
 		urban_build = config.cut_fill_margin,
 		city_margins = cm_reach,
 		walls = config.wall_line_offset + config.wall_clearance,
-		wall_approaches = config.wall_line_offset + config.approach_start + config.ramp_max - 1,
-		wall_features = config.wall_line_offset + max_feature + config.feature_door_extension + config.ramp_max - 1,
-		outside_roads = config.wall_line_offset + config.ramp_max - 1,
+		wall_approaches = config.wall_line_offset + config.approach_start + config.ramp_max - 1 + config.approach_side,
+		wall_features = config.wall_line_offset + max_feature + config.feature_door_extension + config.ramp_max - 1 + config.approach_side,
+		outside_roads = config.wall_line_offset + config.ramp_max - 1 + config.approach_side,
 		outskirts = config.outer_band_far + out_reach.all,
 	}
 	local H = 0

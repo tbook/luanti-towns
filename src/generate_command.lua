@@ -108,6 +108,19 @@ local function record_graded(result, source, graded)
 	end
 end
 
+-- Each gate pier (#511) is recorded as an omitted exit (Roads ignores it) and
+-- gets its boat once its writes have landed.
+local function record_piers(result, piers)
+	for _, pier in ipairs(piers or {}) do
+		result.dock_omissions = result.dock_omissions or {}
+		result.dock_omissions[#result.dock_omissions + 1] = {reason = "dock"}
+		local spawned, spawn_err = pcall(core.add_entity, pier.boat, towns.town_roads.PIER_BOAT)
+		if not spawned or not spawn_err then
+			core.log("warning", "towns: gate pier boat not spawned: " .. tostring(spawn_err))
+		end
+	end
+end
+
 -- Build summary.published for a completed town: core, outline, structure
 -- rects and the exits whose every built node reads back as planned. A failure
 -- publishes no exits; the town itself still completes.
@@ -790,19 +803,11 @@ local function build(result, done, automatic_context)
 		local roads = towns.town_roads
 		result.exits = result.exits or (roads and result.plan and roads.exits(result.plan)) or {}
 		if not wall and #result.exits > 0 then
-			local boxes, pier_boxes = {}, {}
+			local boxes = {}
 			for _, columns in ipairs(roads.crossings(result.exits)) do
 				boxes[#boxes + 1] = roads.approach_bounds(columns, result.ground_y)
-				pier_boxes[#pier_boxes + 1] = roads.pier_bounds(columns, result.ground_y)
 			end
 			local bounds = bounds_union(boxes)
-			-- A gate pier reads past its approach (#511). Use that wider region only
-			-- when an automatic town's approved envelope already covers it, so the
-			-- envelope check below behaves as before otherwise.
-			local pier_bounds = bounds_union(pier_boxes)
-			if not automatic_context or contains_box(automatic_context.write_bounds, pier_bounds) then
-				bounds = pier_bounds
-			end
 			if automatic_context and not contains_box(automatic_context.write_bounds, bounds) then
 				local reason = "declared volume exceeds the approved automatic-town envelope"
 				summary.roads = {skipped = true, reason = reason}
@@ -847,16 +852,7 @@ local function build(result, done, automatic_context)
 						{bounds = bounds, reason = "road_write"})
 				end
 				record_graded(result, "street", graded_ramps)
-				-- Each gate pier is recorded as an omitted exit (Roads ignores it) and
-				-- gets its boat once its writes have landed (#511).
-				for _, pier in ipairs(piers or {}) do
-					result.dock_omissions = result.dock_omissions or {}
-					result.dock_omissions[#result.dock_omissions + 1] = {reason = "dock"}
-					local spawned, spawn_err = pcall(core.add_entity, pier.boat, roads.PIER_BOAT)
-					if not spawned or not spawn_err then
-						core.log("warning", "towns: gate pier boat not spawned: " .. tostring(spawn_err))
-					end
-				end
+				record_piers(result, piers)
 				local meta_ok, meta_err = pcall(towns.medieval_walls.clear_metadata, core, changes)
 				if not meta_ok then warning(summary, "road exit metadata cleanup failed: " .. tostring(meta_err)) end
 				result.wall_feature_footprints = result.wall_feature_footprints or {}
@@ -1047,17 +1043,17 @@ local function build(result, done, automatic_context)
 			remaining.placed_features = placed_candidates
 			remaining.road_openings = wall.openings
 			remaining.streets = result.plan.streets
-			local read_ok, changes, omissions, region, ramp_footprints, bare_ramps = pcall(function()
+			local read_ok, changes, omissions, region, ramp_footprints, bare_ramps, bare_piers = pcall(function()
 				local r = assert(env.open_region(bounds.min, bounds.max))
 				local is_protected = function(pos) return protection_check(automatic_context, pos) end
 				-- Openings left without a gatehouse/postern get the graded ramp.
-				local c, o, ramp_failures, graded_footprints, graded = walls.inspect_graded(remaining,
+				local c, o, ramp_failures, graded_footprints, graded, piers = walls.inspect_graded(remaining,
 					result.ground_y, r, env.node_info, is_protected)
 				for _, f in ipairs(ramp_failures) do
 					warning(summary, ("wall opening at (%d,%d) left ungraded: %s%s"):format(
 						f.x, f.z, f.reason, blocker_text(f.blocker)))
 				end
-				return c, o, r, graded_footprints, graded
+				return c, o, r, graded_footprints, graded, piers
 			end)
 			if not read_ok then
 				warning(summary, "wall inspection failed: " .. tostring(changes))
@@ -1093,6 +1089,7 @@ local function build(result, done, automatic_context)
 				return fail_writer("wall write failed: " .. tostring(err), nil, {bounds = bounds, reason = "wall_write"})
 			end
 			record_graded(result, "wall_opening", bare_ramps)
+			record_piers(result, bare_piers)
 			-- Graded bare openings keep their ramps reserved from outskirts terraforming.
 			for _, rect in ipairs(ramp_footprints or {}) do
 				result.wall_feature_footprints[#result.wall_feature_footprints + 1] = rect

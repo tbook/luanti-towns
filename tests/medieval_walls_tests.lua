@@ -1173,7 +1173,7 @@ do
 		_, o = ramp(function() return 0 end, nil, function(p) return p.x == 1 and p.y == 0 end)
 		eq(o[1].reason, "approach: protected", "protected nodes omit the approach")
 		local b = walls.approach_bounds(columns(), 0)
-		eq(b.max.x, walls.RAMP_MAX - 1, "approach bounds cover the maximum ramp length")
+		eq(b.max.x >= walls.RAMP_MAX - 1, true, "approach bounds cover the maximum ramp length")
 	end
 	-- Direction, width, differing column heights, and the exact length cap.
 	do

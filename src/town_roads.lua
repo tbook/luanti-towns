@@ -86,18 +86,14 @@ function M.approach_rect(columns, length)
 	return r
 end
 
--- Region needed to read and write a ramp of the maximum length.
-function M.approach_bounds(columns, ground)
-	local r = M.approach_rect(columns, M.RAMP_MAX)
-	return {min = {x = r.x1, y = ground - M.DEPTH, z = r.z1},
-		max = {x = r.x2, y = ground + M.RAMP_MAX + 4, z = r.z2}}
-end
+-- Length of the reserved approach: the longest ramp, or a gate pier's reach
+-- past its tip (#511), whichever is greater.
+M.APPROACH_LENGTH = math.max(M.RAMP_MAX, M.PIER_MAX_LENGTH + M.PIER_BEYOND + 1)
 
--- Region needed to read and write a gate pier: the approach length plus the
--- pier's reach past its tip, and the open-water margin on both sides. Only
--- callers that grade piers use it; walled approaches keep approach_bounds.
-function M.pier_bounds(columns, ground)
-	local r = M.approach_rect(columns, math.max(M.RAMP_MAX, M.PIER_MAX_LENGTH + M.PIER_BEYOND + 1))
+-- Region needed to read and write a ramp or gate pier of the maximum length,
+-- with the pier's open-water margin on both sides.
+function M.approach_bounds(columns, ground)
+	local r = M.approach_rect(columns, M.APPROACH_LENGTH)
 	local s = M.PIER_SIDE
 	return {min = {x = r.x1 - s, y = ground - M.DEPTH, z = r.z1 - s},
 		max = {x = r.x2 + s, y = ground + M.RAMP_MAX + 4, z = r.z2 + s}}
@@ -455,7 +451,7 @@ function M.pier(columns, ground, region, node_info, protected)
 
 	-- Light on the outer tip corner, standing on the deck.
 	local lx, lz = at(tip, mid + half)
-	if not put(lx, ground + 1, lz, M.PIER_LIGHT) then return nil, "protected" end
+	if not put(lx, ground + 1, lz, M.PIER_LIGHT, 1) then return nil, "protected" end
 
 	local bx, bz = at(tip + 1, mid - half)
 	local cols = {}
