@@ -226,3 +226,69 @@ do
 	eq(exits.profile_box({source = "street", direction = {x = 2, z = 0}, columns = {{x = 0, z = 0}},
 		length = 1, profile = {{y = 5, name = COBBLE, param2 = 0}}}), nil, "malformed candidate has no box")
 end
+
+-- Access corridors (#481): one rect per candidate beyond its far end.
+do
+	local D, M = exits.CORRIDOR_DEPTH, exits.CORRIDOR_SIDE_MARGIN
+	local function rect_text(r) return r.x1 .. "," .. r.z1 .. "," .. r.x2 .. "," .. r.z2 end
+	local function cand(dir, columns, length)
+		return {source = "street", direction = dir, columns = columns, length = length,
+			profile = {}}
+	end
+	-- Two columns 1 apart across the exit; length 4 puts the first corridor step at 4.
+	local px = cand({x = 1, z = 0}, {{x = 10, z = 0}, {x = 10, z = 1}}, 4)
+	local nx = cand({x = -1, z = 0}, {{x = -10, z = 0}, {x = -10, z = 1}}, 4)
+	local pz = cand({x = 0, z = 1}, {{x = 0, z = 10}, {x = 1, z = 10}}, 3)
+	local nz = cand({x = 0, z = -1}, {{x = 0, z = -10}}, 3)
+	local rects = exits.corridor_rects({px, nx, pz, nz})
+	eq(D, 12, "corridor depth")
+	eq(M, 4, "corridor side margin")
+	eq(#rects, 4, "one corridor per candidate")
+	eq(rect_text(rects[1]), (10 + 4) .. ",-" .. M .. "," .. (10 + 4 + D - 1) .. "," .. (1 + M),
+		"+x corridor starts past the far end and spans the columns plus margin")
+	eq(rect_text(rects[2]), (-10 - 4 - D + 1) .. ",-" .. M .. "," .. (-10 - 4) .. "," .. (1 + M),
+		"-x corridor mirrors +x")
+	eq(rect_text(rects[3]), (0 - M) .. "," .. (10 + 3) .. "," .. (1 + M) .. "," .. (10 + 3 + D - 1),
+		"+z corridor")
+	eq(rect_text(rects[4]), (0 - M) .. "," .. (-10 - 3 - D + 1) .. "," .. (0 + M) .. "," .. (-10 - 3),
+		"-z corridor with one column")
+	-- Each rect is a fresh rect with x1 <= x2 and z1 <= z2.
+	eq(rects[1].x1 <= rects[1].x2 and rects[1].z1 <= rects[1].z2, true, "corridor rect is ordered")
+	-- Malformed candidates are skipped without raising an error.
+	local bad = {
+		nil, "street", {},
+		{direction = {x = 2, z = 0}, columns = {{x = 0, z = 0}}, length = 4},
+		{direction = {x = 1, z = 1}, columns = {{x = 0, z = 0}}, length = 4},
+		{direction = {x = 1, z = 0}, columns = nil, length = 4},
+		{direction = {x = 1, z = 0}, columns = {}, length = 4},
+		{direction = {x = 1, z = 0}, columns = {{x = 0.5, z = 0}}, length = 4},
+		{direction = {x = 1, z = 0}, columns = {"x"}, length = 4},
+		{direction = {x = 1, z = 0}, columns = {{x = 0, z = 0}}, length = 0},
+		{direction = {x = 1, z = 0}, columns = {{x = 0, z = 0}}, length = 17},
+		{direction = {x = 1, z = 0}, columns = {{x = 0, z = 0}}, length = "4"},
+	}
+	local kept = exits.corridor_rects(bad)
+	eq(#kept, 0, "malformed candidates produce no corridors")
+	local mixed = exits.corridor_rects({bad[4], px, bad[9]})
+	eq(#mixed, 1, "malformed candidates skipped beside a valid one")
+	eq(rect_text(mixed[1]), rect_text(rects[1]), "valid candidate kept beside malformed ones")
+	eq(#exits.corridor_rects(nil), 0, "nil candidate list gives no corridors")
+end
+
+-- Outskirts plots may not overlap a corridor (#481).
+do
+	local outskirts = dofile("src/outskirts.lua")
+	local cand = {direction = {x = 1, z = 0}, columns = {{x = 10, z = 0}, {x = 10, z = 1}}, length = 4}
+	local protected = {x0 = -100, z0 = -100, x1 = -90, z1 = -90, margin = 0,
+		features = exits.corridor_rects({cand})}
+	local inside = {x1 = 20, z1 = 2, x2 = 22, z2 = 4}
+	local fits, reason = outskirts.fits(inside, {}, protected)
+	eq(fits, false, "plot inside an access corridor is rejected")
+	eq(reason, "plot_protected", "corridor collision reports protected plot")
+	local beside = {x1 = 20, z1 = 6, x2 = 22, z2 = 8}
+	eq(outskirts.fits(beside, {}, protected), true, "plot beyond the side margin is kept")
+	local before = {x1 = 12, z1 = 0, x2 = 13, z2 = 1}
+	eq(outskirts.fits(before, {}, protected), true, "plot on the exit's own run is not in the corridor")
+	local beyond = {x1 = 30, z1 = 0, x2 = 32, z2 = 1}
+	eq(outskirts.fits(beyond, {}, protected), true, "plot beyond the corridor depth is kept")
+end
