@@ -828,6 +828,16 @@ core.register_on_mods_loaded(function() core.after(0, function()
     end
     -- Re-read every structure against its schematic, rotation by rotation.
     local mismatches, compared, mismatch_samples = 0, 0, {}
+    -- Wall towers may deliberately overwrite cathedral and castle blocks (#320).
+    local function in_tower(p)
+     for _, t in ipairs(town.structures) do
+      if t.kind == 'wall_feature' and p.x >= t.min.x and p.x <= t.max.x
+        and p.y >= t.min.y and p.y <= t.max.y and p.z >= t.min.z and p.z <= t.max.z then
+       return true
+      end
+     end
+     return false
+    end
     for _, b in ipairs(town.structures) do
      local entry = entries[b.id]
      local s = assert(core.read_schematic(root .. '/' .. entry.path, {}))
@@ -848,7 +858,8 @@ core.register_on_mods_loaded(function() core.after(0, function()
         return n ~= 'air' and n or nil
        end)
       end
-      compared = compared + 1
+      local intruded = (b.kind == 'cathedral' or b.kind == 'castle') and in_tower(p)
+      if not intruded then compared = compared + 1 end
       -- Normal simulation continues during asynchronous construction: grass
       -- decays under opaque floors or spreads to exposed dirt; crops grow.
       local grass_decay = expected == "mcl_core:dirt_with_grass" and have == "mcl_core:dirt"
@@ -859,7 +870,7 @@ core.register_on_mods_loaded(function() core.after(0, function()
       local actual_crop, actual_stage = have:match("^(mcl_farming:%a+)_(%d+)$")
       local crop_growth = crop and crop == actual_crop and tonumber(actual_stage) >= tonumber(stage)
        and core.get_item_group(expected, "plant") > 0 and core.get_item_group(have, "plant") > 0
-      if have ~= expected and not grass_decay and not grass_growth and not crop_growth then
+      if not intruded and have ~= expected and not grass_decay and not grass_growth and not crop_growth then
        mismatches = mismatches + 1
        if #mismatch_samples < 12 then mismatch_samples[#mismatch_samples+1] = {id=b.id,have=have,want=expected,pos=p} end
       end
