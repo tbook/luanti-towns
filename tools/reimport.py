@@ -129,11 +129,13 @@ def load_records(repo, kind):
 # ---------------------------------------------------------------- MTS reading and diffing
 
 def read_mts(path):
-    """Read a Luanti .mts (v3/v4): {'size': (x, y, z), 'names': [...], 'param2': bytes}, x fastest."""
+    """Read a Luanti .mts (v3/v4): {'size': (x, y, z), 'names': [...], 'param1': bytes, 'param2': bytes,
+    'slice_probs': bytes}, x fastest."""
     d = Path(path).read_bytes()
     if d[:4] != b'MTSM':
         raise ValueError('not an MTS file: %s' % path)
     version, sx, sy, sz = struct.unpack('>HHHH', d[4:12])
+    slice_probs = d[12:12 + sy] if version >= 3 else b''
     p = 12 + (sy if version >= 3 else 0)
     count, = struct.unpack('>H', d[p:p + 2])
     p += 2
@@ -145,7 +147,8 @@ def read_mts(path):
     raw = zlib.decompress(d[p:])
     total = sx * sy * sz
     ids = struct.unpack('>%dH' % total, raw[:2 * total])
-    return {'size': (sx, sy, sz), 'names': [table[i] for i in ids], 'param2': raw[3 * total:4 * total]}
+    return {'size': (sx, sy, sz), 'names': [table[i] for i in ids], 'param1': raw[2 * total:3 * total],
+            'param2': raw[3 * total:4 * total], 'slice_probs': slice_probs}
 
 
 def diff_nodes(old, new, top=8):

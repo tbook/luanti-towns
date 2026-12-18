@@ -550,3 +550,13 @@ template runtime validation places the complete catalog. `--all-changed`
 stops if any comparison export fails, instead of silently skipping that asset.
 Continue using `compare` then `apply --all-changed` for routine imports; if a
 structure moves, update its source capture and catalog datum before applying.
+
+### Stairless postern (#479)
+
+`wall_postern_nostairs` is `wall_postern` without its inner x=0 stair column
+(2 x 8 x 10; wall plane and door pair at local x=0, entrance (0,2,6)). It is
+derived by `tools/issue479_nostairs/make_nostairs.py`, not captured, so it is
+absent from `buildings.json`. Its manifest record carries `derived_from`, which
+`export.py` preserves on full and `--only` exports so the catalog keeps the
+entry. Generation places it only where the full postern's stair column does not
+fit; the exit `source` stays `wall_postern`.
