@@ -114,7 +114,7 @@ end
 local function publish_exits(summary, result)
 	local exits_api = towns.town_exits
 	local args = {bounds = result.plan.bounds, boundary = result.plan.boundary and result.plan.boundary.rects,
-		candidates = result.exit_candidates or {}, boxes = {}}
+		candidates = result.exit_candidates or {}, boxes = {}, extra_omitted = result.dock_omissions}
 	for _, st in ipairs(summary.town.structures or {}) do
 		if st.min and st.max then args.boxes[#args.boxes + 1] = {min = st.min, max = st.max} end
 	end
@@ -790,11 +790,19 @@ local function build(result, done, automatic_context)
 		local roads = towns.town_roads
 		result.exits = result.exits or (roads and result.plan and roads.exits(result.plan)) or {}
 		if not wall and #result.exits > 0 then
-			local boxes = {}
+			local boxes, pier_boxes = {}, {}
 			for _, columns in ipairs(roads.crossings(result.exits)) do
 				boxes[#boxes + 1] = roads.approach_bounds(columns, result.ground_y)
+				pier_boxes[#pier_boxes + 1] = roads.pier_bounds(columns, result.ground_y)
 			end
 			local bounds = bounds_union(boxes)
+			-- A gate pier reads past its approach (#511). Use that wider region only
+			-- when an automatic town's approved envelope already covers it, so the
+			-- envelope check below behaves as before otherwise.
+			local pier_bounds = bounds_union(pier_boxes)
+			if not automatic_context or contains_box(automatic_context.write_bounds, pier_bounds) then
+				bounds = pier_bounds
+			end
 			if automatic_context and not contains_box(automatic_context.write_bounds, bounds) then
 				local reason = "declared volume exceeds the approved automatic-town envelope"
 				summary.roads = {skipped = true, reason = reason}
@@ -815,11 +823,11 @@ local function build(result, done, automatic_context)
 				end
 				local report = {attempted_bounds = bounds, graded = 0, failed = 0}
 				summary.roads = report
-				local read_ok, changes, failures, footprints, region, graded_ramps = pcall(function()
+				local read_ok, changes, failures, footprints, region, graded_ramps, piers = pcall(function()
 					local r = assert(env.open_region(bounds.min, bounds.max))
-					local c, f, fp, g = roads.grade(result.exits, result.ground_y, r, env.node_info,
+					local c, f, fp, g, p = roads.grade(result.exits, result.ground_y, r, env.node_info,
 						function(pos) return protection_check(automatic_context, pos) end)
-					return c, f, fp, r, g
+					return c, f, fp, r, g, p
 				end)
 				if not read_ok then
 					warning(summary, "road exit inspection failed: " .. tostring(changes))
@@ -839,6 +847,16 @@ local function build(result, done, automatic_context)
 						{bounds = bounds, reason = "road_write"})
 				end
 				record_graded(result, "street", graded_ramps)
+				-- Each gate pier is recorded as an omitted exit (Roads ignores it) and
+				-- gets its boat once its writes have landed (#511).
+				for _, pier in ipairs(piers or {}) do
+					result.dock_omissions = result.dock_omissions or {}
+					result.dock_omissions[#result.dock_omissions + 1] = {reason = "dock"}
+					local spawned, spawn_err = pcall(core.add_entity, pier.boat, roads.PIER_BOAT)
+					if not spawned or not spawn_err then
+						core.log("warning", "towns: gate pier boat not spawned: " .. tostring(spawn_err))
+					end
+				end
 				local meta_ok, meta_err = pcall(towns.medieval_walls.clear_metadata, core, changes)
 				if not meta_ok then warning(summary, "road exit metadata cleanup failed: " .. tostring(meta_err)) end
 				result.wall_feature_footprints = result.wall_feature_footprints or {}
