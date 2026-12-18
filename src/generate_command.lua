@@ -101,6 +101,12 @@ local function record_exit(result, source, columns, direction, length, profile)
 		direction = {x = direction.x, z = direction.z}, columns = cols, length = length, profile = profile}
 end
 
+-- Exit source for a wall feature's approach (#479): the stairless postern is a
+-- postern for exit purposes.
+local function exit_source(asset)
+	return (asset == "wall_postern" or asset == "wall_postern_nostairs") and "wall_postern" or "wall_gatehouse"
+end
+
 -- Record every ramp of a town_roads.grade / inspect_graded `graded` list.
 local function record_graded(result, source, graded)
 	for _, g in ipairs(graded or {}) do
@@ -989,8 +995,7 @@ local function build(result, done, automatic_context)
 					if not meta_ok then warning(summary, "tower metadata cleanup failed: " .. tostring(meta_error)) end
 					placed_candidates[#placed_candidates + 1] = feature
 					if feature.approach_length and feature.outside_approach then
-						record_exit(result,
-							(feature.asset == "wall_postern" or feature.asset == "wall_postern_nostairs") and "wall_postern" or "wall_gatehouse",
+						record_exit(result, exit_source(feature.asset),
 							feature.outside_approach, feature.outside_approach[1].direction,
 							feature.approach_length, feature.approach_profile)
 					end
@@ -1198,7 +1203,7 @@ local function build(result, done, automatic_context)
 	if not automatic_context or built or message then continue_build(built, message, code, extra) end
 end
 
-towns.populated = {search = search, build = build, store = store}
+towns.populated = {search = search, build = build, store = store, exit_source = exit_source}
 
 local controller = towns.generate.new({
 	lock = towns.generation_lock,
