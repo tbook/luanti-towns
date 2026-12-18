@@ -138,7 +138,7 @@ function M.crossings(openings)
 end
 
 -- Grade each crossing with the outside-road ramp. Returns the ramp changes
--- and a list of failed omissions; graded columns are flagged. A failed
+-- and a list of failed omissions (each also carries the crossing's direction); graded columns are flagged. A failed
 -- crossing is left as it is (the street just ends at the boundary). The third
 -- result lists the footprint of each graded ramp. The fourth lists the graded
 -- ramps as {columns = {{x, z}...}, direction, length, profile} (see approach);
@@ -149,14 +149,19 @@ function M.grade(openings, ground, region, node_info, protected)
 	local changes, failures, footprints, graded, piers = {}, {}, {}, {}, {}
 	for _, columns in ipairs(M.crossings(openings)) do
 		local ramp, omissions, length, profile = M.approach(columns, ground, region, node_info, protected)
-		if #omissions > 0 and omissions[1].reason == "approach: water in approach" then
-			local pier = M.pier(columns, ground, region, node_info, protected)
+		if #omissions > 0 then
+			local pier = omissions[1].reason == "approach: water in approach"
+				and M.pier(columns, ground, region, node_info, protected)
 			if pier then
 				for _, c in ipairs(pier.changes) do changes[#changes + 1] = c end
 				footprints[#footprints + 1] = M.approach_rect(pier.columns, pier.footprint_length)
-				piers[#piers + 1] = {boat = pier.boat, columns = pier.columns}
-			else failures[#failures + 1] = omissions[1] end
-		elseif #omissions > 0 then failures[#failures + 1] = omissions[1]
+				local d = columns[1].direction
+				piers[#piers + 1] = {boat = pier.boat, columns = pier.columns, direction = {x = d.x, z = d.z}}
+			else
+				local d = columns[1].direction
+				omissions[1].direction = {x = d.x, z = d.z}
+				failures[#failures + 1] = omissions[1]
+			end
 		else
 			for _, c in ipairs(ramp) do changes[#changes + 1] = c end
 			for _, c in ipairs(columns) do c.graded = true end

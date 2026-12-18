@@ -90,6 +90,31 @@ class GateTests(unittest.TestCase):
         self.assertEqual(reimport.manifest_violations('template', before, rv, ['a'], ('runtime_validation',)), [])
 
 
+class DerivedRecordTests(unittest.TestCase):
+    """export.py must leave hand-derived manifest records (#479) untouched."""
+
+    def test_only_export_keeps_derived_record_unchanged(self):
+        import importlib.util
+        spec = importlib.util.spec_from_file_location(
+            'workshop_export', Path(__file__).parent / 'workshop_export' / 'export.py')
+        export = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(export)
+        derived = {'id': 'wall_postern_nostairs', 'derived_from': 'wall_postern', 'size': {'x': 2, 'y': 8, 'z': 10}}
+        before = {'world': 'w', 'snapshot_sha256': 'top', 'buildings': [
+            {'id': 'a', 'snapshot_sha256': 'x'}, dict(derived)]}
+        import copy
+        records = export.seed_records(copy.deepcopy(before), ['a'])
+        self.assertNotIn('snapshot_sha256', records['wall_postern_nostairs'])
+        records['a'] = {'id': 'a', 'snapshot_sha256': 'new'}
+        after = dict(before, buildings=list(records.values()))
+        self.assertEqual(reimport.manifest_violations('template', before, after, ['a']), [])
+        # A full export re-adds the derived record after the captured ones.
+        full = {'a': {'id': 'a'}}
+        export.keep_derived(full, before)
+        self.assertEqual(full['wall_postern_nostairs'], derived)
+        self.assertEqual(list(full), ['a', 'wall_postern_nostairs'])
+
+
 class StatusFilterTests(unittest.TestCase):
     def test_bytecode_and_schematics_ignored(self):
         lines = ['?? tools/issue341_import/__pycache__/common.cpython-313.pyc', '?? tools/x/y.pyc',

@@ -31,6 +31,10 @@ return function(towns, core, vars)
 	-- Full inspections per cell (each costs 3-8 s of loading). UNCERTAIN: the PM start value; raise
 	-- only if playtests show the town rate below target.
 	local MAX_INSPECTIONS = 2
+	-- Busy queue (#452): cells activated while another cell owns the lock wait here, FIFO, at most
+	-- QUEUE_CAP. An entry expires QUEUE_TTL seconds after activation, the same limit as the session's
+	-- CELL_LIMIT that begin enforces. Queued candidates stay contacted, so villages can decline them.
+	local QUEUE_CAP, QUEUE_TTL = 4, 60
 	local sites, sites_why = dofile(towns.modpath .. "/src/auto_sites.lua").new(env, {candidates = CANDIDATES})
 	if not sites then return disabled(sites_why) end
 	local state_mod = dofile(towns.modpath .. "/src/auto_state.lua")
@@ -42,6 +46,7 @@ return function(towns, core, vars)
 		end},
 		accepted = function(d) return towns.auto_records:lookup(d.cell) ~= nil end}))
 	local active
+	local current, queue = nil, {}   -- the cell holding the generation lock; the busy queue
 	if not guard:bind(session, lookup, function() return not towns.auto_disabled end, function(reason)
 		if active and reason == "inspecting" then active.suppressed = active.suppressed + 1 end
 	end) then return disabled("village guard binding failed") end
@@ -98,18 +103,22 @@ return function(towns, core, vars)
 		return score, lo, hi
 	end
 
+	local drain   -- starts the next queued cell once the lock is free (defined after run_cell)
 	-- One cell job. It owns the generation lock for the whole cell: the lock is taken once, kept
 	-- across every inspection (releasing between candidates would let /towns_generate or another
 	-- job interleave and invalidate the cell's fresh chunk set), and released exactly once, in
 	-- end_cell. Every exit path goes through end_cell, which also declines every candidate that is
 	-- still live so the cell becomes terminal and its chunk set is dropped (the T4 sibling leak).
-	local function run_cell(action, trigger, own)
+	-- queued_at is the activation time of a cell that waited in the busy queue (nil when it started
+	-- at once); its wait is logged in activation.queue_wait.
+	local function run_cell(action, trigger, own, queued_at)
 		local list = action.sites or {action.site}
 		-- requests is shared by every attempt: a chunk requested by an earlier attempt still counts as
 		-- the cell's own until its callback returns, and the set is dropped when the cell ends.
 		local cell = {started = now(), tries = 0, entries = {}, queue = {}, event = trigger, requests = {},
 			trigger = trigger_info(trigger, own), done = false}
-		cell.activation = {time = cell.started, candidates = #list}
+		cell.activation = {time = queued_at or cell.started, candidates = #list,
+			queue_wait = queued_at and cell.started - queued_at or 0}
 		for i, site in ipairs(list) do
 			local score, lo, hi = prescreen(site)
 			local entry = {index = site.candidate or (i - 1), id = site.id, center = site.center,
@@ -145,6 +154,7 @@ return function(towns, core, vars)
 			active = nil
 			for request in pairs(cell.requests) do cell.requests[request] = nil end
 			if cell.token then towns.generation_lock.release(cell.token) end
+			if current == cell then current = nil end
 			local d = cell.last or {}
 			local first = list[1]
 			core.log("action", "[towns] " .. (mode == "survey" and "survey " or "automatic ") .. core.write_json({
@@ -159,6 +169,7 @@ return function(towns, core, vars)
 				clearance = d.clearance or false, suppressed_villages = d.suppressed_villages or 0,
 				aqueduct = d.aqueduct, aqueduct_reason = d.aqueduct_reason,
 				write_bounds = d.write_bounds, approved_write_bounds = d.approved_write_bounds}, false))
+			drain()
 		end
 
 		local attempt
@@ -421,7 +432,28 @@ return function(towns, core, vars)
 		-- Lock first, then the first begin; a busy lock (e.g. /towns_generate) declines the whole cell.
 		cell.token = towns.generation_lock.acquire(cell.queue[1].id, "loading", now())
 		if not cell.token then return end_cell("declined", "busy") end
+		current = cell
 		advance()
+	end
+	-- Starts queued cells, oldest first, while no cell holds the lock. An entry that waited longer
+	-- than QUEUE_TTL expires: its candidates are declined. run_cell rechecks player clearance when
+	-- the job starts, and a lock still held by a command declines the cell as busy.
+	drain = function()
+		while #queue > 0 and current == nil do
+			local item = table.remove(queue, 1)
+			local sites = item.action.sites or {item.action.site}
+			local waited = now() - item.queued
+			if waited > QUEUE_TTL then
+				for _, site in ipairs(sites) do session:decline(site.id) end
+				core.log("action", "[towns] " .. (mode == "survey" and "survey " or "automatic ") .. core.write_json({
+					id = item.action.site.id, outcome = "declined", reason = "queue_expired",
+					trigger = trigger_info(item.event, item.own), activation = {time = item.queued,
+					candidates = #sites, queue_wait = waited}, chunks = 0, elapsed_seconds = 0, load_seconds = 0,
+					inspection_seconds = 0, snapshot_voxels = 0, clearance = false, suppressed_villages = 0}, false))
+			else
+				run_cell(item.action, item.event, item.own, item.queued)
+			end
+		end
 	end
 	core.register_on_generated(function(minp, maxp)
 		if towns.auto_disabled then return end
@@ -460,11 +492,17 @@ return function(towns, core, vars)
 		if not actions then return disabled(why) end
 		for _, action in ipairs(actions) do
 			local site = action.site
-			if active then
-				for _, sibling in ipairs(action.sites or {site}) do session:decline(sibling.id) end
-				core.log("action", "[towns] " .. (mode == "survey" and "survey " or "automatic ") .. core.write_json({id = site.id, outcome = "declined",
-					reason = "busy", trigger = trigger_info(event, own), chunks = 0, elapsed_seconds = 0, load_seconds = 0,
-					inspection_seconds = 0, snapshot_voxels = 0, clearance = false, suppressed_villages = 0}, false))
+			if current then
+				-- Queued candidates stay contacted (villages may still decline them). A full queue
+				-- declines the cell as busy.
+				if #queue < QUEUE_CAP then
+					queue[#queue + 1] = {action = action, event = event, own = own, queued = now()}
+				else
+					for _, sibling in ipairs(action.sites or {site}) do session:decline(sibling.id) end
+					core.log("action", "[towns] " .. (mode == "survey" and "survey " or "automatic ") .. core.write_json({id = site.id, outcome = "declined",
+						reason = "busy", trigger = trigger_info(event, own), chunks = 0, elapsed_seconds = 0, load_seconds = 0,
+						inspection_seconds = 0, snapshot_voxels = 0, clearance = false, suppressed_villages = 0}, false))
+				end
 			else
 				-- Reserve and take ownership now; world requests are deferred until after mapgen returns.
 				run_cell(action, event, own)

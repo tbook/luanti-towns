@@ -100,3 +100,50 @@ for z = 6, 7 do
 end
 local _, postern_door_facing = postern.at(1, 2, 6)
 eq(postern_door_facing, 3, "postern door faces local -X in the authored schematic")
+
+-- The stairless variant (#479) is the postern minus its inner stair column,
+-- so its wall plane and doors sit one column nearer local x=0.
+local nostairs_entry = catalog.get("wall_postern_nostairs")
+eq(nostairs_entry ~= nil, true, "stairless postern is catalogued")
+if nostairs_entry then
+	eq(nostairs_entry.size.x, 2, "stairless postern wall depth")
+	eq(nostairs_entry.size.y, postern_entry.size.y, "stairless postern height matches")
+	eq(nostairs_entry.size.z, postern_entry.size.z, "stairless postern width matches")
+	eq(nostairs_entry.ground_offset, postern_entry.ground_offset, "stairless postern foundation matches")
+	eq(nostairs_entry.entrance.x, postern_entry.entrance.x - 1, "stairless entrance shifts with the wall plane")
+	eq(nostairs_entry.entrance.y, postern_entry.entrance.y, "stairless entrance y matches")
+	eq(nostairs_entry.entrance.z, postern_entry.entrance.z, "stairless entrance z matches")
+	local nostairs = read_mts("schematics/templates/wall_postern_nostairs.mts")
+	eq(nostairs.at(nostairs_entry.entrance.x, nostairs_entry.entrance.y, nostairs_entry.entrance.z)
+		:find("_door_b_", 1, true) ~= nil, true, "stairless entrance is a lower door")
+	for x = 0, 1 do
+		for y = 0, 7 do
+			for z = 0, 9 do
+				eq(nostairs.at(x, y, z), postern.at(x + 1, y, z),
+					("stairless postern matches postern column x=%d y=%d z=%d"):format(x + 1, y, z))
+			end
+		end
+	end
+	for x = 0, 1 do
+		for y = 0, 7 do
+			for z = 0, 9 do
+				eq(nostairs.at(x, y, z):find("deepslate", 1, true), nil, "stairless postern has no stair flight")
+			end
+		end
+	end
+end
+
+-- The stairless postern is hand-derived, never captured: export.py keeps its
+-- manifest record (marked derived_from) and buildings.json must not list it,
+-- or a re-export would regenerate the stair version over it.
+do
+	local function slurp(path)
+		local f = assert(io.open(path, "rb")); local s = f:read("*a"); f:close(); return s
+	end
+	local manifest = slurp("schematics/templates/manifest.json")
+	eq(manifest:find('"derived_from": "wall_postern"', 1, true) ~= nil
+		and manifest:find('"id": "wall_postern_nostairs"', 1, true) ~= nil, true,
+		"manifest keeps the derived stairless postern record")
+	eq(slurp("tools/workshop_export/buildings.json"):find("wall_postern_nostairs", 1, true), nil,
+		"stairless postern is not a captured building")
+end

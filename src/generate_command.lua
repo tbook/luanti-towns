@@ -28,7 +28,7 @@ end
 -- Use the same asset validation before population and again before placement.
 local function valid_wall_entries()
  local valid_entries = {}
- for _, id in ipairs({"wall_gatehouse", "wall_postern", "wall_tower", "wall_tower_inline", "wall_tower_inline_alt"}) do
+ for _, id in ipairs({"wall_gatehouse", "wall_postern", "wall_postern_nostairs", "wall_tower", "wall_tower_inline", "wall_tower_inline_alt"}) do
   local entry = towns.catalog.entries[id]
   local ok, valid = pcall(function()
    local sc = assert(core.read_schematic(towns.modpath .. "/" .. entry.path, {}))
@@ -99,6 +99,12 @@ local function record_exit(result, source, columns, direction, length, profile)
 	result.exit_candidates = result.exit_candidates or {}
 	result.exit_candidates[#result.exit_candidates + 1] = {source = source,
 		direction = {x = direction.x, z = direction.z}, columns = cols, length = length, profile = profile}
+end
+
+-- Exit source for a wall feature's approach (#479): the stairless postern is a
+-- postern for exit purposes.
+local function exit_source(asset)
+	return (asset == "wall_postern" or asset == "wall_postern_nostairs") and "wall_postern" or "wall_gatehouse"
 end
 
 -- Record every ramp of a town_roads.grade / inspect_graded `graded` list.
@@ -838,8 +844,12 @@ local function build(result, done, automatic_context)
 					warning(summary, "road exit inspection failed: " .. tostring(changes))
 					start_outskirts(); return
 				end
-				report.graded, report.failed = #footprints, #failures
+				report.graded, report.failed = #graded_ramps, #failures
+				report.piers = {}
+				for _, p in ipairs(piers or {}) do report.piers[#report.piers + 1] = {direction = p.direction} end
+				report.failures = {}
 				for _, f in ipairs(failures) do
+					report.failures[#report.failures + 1] = {x = f.x, z = f.z, reason = f.reason, direction = f.direction}
 					warning(summary, ("road exit at (%d,%d) left ungraded: %s%s"):format(
 						f.x, f.z, f.reason, blocker_text(f.blocker)))
 				end
@@ -1012,8 +1022,7 @@ local function build(result, done, automatic_context)
 					if not meta_ok then warning(summary, "tower metadata cleanup failed: " .. tostring(meta_error)) end
 					placed_candidates[#placed_candidates + 1] = feature
 					if feature.approach_length and feature.outside_approach then
-						record_exit(result,
-							feature.asset == "wall_postern" and "wall_postern" or "wall_gatehouse",
+						record_exit(result, exit_source(feature.asset),
 							feature.outside_approach, feature.outside_approach[1].direction,
 							feature.approach_length, feature.approach_profile)
 					end
@@ -1222,7 +1231,7 @@ local function build(result, done, automatic_context)
 	if not automatic_context or built or message then continue_build(built, message, code, extra) end
 end
 
-towns.populated = {search = search, build = build, store = store}
+towns.populated = {search = search, build = build, store = store, exit_source = exit_source}
 
 local controller = towns.generate.new({
 	lock = towns.generation_lock,

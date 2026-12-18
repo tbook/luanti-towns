@@ -1040,3 +1040,60 @@ do
  eq(captured.opts.planner_opts.force_walls, true, "wiring preserves forced walls in search")
  eq(next(captured.opts.planner_opts.wall_feature_entries), nil, "unavailable assets excluded from planning")
 end
+
+------------------------------------------------------------------------
+-- Wall feature asset validation (valid_wall_entries) and the exit source
+-- mapping for wall features (#479). Uses the real catalog; the schematic
+-- reader and validator are stubbed.
+------------------------------------------------------------------------
+do
+	local catalog = dofile("src/catalog.lua")
+	local by_path = {}
+	for _, e in pairs(catalog.entries) do by_path[e.path] = e end
+	local captured, warnings, reject = nil, {}, nil
+	local towns = {
+		planner = planner,
+		generate = generate,
+		modpath = "MOD",
+		catalog = {snapshot = catalog.snapshot, entries = catalog.entries},
+		schematic = {validate = function(entry) return entry.id ~= reject end},
+		site_search = {
+			search = function(pos, seed, opts) captured = opts end,
+			WET_DEFAULTS = {},
+		},
+		residents = {core_store = function() return {} end},
+	}
+	local stub_core = {get_mod_storage = function() return {} end,
+		register_chatcommand = function() end,
+		log = function(_, msg) warnings[#warnings + 1] = msg end,
+		read_schematic = function(path)
+			local e = by_path[path:gsub("^MOD/", "")]
+			return {size = e.size}
+		end}
+	local env = setmetatable({core = stub_core}, {__index = _G})
+	local chunk = assert(loadfile("src/generate_command.lua"))
+	setfenv(chunk, env)
+	chunk(towns)
+
+	towns.populated.search({x = 1, y = 2, z = 3}, 11, "medieval", function() end)
+	local valid = captured.planner_opts.wall_feature_entries
+	eq(valid.wall_postern_nostairs == catalog.entries.wall_postern_nostairs, true,
+		"valid wall entries include the stairless postern")
+	eq(valid.wall_postern == catalog.entries.wall_postern, true,
+		"valid wall entries include the postern")
+	eq(#warnings, 0, "valid stairless postern logs no unavailable warning")
+
+	reject = "wall_postern_nostairs"
+	warnings = {}
+	towns.populated.search({x = 1, y = 2, z = 3}, 11, "medieval", function() end)
+	eq(captured.planner_opts.wall_feature_entries.wall_postern_nostairs, nil,
+		"invalid stairless postern is omitted from valid wall entries")
+	eq(#warnings, 1, "invalid stairless postern logs one unavailable warning")
+	reject = nil
+
+	local exit_source = towns.populated.exit_source
+	eq(exit_source("wall_postern"), "wall_postern", "postern exit source")
+	eq(exit_source("wall_postern_nostairs"), "wall_postern", "stairless postern exit source matches postern")
+	eq(exit_source("wall_gatehouse"), "wall_gatehouse", "gatehouse exit source")
+	eq(exit_source("wall_tower"), "wall_gatehouse", "tower exit source falls back to gatehouse")
+end
