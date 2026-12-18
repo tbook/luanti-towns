@@ -93,8 +93,8 @@ def main():
             source = mods / 'living_villages' / 'village_boundary.lua'
             body = source.read_text()
             anchors = [
-                ('\tlocal tree_stats, clear_reason = operation(clear, zones, rectangles)',
-                 '\tlocal profile = {}\n\tlocal phase_started = core.get_us_time()\n\tlocal tree_stats, clear_reason = operation(clear, zones, rectangles)\n\tprofile.tree_ms = (core.get_us_time() - phase_started) / 1000\n\tphase_started = core.get_us_time()'),
+                ('\tlocal tree_stats, clear_reason = operation(clear, zones, protected)',
+                 '\tlocal profile = {}\n\tlocal phase_started = core.get_us_time()\n\tlocal tree_stats, clear_reason = operation(clear, zones, protected)\n\tprofile.tree_ms = (core.get_us_time() - phase_started) / 1000\n\tphase_started = core.get_us_time()'),
                 ('\tlocal plan, plan_reason = M.plan(rectangles, ground_y, {radius = radius, cap = cap, height_at = function(x, z)',
                  '\tprofile.scan_ms = (core.get_us_time() - phase_started) / 1000\n\tphase_started = core.get_us_time()\n\tlocal plan, plan_reason = M.plan(rectangles, ground_y, {radius = radius, cap = cap, height_at = function(x, z)'),
                 ('\tlocal targets = plan.targets',
