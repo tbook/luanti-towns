@@ -2,7 +2,9 @@
   "world": "/Users/tad/Library/Application Support/minetest/worlds/TownsWorkshop",
   "snapshot_sha256": "89004666a537699f5ee3f4ed3a22d51559b79c06e40e42c17f849ae2087ad3f8",
   "last_export_buildings": [
+    "tower",
     "town_square_fountain",
+    "gaboo_house",
     "cathedral",
     "roman_palace"
   ],
@@ -95,7 +97,7 @@
       "verified_nodes": 20900,
       "wall_count": 54,
       "wall_mismatches": 0,
-      "snapshot_sha256": "25bb85249666da381f7ba9ae10ad5a7aa48ee5fc8996224e90bb3ddedae4228f"
+      "snapshot_sha256": "3e0ff148949b070270e0267aae9745c9684b98d3ac5faabb803ae03b763267da"
     },
     {
       "entrance": {
@@ -582,7 +584,7 @@
       "verified_nodes": 1430,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "56f2d1cd687e4f7118d56310524a68029edffc55f79f43f0e8ea09c1530655f2"
+      "snapshot_sha256": "3e0ff148949b070270e0267aae9745c9684b98d3ac5faabb803ae03b763267da"
     },
     {
       "entrance": {
@@ -1148,6 +1150,7 @@
         "mcl_cauldrons:cauldron_3",
         "mcl_chests:chest_left",
         "mcl_chests:chest_right",
+        "mcl_chests:chest_small",
         "mcl_chests:trapped_chest_left",
         "mcl_chests:trapped_chest_right",
         "mcl_composters:composter",
@@ -1157,6 +1160,7 @@
         "mcl_core:birchleaves",
         "mcl_core:birchtree",
         "mcl_core:cobble",
+        "mcl_core:darkwood",
         "mcl_core:diorite",
         "mcl_core:diorite_smooth",
         "mcl_core:dirt",
@@ -1172,6 +1176,7 @@
         "mcl_core:stone_smooth",
         "mcl_core:stone_with_coal",
         "mcl_core:stonebrick",
+        "mcl_core:stonebrickcarved",
         "mcl_core:vine",
         "mcl_core:water_flowing",
         "mcl_core:water_source",
@@ -1262,6 +1267,7 @@
         "mcl_stairs:slab_diorite_smooth_top",
         "mcl_stairs:slab_granite_smooth",
         "mcl_stairs:slab_granite_smooth_top",
+        "mcl_stairs:slab_quartz_smooth",
         "mcl_stairs:slab_wood",
         "mcl_stairs:slab_wood_top",
         "mcl_stairs:stair_andesite",
@@ -1316,6 +1322,9 @@
         "mcl_wool:white_carpet",
         "mcl_wool:yellow_carpet",
         "mesecons_pressureplates:pressure_plate_wood_off",
+        "mesecons_torch:mesecon_torch_on",
+        "mesecons_torch:mesecon_torch_on_wall",
+        "xpanes:bar_flat",
         "xpanes:pane_black_flat",
         "xpanes:pane_blue_flat",
         "xpanes:pane_magenta_flat",
@@ -1345,9 +1354,9 @@
         "z": 55
       },
       "verified_nodes": 116820,
-      "wall_count": 142,
+      "wall_count": 141,
       "wall_mismatches": 0,
-      "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9"
+      "snapshot_sha256": "3e0ff148949b070270e0267aae9745c9684b98d3ac5faabb803ae03b763267da"
     },
     {
       "entrance": {
@@ -2066,6 +2075,7 @@
         "mcl_core:dirt",
         "mcl_core:water_flowing",
         "mcl_core:water_source",
+        "mcl_ocean:sea_lantern",
         "mcl_stairs:slab_diorite_smooth"
       ],
       "rotation": 0,
@@ -2092,7 +2102,7 @@
       "verified_nodes": 125,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9"
+      "snapshot_sha256": "3e0ff148949b070270e0267aae9745c9684b98d3ac5faabb803ae03b763267da"
     },
     {
       "entrance": {
@@ -2260,7 +2270,119 @@
       "verified_nodes": 48360,
       "wall_count": 10,
       "wall_mismatches": 0,
-      "snapshot_sha256": "03083b9178932b85b4d523625d8c5a93906e096157e0d0d34ee32148da081bd9"
+      "snapshot_sha256": "3e0ff148949b070270e0267aae9745c9684b98d3ac5faabb803ae03b763267da"
+    },
+    {
+      "entrance": {
+        "x": 10,
+        "y": 2,
+        "z": 1
+      },
+      "entrance_kind": "door",
+      "ground_offset": 1,
+      "id": "small_domus",
+      "label": "Small domus",
+      "required_nodes": [
+        "mcl_amethyst:calcite",
+        "mcl_armor_stand:armor_stand",
+        "mcl_beds:bed_orange_bottom",
+        "mcl_beds:bed_orange_top",
+        "mcl_beds:bed_red_bottom",
+        "mcl_beds:bed_red_top",
+        "mcl_beds:bed_silver_bottom",
+        "mcl_beds:bed_silver_top",
+        "mcl_beds:bed_white_bottom",
+        "mcl_beds:bed_white_top",
+        "mcl_cartography_table:cartography_table",
+        "mcl_cauldrons:cauldron_3",
+        "mcl_chests:chest_left",
+        "mcl_chests:chest_right",
+        "mcl_chests:chest_small",
+        "mcl_colorblocks:hardened_clay_orange",
+        "mcl_colorblocks:hardened_clay_white",
+        "mcl_colorblocks:hardened_clay_yellow",
+        "mcl_composters:composter",
+        "mcl_core:andesite",
+        "mcl_core:cobble",
+        "mcl_core:darkwood",
+        "mcl_core:diorite",
+        "mcl_core:diorite_smooth",
+        "mcl_core:dirt",
+        "mcl_core:dirt_with_grass",
+        "mcl_core:granite",
+        "mcl_core:granite_smooth",
+        "mcl_core:gravel",
+        "mcl_core:sprucewood",
+        "mcl_core:tree",
+        "mcl_core:vine",
+        "mcl_core:water_source",
+        "mcl_core:wood",
+        "mcl_crafting_table:crafting_table",
+        "mcl_decor:armchair_1_red",
+        "mcl_decor:armchair_2_red",
+        "mcl_decor:armchair_3_red",
+        "mcl_decor:armchair_red",
+        "mcl_decor:chair_spruce",
+        "mcl_decor:table_spruce",
+        "mcl_decor:table_wooden",
+        "mcl_deepslate:deepslate_cobbled",
+        "mcl_doors:spruce_door_b_1",
+        "mcl_doors:spruce_door_b_3",
+        "mcl_doors:spruce_door_t_1",
+        "mcl_doors:spruce_door_t_3",
+        "mcl_doors:spruce_trapdoor_open",
+        "mcl_doors:trapdoor_open",
+        "mcl_doors:wooden_door_b_1",
+        "mcl_doors:wooden_door_b_3",
+        "mcl_doors:wooden_door_t_1",
+        "mcl_doors:wooden_door_t_3",
+        "mcl_farming:melon",
+        "mcl_fences:dark_oak_fence",
+        "mcl_fences:fence",
+        "mcl_furnaces:furnace",
+        "mcl_itemframes:frame",
+        "mcl_itemframes:invisible_frame",
+        "mcl_smoker:smoker",
+        "mcl_stairs:slab_darkwood_top",
+        "mcl_stairs:slab_granite",
+        "mcl_stairs:slab_granite_double",
+        "mcl_stairs:slab_granite_top",
+        "mcl_stairs:slab_wood",
+        "mcl_stairs:slab_wood_top",
+        "mcl_stairs:stair_diorite_smooth",
+        "mcl_stonecutter:stonecutter",
+        "mcl_torches:torch_wall",
+        "mcl_walls:granite_0",
+        "mcl_wool:white_carpet",
+        "xpanes:pane_natural_flat",
+        "xpanes:pane_white_flat"
+      ],
+      "role": "landmark",
+      "rotation": 0,
+      "size": {
+        "x": 21,
+        "y": 15,
+        "z": 31
+      },
+      "source_max": {
+        "x": 298,
+        "y": 21,
+        "z": 476
+      },
+      "source_min": {
+        "x": 278,
+        "y": 7,
+        "z": 446
+      },
+      "source_size": {
+        "x": 21,
+        "y": 15,
+        "z": 31
+      },
+      "verified_nodes": 9765,
+      "wall_count": 18,
+      "wall_mismatches": 0,
+      "snapshot_sha256": "3e0ff148949b070270e0267aae9745c9684b98d3ac5faabb803ae03b763267da"
     },
     {
       "derived_from": "wall_postern",
@@ -2281,9 +2403,9 @@
     }
   ],
   "runtime_validation": {
-    "inventory_lists": 2652,
-    "metadata_nodes": 5344,
-    "non_air_nodes": 569200,
-    "placements": 168
+    "inventory_lists": 2936,
+    "metadata_nodes": 5760,
+    "non_air_nodes": 590192,
+    "placements": 172
   }
 }

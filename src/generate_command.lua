@@ -693,6 +693,15 @@ local function build(result, done, automatic_context)
 			proceed()
 		end
 	end
+	-- Outskirts keep off the wall footprints and the outward access corridors of
+	-- every exit recorded so far (#481). Only the outskirts calls get this list;
+	-- result.wall_feature_footprints stays the aqueduct's obstacle list.
+	local function outskirts_footprints()
+		local out = {}
+		for _, r in ipairs(result.wall_feature_footprints or {}) do out[#out + 1] = r end
+		for _, r in ipairs(towns.town_exits.corridor_rects(result.exit_candidates)) do out[#out + 1] = r end
+		return out
+	end
 	local function searched(out, search_message)
 		if rural_called or completed then return end
 		rural_called = true
@@ -706,7 +715,7 @@ local function build(result, done, automatic_context)
 		local ok, outskirts_pre, outskirts_msg = pcall(
 			towns.preflight.check_outskirts, out, built.preflight_env, {
 				entries = out.entries, plan = result.plan, player = result.player_pos,
-				modpath = towns.modpath, feature_footprints = result.wall_feature_footprints,
+				modpath = towns.modpath, feature_footprints = outskirts_footprints(),
 			})
 		if not ok or not outskirts_pre then
 			warning(summary, "outskirts preflight failed after urban build: "
@@ -727,7 +736,7 @@ local function build(result, done, automatic_context)
 					node_info = env.node_info, check_door = towns.builder.check_door,
 					setup_nodes = env.setup_nodes,
 				}, {bounds = result.plan.bounds, structures = outskirts_pre.structures,
-					feature_footprints = result.wall_feature_footprints,
+					feature_footprints = outskirts_footprints(),
 					automatic_context = automatic_context})
 			end)
 		if not apply_ok or not outskirts_summary then
@@ -775,7 +784,7 @@ local function build(result, done, automatic_context)
 		local function start_outskirts()
 			local search_ok, search_err = pcall(towns.outskirts.search, result, {
 				assets = towns.catalog.entries, terrain = terrain, player_pos = result.player_pos,
-				feature_footprints = result.wall_feature_footprints,
+				feature_footprints = outskirts_footprints(),
 				automatic_context = automatic_context,
 			}, searched, automatic_env(towns.site_search.core_env(core), automatic_context))
 			if not search_ok then searched(nil, "outskirts search failed: " .. tostring(search_err)) end

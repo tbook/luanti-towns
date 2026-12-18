@@ -12,6 +12,7 @@ local expect = dofile(core.get_modpath('roman_check') .. '/expect.lua')
 local report = {placements = {}, nodes = 0, metadata = 0, inventory_slots = 0, mismatches = {}, errors = {}}
 local ground_samples = {
  roman_palace = {{x=0,y=0,z=0},"mcl_core:dirt_with_grass"},
+ small_domus = {{x=0,y=1,z=0},'mcl_core:gravel'},
  arch = {{x=0,y=0,z=0},'mcl_core:dirt_with_grass'},
  -- Temple: the Y=0 terrain row is the datum (#134); the quartz platform starts at Y=1.
  temple = {{x=0,y=0,z=0},'mcl_core:dirt_with_grass'},

@@ -125,7 +125,7 @@ local towns = {
 	modpath = ".", catalog = catalog, schematic = {}, node_setup = node_setup,
 	planner = dofile("src/planner.lua"),
 	preflight = preflight, residents = residents, outskirts = outskirts,
-	outskirts_build = outskirts_build,
+	outskirts_build = outskirts_build, town_exits = dofile("src/town_exits.lua"),
 	city_margins = function()
 		return {attempt = function(_, done)
 			stage_order[#stage_order + 1] = "margin"
@@ -1292,7 +1292,8 @@ do
 		towns.builder.build_town = saved_build_town
 		towns.auto_records, towns.auto_records_factory = nil, nil
 		sets, stage_order = kept_sets, kept_order
-		towns.town_exits = nil
+		-- Later builds still run start_outskirts, which reads towns.town_exits (#481).
+		towns.town_exits = dofile("src/town_exits.lua")
 	end
 	towns.city_margins = saved_margins
 	search_footprints = saved_footprints
@@ -1305,7 +1306,7 @@ do
 		"principal exit is graded four wide, centred")
 	eq(xs[8] == nil and xs[9] == true and xs[10] == true and xs[11] == nil, true,
 		"secondary exit is graded two wide, centred")
-	eq(#search_footprints, 4, "outskirts reserves each graded ramp")
+	eq(#search_footprints, 8, "outskirts reserves each graded ramp and its access corridor (#481)")
 	eq(s.write_bounds.max.x >= 20 + towns.town_roads.RAMP_MAX - 1, true, "write envelope includes the road region")
 	eq(report_text(s, towns.generate):find("Outside roads: 4 of 4 road exits graded", 1, true) ~= nil, true,
 		"report mentions the graded roads")

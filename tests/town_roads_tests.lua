@@ -48,9 +48,9 @@ do
 	local plan = assert(planner.plan({x = 0, z = 0}, 1, {town_type = "roman"}))
 	eq(plan.town_type, "roman", "Roman plan type")
 	local exits = roads.exits(plan)
-	eq(#exits, 18, "Roman exit columns")
-	eq(#roads.crossings(exits), 4, "Roman exits form four crossings")
-	eq(table.concat(widths(exits), ","), "2,2,4,4", "Roman crossing widths")
+	eq(#exits, 23, "Roman exit columns")
+	eq(#roads.crossings(exits), 5, "Roman exits form five crossings")
+	eq(table.concat(widths(exits), ","), "2,2,2,4,4", "Roman crossing widths")
 	local dirs = {}
 	for _, e in ipairs(exits) do
 		dirs[e.direction.x .. "," .. e.direction.z] = true
@@ -133,4 +133,55 @@ do
 	_, failures, _, graded = roads.grade(openings(2), 0, blocked, info, function() return false end)
 	eq(#failures, 1, "blocked crossing fails")
 	eq(#graded, 0, "failed crossing is not reported as graded")
+end
+
+-- Seasons grass (issue #483): winter and spring grass blocks are natural
+-- terrain like the grass block they replace, so a ramp grades onto them.
+do
+	eq(roads.natural("seasons:dirt_with_grass_winter"), true, "winter grass is natural")
+	eq(roads.natural("seasons:dirt_with_grass_spring"), true, "spring grass is natural")
+	eq(roads.natural("mcl_core:dirt_with_grass"), true, "plain grass is still natural")
+	eq(roads.natural("seasons:oak_leaves_winter"), false, "seasonal leaves are not terrain")
+	local function info(name) return {walkable = name ~= "air"} end
+	local out = {}
+	for t = 0, 1 do
+		out[#out + 1] = {x = 10, z = 20 + t, direction = {x = 1, z = 0}, street = 1, kind = "secondary"}
+	end
+	local winter = {get = function(_, y)
+		return y <= 0 and "seasons:dirt_with_grass_winter" or "air"
+	end}
+	local _, failures, _, graded = roads.grade(out, 0, winter, info, function() return false end)
+	eq(#failures, 0, "winter ground grades without failures")
+	eq(#graded, 1, "winter ground reports one ramp")
+end
+
+-- Hills of andesite and diorite (VoxeLibre blobs in hills) are natural terrain,
+-- so an approach through them is graded; authored stonebrick is an obstruction.
+do
+	eq(roads.natural("mcl_core:andesite"), true, "andesite is natural")
+	eq(roads.natural("mcl_core:diorite"), true, "diorite is natural")
+	eq(roads.natural("mcl_core:stonebrick"), false, "stonebrick is not natural")
+	eq(roads.natural("mcl_core:cobble"), false, "cobble is not natural")
+	local function info(name) return {walkable = name ~= "air"} end
+	local out = {}
+	for t = 0, 1 do
+		out[#out + 1] = {x = 10, z = 20 + t, direction = {x = 1, z = 0}, street = 1, kind = "secondary"}
+	end
+	-- Flat stone at town level, rising to a hill of the given block beyond x = 11.
+	local function hill(block)
+		return {get = function(x, y)
+			if x >= 11 and y <= 3 then return block end
+			return y <= 0 and "mcl_core:stone" or "air"
+		end}
+	end
+	for _, block in ipairs({"mcl_core:andesite", "mcl_core:diorite"}) do
+		local _, failures, _, graded = roads.grade(out, 0, hill(block), info, function() return false end)
+		eq(#failures, 0, block .. " hill grades without failures")
+		eq(#graded, 1, block .. " hill reports one graded ramp")
+	end
+	local _, failures, _, graded = roads.grade(out, 0, hill("mcl_core:stonebrick"), info, function() return false end)
+	eq(#failures, 1, "stonebrick hill fails the approach")
+	eq(#graded, 0, "stonebrick hill is not graded")
+	eq(failures[1].reason, "approach: water or obstruction", "stonebrick is an obstruction")
+	eq(failures[1].blocker.node, "mcl_core:stonebrick", "stonebrick is the reported blocker")
 end

@@ -21,6 +21,7 @@ M.RAMP_MIN = 4
 -- terrain from authored blocks. Wall support itself uses any solid node.
 local NATURAL = {
 	["mcl_core:stone"] = true, ["mcl_core:granite"] = true,
+	["mcl_core:andesite"] = true, ["mcl_core:diorite"] = true,
 	["mcl_core:dirt"] = true,
 	["mcl_core:dirt_with_grass"] = true, ["mcl_core:dirt_with_snow"] = true,
 	["mcl_core:dirt_with_grass_snow"] = true,
@@ -31,7 +32,17 @@ local NATURAL = {
 	["mcl_deepslate:deepslate"] = true,
 }
 
+-- The Seasons mod (optional) swaps grass blocks for seasonal copies that keep
+-- the base node's groups and walkability. Each copy is natural where the block
+-- it replaces is. Seasonal leaves and tall grass or dormant flowers need no
+-- entry: they are classified as vegetation by their copied groups.
+local SEASONAL_BASE = {
+	["seasons:dirt_with_grass_spring"] = "mcl_core:dirt_with_grass",
+	["seasons:dirt_with_grass_winter"] = "mcl_core:dirt_with_grass",
+}
+
 local function natural(name)
+	name = SEASONAL_BASE[name] or name
 	-- Badlands terrain uses the hardened_clay family as natural substrate.
 	-- Its uncolored and colored nodes share this prefix in VoxeLibre.
 	return NATURAL[name] or name:match("^mcl_colorblocks:hardened_clay_[a-z_]+$") ~= nil

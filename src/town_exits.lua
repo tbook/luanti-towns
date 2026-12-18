@@ -22,6 +22,12 @@ M.MAX_OMITTED = 32
 M.MAX_COLUMNS = 4
 M.MAX_LENGTH = 16
 M.SOURCES = {street = true, wall_gatehouse = true, wall_postern = true, wall_opening = true}
+-- Outward access strip beyond each exit that outskirts plots and terraforming
+-- keep off (#481). Depth: Roads' landing search reaches 8 rows beyond the exit's
+-- end, plus the 3x3 patch around the landing, plus room for the road to continue.
+M.CORRIDOR_DEPTH = 12
+-- Margin on each side of the exit's columns across the exit's direction.
+M.CORRIDOR_SIDE_MARGIN = 4
 
 local LABELS = {["1:0"] = "+x", ["-1:0"] = "-x", ["0:1"] = "+z", ["0:-1"] = "-z"}
 
@@ -180,6 +186,43 @@ function M.outline_rects(boundary)
 		out[i] = {x1 = r.x1 - m, z1 = r.z1 - m, x2 = r.x2 + m, z2 = r.z2 + m}
 	end
 	table.sort(out, rect_less)
+	return out
+end
+
+-- One corridor rect for a candidate {direction, columns, length} (as recorded
+-- in generate_command), or nil when it is malformed. The strip starts at the
+-- first column past the exit's far end (step `length`) and runs CORRIDOR_DEPTH
+-- nodes outward; across, it covers the columns plus the side margin.
+local function corridor_rect(c)
+	if type(c) ~= "table" or not direction_label(c.direction) then return nil end
+	local dx, dz = c.direction.x, c.direction.z
+	if not integer(c.length) or c.length < 1 or c.length > M.MAX_LENGTH then return nil end
+	if type(c.columns) ~= "table" or #c.columns < 1 or #c.columns > M.MAX_COLUMNS then return nil end
+	local sign = dx ~= 0 and dx or dz
+	local along_lo, along_hi, across_lo, across_hi = math.huge, -math.huge, math.huge, -math.huge
+	for _, col in ipairs(c.columns) do
+		if type(col) ~= "table" or not integer(col.x) or not integer(col.z) then return nil end
+		local along = dx ~= 0 and col.x or col.z
+		local across = dx ~= 0 and col.z or col.x
+		local near = along + sign * c.length
+		local far = along + sign * (c.length + M.CORRIDOR_DEPTH - 1)
+		along_lo, along_hi = math.min(along_lo, near, far), math.max(along_hi, near, far)
+		across_lo, across_hi = math.min(across_lo, across), math.max(across_hi, across)
+	end
+	across_lo, across_hi = across_lo - M.CORRIDOR_SIDE_MARGIN, across_hi + M.CORRIDOR_SIDE_MARGIN
+	if dx ~= 0 then return {x1 = along_lo, z1 = across_lo, x2 = along_hi, z2 = across_hi} end
+	return {x1 = across_lo, z1 = along_lo, x2 = across_hi, z2 = along_hi}
+end
+
+-- Outward access corridors of candidate exits (#481): one {x1,z1,x2,z2} rect
+-- per well-formed candidate, in input order. Malformed candidates are skipped.
+function M.corridor_rects(candidates)
+	local out = {}
+	if type(candidates) ~= "table" then return out end
+	for _, c in ipairs(candidates) do
+		local rect = corridor_rect(c)
+		if rect then out[#out + 1] = rect end
+	end
 	return out
 end
 

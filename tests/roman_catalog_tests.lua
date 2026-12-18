@@ -78,7 +78,17 @@ for id, f in pairs(fixtures) do
 	end
 end
 eq(table.concat(catalog.ids_for_role("landmark"), ","),
-	"amphitheater,arch,basilica,bath,domus,hippodrome,insula,roman_palace,temple,temple_of_jupiter,temple_of_vesta,theatre,vespasianum", "exactly thirteen fixed Roman templates")
+	"amphitheater,arch,basilica,bath,domus,hippodrome,insula,roman_palace,small_domus,temple,temple_of_jupiter,temple_of_vesta,theatre,vespasianum", "fixed Roman templates")
+local small = catalog.get("small_domus")
+eq(small.role, "landmark", "small domus is a fixed landmark")
+eq(small.size.x, 21, "small domus width")
+eq(small.size.y, 15, "small domus height")
+eq(small.size.z, 31, "small domus depth")
+eq(small.ground_offset, 1, "small domus foundation depth")
+eq(small.entrance.x, 10, "small domus entrance x")
+eq(small.entrance.y, 2, "small domus entrance y")
+eq(small.entrance.z, 1, "small domus entrance z")
+eq(cache["./" .. small.path].at(10, 2, 1):find("_door_b_", 1, true) ~= nil, true, "small domus front door")
 eq(catalog.entries.villa, nil, "villa remains outside the urban catalog")
 eq(catalog.entries.aqueduct, nil, "aqueduct remains import only")
 local profile = assert(planner.landmark_profile(snapshot))

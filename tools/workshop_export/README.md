@@ -106,6 +106,13 @@ building catalog and placed by the town generator.
 
 ## Reimport workflow (all TownsWorkshop buildings)
 
+The small domus (`small_domus`, #490) is a fixed landmark captured from
+Workshop (278, 7, 446) through (298, 21, 476). Its 21 x 15 x 31 box
+retains the foundation below the ground datum at Y=8. The selected front
+door is at (288, 9, 447), facing -Z; its canonical offset is (10, 2, 1).
+The Roman plan places it beside the western decumanus. Re-export it with
+`--only small_domus --validate`.
+
 `tools/reimport.py` is the one entry point for re-importing buildings you edited
 in TownsWorkshop. It orchestrates the exporters below (template path
 `workshop_export/export.py`, Roman path `issue139_import/export_roman.py`,

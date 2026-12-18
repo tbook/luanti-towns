@@ -838,6 +838,19 @@
       "entrance_facing": "-X",
       "entrance_kind": "opening",
       "role": "landmark"
+    },
+    {
+      "id": "small_domus",
+      "label": "Small domus",
+      "scan_min": {"x": 274, "y": 4, "z": 442},
+      "scan_max": {"x": 302, "y": 25, "z": 480},
+      "floor_y": 8,
+      "capture_min": {"x": 278, "y": 7, "z": 446},
+      "capture_max": {"x": 298, "y": 21, "z": 476},
+      "ground_y": 8,
+      "rotation": 0,
+      "entrance": {"x": 288, "y": 9, "z": 447},
+      "role": "landmark"
     }
   ]
 }
