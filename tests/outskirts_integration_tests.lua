@@ -1324,6 +1324,9 @@ do
 	defs["test:building"] = {walkable = true}
 	s = run(failing)
 	eq(s.roads.failed, 2, "both obstructed exits fail")
+	eq(#s.roads.failures, 2, "failures are listed")
+	eq(s.roads.failures[1].direction ~= nil and s.roads.failures[1].direction.x ~= nil, true,
+		"each failure records its direction")
 	eq(#sets, 0, "failed exit leaves no stub")
 	eq(#search_footprints, 0, "failed exit reserves nothing")
 	local joined = table.concat(s.warnings or {}, "\n")

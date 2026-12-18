@@ -826,7 +826,9 @@ local function build(result, done, automatic_context)
 					start_outskirts(); return
 				end
 				report.graded, report.failed = #footprints, #failures
+				report.failures = {}
 				for _, f in ipairs(failures) do
+					report.failures[#report.failures + 1] = {x = f.x, z = f.z, reason = f.reason, direction = f.direction}
 					warning(summary, ("road exit at (%d,%d) left ungraded: %s%s"):format(
 						f.x, f.z, f.reason, blocker_text(f.blocker)))
 				end
