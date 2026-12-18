@@ -246,18 +246,96 @@ do
 	eq(f.last().reason, "busy", "busy reason")
 end
 
--- Busy declines every live candidate of another cell while a job runs.
+-- Busy queue (#452). Cell k of a row along x: chunk-aligned activation and reservation rects.
+local function cell_at(k, prefix)
+	local list, x1 = candidates(k, prefix), -32 + 80 * k
+	for _, d in ipairs(list) do
+		d.activation_rect = {x1 = x1, z1 = -32, x2 = x1 + 79, z2 = 47}
+		d.max_rect = {x1 = x1, z1 = -32, x2 = x1 + 79, z2 = 47}
+		d.center = {x = x1 + 40, z = 0}
+	end
+	return list
+end
+-- Candidates of cells 0 .. n-1 in one lookup list (cell 0 is "C", the others "K<k>_").
+local function lattice(n)
+	local all = {}
+	for k = 0, n - 1 do
+		for _, d in ipairs(cell_at(k, k == 0 and "C" or ("K" .. k .. "_"))) do all[#all + 1] = d end
+	end
+	return all
+end
+-- Callback bounds of cell k's chunk, as the engine reports it.
+local function chunk_of(k)
+	local x1 = -32 + 80 * k
+	return {x = x1, y = -32, z = -32}, {x = x1 + 79, y = 47, z = 47}
+end
+
+-- Cells that activate while a job runs wait contacted, FIFO, at most four. A fifth is busy-declined.
 do
-	local f = fixture({scores = {[0] = 9, 9, 9, 9, 9, 9, 9, 9, 9}})
+	local f = fixture({})
+	f.current = lattice(6)
 	f.activate()
-	local other = candidates(1, "D")
-	f.current = other
-	f.generated({x = 48, y = -32, z = -32}, {x = 127, y = 47, z = 47})
-	for _, d in ipairs(other) do eq(f.session:state(d.id), "declined", "busy declines " .. d.id) end
-	eq(next(f.session.cells) ~= nil, true, "running cell stays active")
-	eq(f.last().reason, "busy", "busy logged")
-	f.fail(1, "x"); f.fail(2, "x")
-	eq(f.locked(), false, "lock released at the end")
+	for k = 1, 4 do f.generated(chunk_of(k)) end
+	for k = 1, 4 do eq(f.session:state("K" .. k .. "_0"), "contacted", "queued cell " .. k .. " stays contacted") end
+	eq(#f.reports, 0, "queued cells are not reported while the job runs")
+	f.generated(chunk_of(5))
+	eq(f.session:state("K5_0"), "declined", "a full queue declines the fifth cell")
+	eq(f.last().reason, "busy", "full queue is reported as busy")
+	eq(f.last().id, "K5_0", "busy report names the declined cell")
+	-- Cell 0 spends its two tries; each queued cell then spends its two, oldest first.
+	for _ = 1, 8 do f.fail(#f.jobs, "no_ground") end
+	local cells = {}
+	for n, j in ipairs(f.jobs) do cells[n] = j.site.cell.x end
+	eq(table.concat(cells, ","), "0,0,1,1,2,2,3,3,4", "queued cells start in FIFO order")
+	eq(f.session:state("K5_0"), "declined", "the busy-declined cell never starts")
+end
+
+-- Expiry (#452): a queued cell older than 60 s at its turn is declined as queue_expired.
+do
+	local f = fixture({})
+	f.current = lattice(3)
+	f.activate()
+	f.generated(chunk_of(1))
+	f.clock = 40
+	f.generated(chunk_of(2))
+	f.fail(1, "no_ground")   -- cell 0's second try begins at 40 s, within its own limit
+	f.clock = 61
+	f.fail(2, "no_ground")   -- cell 0 ends at 61 s: K1 (queued at 0) is 61 s old, K2 (at 40) is 21 s
+	eq(f.session:state("K1_0"), "declined", "queued cell older than 60 s expires")
+	local expired
+	for _, r in ipairs(f.reports) do if r.reason == "queue_expired" then expired = r end end
+	eq(expired and expired.id, "K1_0", "queue_expired is logged for the expired cell")
+	eq(expired and expired.activation.queue_wait, 61, "queue_expired logs the wait")
+	eq(f.jobs[3].site.cell.x, 2, "a younger queued cell still starts")
+end
+
+-- Village (#452): a village declines a queued candidate, so the queued cell starts with the next one.
+do
+	local f = fixture({})
+	f.current = lattice(2)
+	f.activate()
+	f.generated(chunk_of(1))
+	eq(f.session:state("K1_0"), "contacted", "queued candidate is contacted")
+	f.session:decline("K1_0")   -- what auto_villages does to an overlapping contacted candidate
+	f.fail(1, "no_ground"); f.fail(2, "no_ground")
+	eq(f.jobs[3].site.id, "K1_1", "the queued cell starts with its next candidate")
+	eq(f.session:state("K1_0"), "declined", "village-declined candidate stays declined")
+end
+
+-- Clearance (#452): player clearance is checked again when a queued cell starts.
+do
+	local f = fixture({})
+	f.current = lattice(3)
+	f.activate()
+	f.generated(chunk_of(1))
+	f.generated(chunk_of(2))
+	f.fail(1, "no_ground")   -- cell 0's second try starts with nobody near
+	f.players = {{get_pos = function() return {x = 60, y = 0, z = 0} end}}
+	f.fail(2, "no_ground")
+	local r
+	for _, rep in ipairs(f.reports) do if rep.id == "K1_0" then r = rep end end
+	eq(r and r.reason, "player_clearance", "queued cell is declined when a player is near at its start")
+	eq(f.jobs[3].site.cell.x, 2, "no loading for the cleared cell; the next queued cell starts")
 end
 
 -- Straggler: a chunk requested by a failed attempt still counts as the cell's own while a later
