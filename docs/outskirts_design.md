@@ -174,14 +174,16 @@ their `MIN_SPACING` have filled the ring (#434); then farms (`FARM_COUNT`), huts
    draw is added then).
 2. Its rect size is the rotated footprint (`geometry.place`).
 3. Up to `ATTEMPTS_PER_BUILDING` attempts. A villa first draws its rotation for
-   the attempt and takes its size from it, since its front must face the town
-   (`geometry.place` front; the plot's side is its largest gap to `plan.bounds`,
-   ties on either axis accepted):
+   the attempt and takes its size from it. Its front must point at the town, so
+   the sampled rect must lie on the front's axis (its largest gap to
+   `plan.bounds` is along that axis; ties on either axis accepted). A half-turn
+   keeps the footprint, so if the front then points away from the town the
+   rotation is turned by 180 degrees:
    - `outskirts.sample(band, size, bounds, rng, limit, accept)` draws a position
      uniformly in the band's outer box (`plan.bounds` grown by the far gap) and
      keeps the first whose gap to `plan.bounds` lies in the band and, for a
-     villa, faces the town, after at most `SAMPLE_LIMIT` draws; none: reject
-     `no_site`.
+     villa, lies on the front's axis, after at most `SAMPLE_LIMIT` draws; none:
+     reject `no_site`.
    - `outskirts.fits(rect, plots, protected, player_pos)`: the rect itself must
      not touch the protected rectangle (`plot_protected`; the terraform reach
      around it is kept out of the protected rectangle by Living Villages, not
@@ -201,8 +203,8 @@ their `MIN_SPACING` have filled the ring (#434); then farms (`FARM_COUNT`), huts
 
 Determinism: the stream is consumed in a fixed pattern (one rotation draw per
 building, or per attempt for the villa, and two draws per sample), so the plan
-is a function of the seed and of the terrain the reader saw. Everything in section 5 except the emerge and the
-reader is pure; the planner never writes.
+is a function of the seed and of the terrain the reader saw. Everything in
+section 5 except the emerge and the reader is pure; the planner never writes.
 
 ### 5.3 Pure planner interface
 

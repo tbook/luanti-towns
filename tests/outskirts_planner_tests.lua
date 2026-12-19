@@ -134,6 +134,11 @@ while candidate.id == "v01" do
 	candidate = assert(bounded:next())
 end
 eq(villa_candidates > 0, true, "seed 3 yields villa terrain candidates")
+local villa_no_site = 0
+for _, r in ipairs(bounded.rejections) do
+	if r.code == "no_site" and r.subject:sub(1, 4) == "v01:" then villa_no_site = villa_no_site + 1 end
+end
+eq(villa_candidates + villa_no_site, C.ATTEMPTS_PER_BUILDING, "villa candidates and no-site draws use the attempt limit")
 eq(bounded.counts.rejected.plot_water, villa_candidates, "all bounded rejections are recorded")
 eq(candidate.id, "f01", "planner advances after the attempt limit")
 

@@ -42,17 +42,21 @@ local function valid_rect(r)
 		and type(r.x2) == "number" and type(r.z2) == "number"
 end
 
--- True when the front vector points back at the town. The plot's side is the
--- axis with the largest gap to bounds (rect_gap is that largest gap), so the
--- front must point along that axis toward the town; ties are accepted.
-local function faces_town(rect, bounds, front)
-	local toward_x, toward_z = -front.x, -front.z
+-- True when the front's axis is the axis of the plot's largest gap to bounds
+-- (ties accepted). A half-turn keeps the footprint, so the caller can then
+-- choose the direction along that axis.
+local function on_front_axis(rect, bounds, front)
 	local along
-	if toward_x > 0 then along = rect.x1 - bounds.x2
-	elseif toward_x < 0 then along = bounds.x1 - rect.x2
-	elseif toward_z > 0 then along = rect.z1 - bounds.z2
-	else along = bounds.z1 - rect.z2 end
+	if front.x ~= 0 then along = math.max(rect.x1 - bounds.x2, bounds.x1 - rect.x2)
+	else along = math.max(rect.z1 - bounds.z2, bounds.z1 - rect.z2) end
 	return along == rect_gap(rect, bounds)
+end
+
+-- True when the front points at the town along its own axis. Only meaningful
+-- for a rect that passed on_front_axis, so the plot lies on one side along it.
+local function toward_town(rect, bounds, front)
+	if front.x ~= 0 then return front.x == (rect.x1 > bounds.x2 and -1 or 1) end
+	return front.z == (rect.z1 > bounds.z2 and -1 or 1)
 end
 
 local function orient(entry, rotation)
@@ -182,14 +186,17 @@ function M.new(plan, seed, entries, player_pos, feature_footprints)
 				while attempt < c.ATTEMPTS_PER_BUILDING do
 					attempt = attempt + 1
 					local subject = record.id .. ":a" .. attempt
-					local accept
+					local placed, accept
 					if group.class == "villa" then
 						record.rotation = rng.int(0, 3) * 90
-						local placed = orient(asset_cache[group.class].entry, record.rotation)
+						placed = orient(asset_cache[group.class].entry, record.rotation)
 						record.size = placed.size
-						accept = function(rect) return faces_town(rect, plan.bounds, placed.front) end
+						accept = function(rect) return on_front_axis(rect, plan.bounds, placed.front) end
 					end
 					local rect, distance = M.sample(group.band, record.size, plan.bounds, rng, nil, accept)
+					if rect and placed and not toward_town(rect, plan.bounds, placed.front) then
+						record.rotation = (record.rotation + 180) % 360
+					end
 					if not rect then
 						rejection(subject, "no_site", "no position found inside band after " .. c.SAMPLE_LIMIT .. " draws")
 					else
