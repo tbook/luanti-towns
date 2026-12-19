@@ -31,6 +31,7 @@ end
 local catalog = sibling("catalog.lua")
 local geometry = sibling("geometry.lua")
 local authored_plan = sibling("authored_plan.lua")
+local colonnade = sibling("colonnade.lua")
 
 local M = {}
 M.layout = sibling("roman_civic_plan.lua")
@@ -400,6 +401,16 @@ function M.build(layout, center, seed, row_depth)
 		streets = streets, blocks = {}, frontage = {},
 	}
 	add_blocks(layout, plan, row_depth, dx, dz)
+	-- Colonnade (issue #342): nodes drawn by rule after the buildings; the
+	-- builder writes them into air only.
+	if layout.colonnade then
+		plan.colonnade = {}
+		for _, n in ipairs(colonnade.nodes(layout.colonnade, half)) do
+			local r = translate(arm_rect(layout, layout.colonnade.arm, n.at, n.at, n.l, n.l), dx, dz)
+			plan.colonnade[#plan.colonnade + 1] = {x = r.x1, dy = n.dy, z = r.z1,
+				name = n.name, param2 = n.param2}
+		end
+	end
 	return plan
 end
 

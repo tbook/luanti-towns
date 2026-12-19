@@ -335,6 +335,13 @@ local function build_impl(result, opts, env, st)
 	end
 	local ok2, why2 = M.prepare_town(st.town, plan, g, bb)
 	if not ok2 then return fail("invalid_plan", why2) end
+	for _, c in ipairs(plan.colonnade or {}) do
+		local y = g + c.dy
+		if c.x < bb.min.x or c.x > bb.max.x or c.z < bb.min.z or c.z > bb.max.z
+				or y < result.build_volume.min.y or y > result.build_volume.max.y then
+			return fail("invalid_plan", ("colonnade node (%d,%d,%d) lies outside the build area"):format(c.x, y, c.z))
+		end
+	end
 	log("action", ("towns builder: seed=%s center=(%d,%d) ground_y=%d bounds=%s"):format(
 		tostring(plan.seed), plan.center.x, plan.center.z, g, fmt_bounds(bb)))
 	log("action", "towns builder: [1/6] plan validated")
@@ -351,6 +358,7 @@ local function build_impl(result, opts, env, st)
 		static[#static + 1] = s.material
 		if s.lane then static[#static + 1] = s.lane.material end
 	end
+	for _, c in ipairs(plan.colonnade or {}) do static[#static + 1] = c.name end
 	for _, n in ipairs(static) do
 		if type(n) ~= "string" then return fail("invalid_plan", "pavement without a material name") end
 	end
@@ -686,6 +694,41 @@ local function build_impl(result, opts, env, st)
 		placed[#placed + 1] = b.id
 	end
 	log("action", ("towns builder: [6b/6] placed %d schematics"):format(#placed))
+	-- 7c. The colonnade (issue #342): into air only, never over a building.
+	local colonnade_info
+	if plan.colonnade and #plan.colonnade > 0 then
+		local box = {min = {x = math.huge, y = math.huge, z = math.huge},
+			max = {x = -math.huge, y = -math.huge, z = -math.huge}}
+		for _, c in ipairs(plan.colonnade) do
+			local p = {x = c.x, y = g + c.dy, z = c.z}
+			for _, a in ipairs({"x", "y", "z"}) do
+				if p[a] < box.min[a] then box.min[a] = p[a] end
+				if p[a] > box.max[a] then box.max[a] = p[a] end
+			end
+		end
+		grow(box)
+		local written = 0
+		local cok, cerr = pcall(function()
+			local region, oerr = env.open_region(box.min, box.max)
+			if not region then error("cannot open the colonnade area: " .. tostring(oerr)) end
+			for _, c in ipairs(plan.colonnade) do
+				local y = g + c.dy
+				if region.get(c.x, y, c.z) == "air" then
+					region.set(c.x, y, c.z, c.name, c.param2)
+					written = written + 1
+				end
+			end
+			region.commit()
+		end)
+		if not cok then
+			local msg = ("write failed: colonnade: %s. %d of %d buildings were placed; "
+				.. "the area %s may be partially written"):format(tostring(cerr), #placed, total, fmt_bounds(bounds))
+			log("error", "towns builder: " .. msg)
+			return nil, msg, "write_failed", {bounds = bounds, planned = n_changed,
+				reason = "colonnade_error", placed = #placed, total = total}
+		end
+		colonnade_info = {nodes = #plan.colonnade, written = written}
+	end
 	-- Door approach routes (recessed doors lie inside the box).
 	local doors = {}
 	for _, b in ipairs(t.comp.structures) do
@@ -767,6 +810,7 @@ local function build_impl(result, opts, env, st)
 		doors = doors,
 		bounds = bounds,
 		setup = setup,
+		colonnade = colonnade_info,
 	}
 	-- The real door height (recessed landmark doors sit above ground).
 	for _, b in ipairs(t.comp.structures) do

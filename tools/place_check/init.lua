@@ -840,6 +840,12 @@ core.register_on_mods_loaded(function() core.after(0, function()
       note = 'geometric bed-spawn reach only; does not observe profession claims or navigation'}
     end
     -- Re-read every structure against its schematic, rotation by rotation.
+    -- Colonnade nodes (issue #342) are not part of any schematic; they are
+    -- checked below, and they may sit in the empty columns of a box.
+    local drawn = {}
+    for _, c in ipairs(result.plan.colonnade or {}) do
+     drawn[c.x .. ',' .. (result.ground_y + c.dy) .. ',' .. c.z] = true
+    end
     local mismatches, compared, mismatch_samples = 0, 0, {}
     -- Wall towers may deliberately overwrite cathedral and castle blocks (#320).
     local function in_tower(p)
@@ -883,7 +889,8 @@ core.register_on_mods_loaded(function() core.after(0, function()
       local actual_crop, actual_stage = have:match("^(mcl_farming:%a+)_(%d+)$")
       local crop_growth = crop and crop == actual_crop and tonumber(actual_stage) >= tonumber(stage)
        and core.get_item_group(expected, "plant") > 0 and core.get_item_group(have, "plant") > 0
-      if not intruded and have ~= expected and not grass_decay and not grass_growth and not crop_growth then
+      if not intruded and not drawn[p.x .. ',' .. p.y .. ',' .. p.z] and have ~= expected
+        and not grass_decay and not grass_growth and not crop_growth then
        mismatches = mismatches + 1
        if #mismatch_samples < 12 then mismatch_samples[#mismatch_samples+1] = {id=b.id,have=have,want=expected,pos=p} end
       end
@@ -892,6 +899,19 @@ core.register_on_mods_loaded(function() core.after(0, function()
     report.compared_nodes, report.mismatched_nodes = compared, mismatches
     report.mismatch_samples = mismatch_samples
     check(mismatches == 0, 'every schematic node matches (' .. mismatches .. ' of ' .. compared .. ' differ)')
+    -- Colonnade (issue #342): every node the builder wrote is in place.
+    if result.plan.colonnade then
+     local present = 0
+     for _, c in ipairs(result.plan.colonnade) do
+      if core.get_node({x = c.x, y = result.ground_y + c.dy, z = c.z}).name == c.name then
+       present = present + 1
+      end
+     end
+     local written = town.colonnade and town.colonnade.written or 0
+     report.colonnade = {nodes = #result.plan.colonnade, present = present, written = written}
+     check(written > 0 and present == written, 'colonnade nodes are in place (' .. present .. ' present, '
+      .. written .. ' written of ' .. #result.plan.colonnade .. ')')
+    end
     -- Real cathedral and castle schematics present (medieval only: the Roman
     -- plan has neither).
     if town_type == nil then
