@@ -245,7 +245,10 @@ its other use (the compound apron).
 
 All secondary roads are 6 wide, `mcl_core:gravel`, in the existing `bands`
 schema (`arm`, `from..to` outward from the forum edge, `span` across).
-Principal streets keep their cobble and slab lane.
+Principal streets keep their cobble and slab lane. cardo_north also carries a
+colonnade (issue #342): drawn by `src/colonnade.lua` after the buildings, into
+air only; its positions and materials are the `colonnade` table in
+`src/roman_civic_plan.lua`.
 
 | street | rect | change |
 | --- | --- | --- |

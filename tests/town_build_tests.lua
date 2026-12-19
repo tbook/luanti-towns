@@ -47,6 +47,8 @@ local function nodes_table()
 		["fake:wall"] = {walkable = true}, ["fake:door"] = {walkable = true, door = true},
 		["test:paving"] = {walkable = true}, ["test:road"] = {walkable = true},
 		["mcl_stairs:slab_cobble"] = {walkable = true},
+		["mcl_core:diorite_smooth"] = {walkable = true}, ["mcl_stairs:slab_sprucewood"] = {walkable = true},
+		["mcl_stairs:stair_diorite_smooth"] = {walkable = true},
 	}
 	return t
 end
@@ -237,6 +239,32 @@ do
 		min_height = GROUND_Y, max_height = GROUND_Y, build_bounds = bb,
 		build_volume = ss.build_volume(bb, C), structures = rcomp.structures}
 	local w = new_world()
+	-- Colonnade (issue #342): one free pillar node is not air, so it must be
+	-- left alone. The override applies once the structures are placed, when
+	-- the colonnade is read.
+	local kept
+	for _, c in ipairs(rplan.colonnade) do
+		local y = GROUND_Y + c.dy
+		local boxed = false
+		for _, b in ipairs(rcomp.structures) do
+			if in_rect({x1 = b.min.x, z1 = b.min.z, x2 = b.max.x, z2 = b.max.z}, c.x, c.z)
+					and y >= b.min.y and y <= b.max.y then boxed = true end
+		end
+		if not kept and c.dy == 2 and not boxed then kept = c end
+	end
+	eq(kept ~= nil, true, "roman colonnade: a free pillar node to hold back")
+	local open = w.env.open_region
+	w.env.open_region = function(a, b)
+		local r = open(a, b)
+		local get = r.get
+		function r.get(x, y, z)
+			if #w.placed == #rcomp.structures and x == kept.x and y == GROUND_Y + kept.dy and z == kept.z then
+				return "fake:wall"
+			end
+			return get(x, y, z)
+		end
+		return r
+	end
 	local summary, message, code = builder.build_town(result,
 		{entries = entries, log = false}, w.env)
 	eq(message, nil, "roman build: no error")
@@ -245,6 +273,14 @@ do
 	eq(#w.placed, #rcomp.structures, "roman build: every structure placed")
 	eq(#w.placed > 2, true, "roman build: landmarks plus houses")
 	eq(summary and summary.sites.forum ~= nil, true, "roman build: forum in summary")
+	local col = summary and summary.town.colonnade
+	eq(col ~= nil and col.nodes == #rplan.colonnade, true, "roman build: colonnade reported")
+	eq(col ~= nil and col.written > 0 and col.written < col.nodes, true, "roman build: colonnade written into air only")
+	local wrote_kept = false
+	for _, wr in ipairs(w.writes) do
+		if wr.x == kept.x and wr.y == GROUND_Y + kept.dy and wr.z == kept.z then wrote_kept = true end
+	end
+	eq(wrote_kept, false, "roman build: colonnade never writes over a non-air node")
 end
 
 ------------------------------------------------------------------------

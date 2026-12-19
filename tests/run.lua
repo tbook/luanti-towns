@@ -443,6 +443,10 @@ run_group("tests/builder_tests.lua", eq, fails, placement, dofile("src/planner.l
 run_group("tests/town_build_tests.lua", eq, fails, dofile("src/planner.lua"), catalog, placement,
 	dofile("src/site_search.lua"), dofile("src/builder.lua"))
 
+-- Colonnade along cardo_north (issue #342): pattern, plan nodes, real templates.
+run_group("tests/colonnade_tests.lua", eq, fails, dofile("src/planner.lua"), catalog, placement,
+	dofile("src/builder.lua"))
+
 -- Functional node initialization adapter (ticket #46).
 run_group("tests/node_setup_tests.lua", eq, fails, catalog, dofile("src/node_setup.lua"))
 

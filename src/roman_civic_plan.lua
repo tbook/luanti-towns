@@ -59,6 +59,20 @@ return {
 	},
 	arch_id = "arch",
 
+	-- Colonnade (issue #342) along one principal street, drawn by rule after
+	-- the buildings (src/colonnade.lua). `at` as for landmarks. pillars: the
+	-- kerb columns; arches: the two end arches; crossings: the ring-road
+	-- mouths, whose outer posts stand at the first and last.
+	colonnade = {
+		arm = "north",
+		pillars = {1, 4, 7, 10, 13, 16, 19, 23, 25, 28, 31, 34, 37, 40, 43, 46, 49, 51},
+		arches = {1, 51},
+		crossings = {19, 23},
+		stone = "mcl_core:diorite_smooth",
+		canopy = "mcl_stairs:slab_sprucewood",
+		stair = "mcl_stairs:stair_diorite_smooth",
+	},
+
 	-- Ring street (issue #164): a loop behind the main streets, as secondary
 	-- bands five nodes wide (issue #461). Position bands to meet the adjacent
 	-- landmarks. Each band is the node range
