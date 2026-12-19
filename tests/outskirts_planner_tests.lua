@@ -27,6 +27,28 @@ end
 local bounds = {x1 = 905, z1 = -2086, x2 = 1085, z2 = -1915}
 local plan = {town_type = "roman", seed = 8, center = {x = 1000, z = -2000}, bounds = bounds}
 
+-- #514: a villa's front points back at the town. Computed here from plot.rect,
+-- plan.bounds and geometry.place, independently of the planner.
+local geometry = dofile("src/geometry.lua")
+local function villa_front(p)
+	local villa = entries.villa
+	return geometry.place({size = villa.size, entrance = villa.entrance}, {x = 0, y = 0, z = 0}, p.rotation)
+end
+local function villa_faces_town(p)
+	local r = p.rect
+	local side = {x_pos = r.x1 - bounds.x2, x_neg = bounds.x1 - r.x2,
+		z_pos = r.z1 - bounds.z2, z_neg = bounds.z1 - r.z2}
+	local front = villa_front(p).front
+	-- front -Z means the entrance looks toward the town at +Z, so the plot lies on z_pos.
+	local key = front.x == 1 and "x_neg" or front.x == -1 and "x_pos"
+		or front.z == 1 and "z_neg" or "z_pos"
+	return side[key] == math.max(side.x_pos, side.x_neg, side.z_pos, side.z_neg)
+end
+local function villa_dims_match(p)
+	local r, size = p.rect, villa_front(p).size
+	return r.x2 - r.x1 + 1 == size.x and r.z2 - r.z1 + 1 == size.z
+end
+
 -- Independent seeds reproduce the contract's private stream and complete plan.
 local rng = outskirts.new_rng(8)
 eq(rng.next(), 22928725, "private stream first draw")
@@ -87,30 +109,33 @@ end
 -- The candidate can be handed to terrain inspection and resumed at the next attempt.
 local retry = outskirts.new(plan, 8, entries)
 local one = assert(retry:next())
-local rot, id, attempt = one.rotation, one.id, one.attempt
+local id, attempt = one.id, one.attempt
 retry:reject(one, "plot_water", "water under the footprint")
 local two = assert(retry:next())
 eq(two.id, id, "terrain rejection retries same building")
 eq(two.attempt, attempt + 1, "terrain rejection advances bounded attempt")
-eq(two.rotation, rot, "rotation is fixed across attempts")
+eq(villa_faces_town(two), true, "redrawn villa rotation still faces the town")
+eq(villa_dims_match(two), true, "redrawn villa rect matches its rotated size")
 retry:accept(two, {min=61,max=63}, 62)
 eq(retry.plots[1], two, "accept records the candidate")
 eq(retry.rejections[1].subject, id .. ":a" .. attempt, "rejection identifies attempt")
 
--- This seed supplies six candidate sites for the larger farm footprint, so
--- this specifically exercises terrain retries rather than sampling omissions.
+-- Terrain retries on the villa stay on that building until its attempt limit.
+-- Attempts whose sample finds no facing site are sampling omissions, not candidates.
 local bounded = outskirts.new(plan, 3, entries)
-local first_rotation
-for i = 1, C.ATTEMPTS_PER_BUILDING do
-	local candidate = assert(bounded:next())
-	if i == 1 then first_rotation = candidate.rotation end
-	eq(candidate.id, "v01", "bounded retries stay on the first (villa) building")
-	eq(candidate.attempt, i, "attempt index is bounded and ordered")
-	eq(candidate.rotation, first_rotation, "bounded retries keep one rotation")
+local candidate = assert(bounded:next())
+local villa_candidates, last_attempt = 0, 0
+while candidate.id == "v01" do
+	villa_candidates = villa_candidates + 1
+	eq(candidate.attempt > last_attempt and candidate.attempt <= C.ATTEMPTS_PER_BUILDING, true,
+		"attempt index is bounded and ordered")
+	last_attempt = candidate.attempt
 	bounded:reject(candidate, "plot_water", "test retry")
+	candidate = assert(bounded:next())
 end
-eq(bounded.counts.rejected.plot_water, C.ATTEMPTS_PER_BUILDING, "all bounded rejections are recorded")
-eq(bounded:next().id, "f01", "planner advances after the attempt limit")
+eq(villa_candidates > 0, true, "seed 3 yields villa terrain candidates")
+eq(bounded.counts.rejected.plot_water, villa_candidates, "all bounded rejections are recorded")
+eq(candidate.id, "f01", "planner advances after the attempt limit")
 
 -- Exact spatial boundaries and deterministic no-site exhaustion.
 local protected = {x0=0,z0=0,x1=10,z1=10,margin=4}
@@ -222,11 +247,45 @@ do
 			first_class = first_class or candidate.class
 			s:accept(candidate, {min = 60, max = 62}, 61)
 		end
-		for _, p in ipairs(s.plots) do if p.class == "villa" then count = count + 1 end end
+		for _, p in ipairs(s.plots) do
+			if p.class == "villa" then
+				count = count + 1
+				eq(villa_faces_town(p), true, "seed " .. seed .. " villa front faces the town")
+				eq(villa_dims_match(p), true, "seed " .. seed .. " villa rect matches its rotated size")
+			end
+		end
 		eq(count <= 1, true, "seed " .. seed .. " plans at most one villa")
 		villas = villas + count
 		if first_class == "villa" then early = early + 1 end
 	end
 	eq(early, 200, "the villa is planned before farms and huts")
 	eq(villas >= 196, true, "the villa is placed in nearly every Roman town (" .. villas .. "/200)")
+end
+
+-- #514: a villa accepted after terrain rejections still faces the town. The
+-- first villa candidate of each seed is rejected, so its rotation is redrawn.
+do
+	local retried = 0
+	for seed = 1, 200 do
+		local s = outskirts.new(plan, seed, entries)
+		local rejected_one = false
+		while true do
+			local candidate = s:next()
+			if not candidate then break end
+			if candidate.class == "villa" and not rejected_one then
+				rejected_one = true
+				s:reject(candidate, "plot_water", "test villa retry")
+			else
+				s:accept(candidate, {min = 60, max = 62}, 61)
+			end
+		end
+		for _, p in ipairs(s.plots) do
+			if p.class == "villa" then
+				retried = retried + 1
+				eq(villa_faces_town(p), true, "seed " .. seed .. " retried villa front faces the town")
+				eq(villa_dims_match(p), true, "seed " .. seed .. " retried villa rect matches its rotated size")
+			end
+		end
+	end
+	eq(retried >= 196, true, "retried villas are placed and checked (" .. retried .. "/200)")
 end
