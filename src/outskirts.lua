@@ -42,7 +42,29 @@ local function valid_rect(r)
 		and type(r.x2) == "number" and type(r.z2) == "number"
 end
 
-function M.sample(band, size, bounds, rng, limit)
+-- True when the front's axis is the axis of the plot's largest gap to bounds
+-- (ties accepted). A half-turn keeps the footprint, so the caller can then
+-- choose the direction along that axis.
+local function on_front_axis(rect, bounds, front)
+	local along
+	if front.x ~= 0 then along = math.max(rect.x1 - bounds.x2, bounds.x1 - rect.x2)
+	else along = math.max(rect.z1 - bounds.z2, bounds.z1 - rect.z2) end
+	return along == rect_gap(rect, bounds)
+end
+
+-- True when the front points at the town along its own axis. Only meaningful
+-- for a rect that passed on_front_axis, so the plot lies on one side along it.
+local function toward_town(rect, bounds, front)
+	if front.x ~= 0 then return front.x == (rect.x1 > bounds.x2 and -1 or 1) end
+	return front.z == (rect.z1 > bounds.z2 and -1 or 1)
+end
+
+local function orient(entry, rotation)
+	return geometry.place({size = entry.size, entrance = entry.entrance or {x = 0, y = 1, z = 0}},
+		{x = 0, y = 0, z = 0}, rotation)
+end
+
+function M.sample(band, size, bounds, rng, limit, accept)
 	assert(type(band) == "table" and type(size) == "table" and valid_rect(bounds), "band, size and bounds are required")
 	assert(type(rng) == "table" and type(rng.int) == "function", "rng.int is required")
 	local low, high = band.near or band[1], band.far or band[2]
@@ -54,7 +76,7 @@ function M.sample(band, size, bounds, rng, limit)
 		local x, z = rng.int(min_x, max_x), rng.int(min_z, max_z)
 		local rect = {x1 = x, z1 = z, x2 = x + size.x - 1, z2 = z + size.z - 1}
 		local distance = rect_gap(rect, bounds)
-		if distance >= low and distance < high then return rect, distance end
+		if distance >= low and distance < high and (not accept or accept(rect)) then return rect, distance end
 	end
 	return nil
 end
@@ -151,10 +173,12 @@ function M.new(plan, seed, entries, player_pos, feature_footprints)
 						or group.class == "villa" and "v" or "c") .. (number < 10 and "0" or "") .. number
 					local selected = asset_cache[group.class]
 					if not selected then selected = group.assets[1]; asset_cache[group.class] = selected end
-					local rotation = rng.int(0, 3) * 90
-					local size = geometry.place({size = selected.entry.size,
-						entrance = selected.entry.entrance or {x = 0, y = 1, z = 0}},
-						{x = 0, y = 0, z = 0}, rotation).size
+					-- A villa's rotation is drawn per attempt (below), since its front must face the town.
+					local rotation, size
+					if group.class ~= "villa" then
+						rotation = rng.int(0, 3) * 90
+						size = orient(selected.entry, rotation).size
+					end
 					building_record = {id = id, class = group.class, asset = selected.id,
 						rotation = rotation, band = group.class == "farm" and "near" or "far", size = size}
 				end
@@ -162,7 +186,17 @@ function M.new(plan, seed, entries, player_pos, feature_footprints)
 				while attempt < c.ATTEMPTS_PER_BUILDING do
 					attempt = attempt + 1
 					local subject = record.id .. ":a" .. attempt
-					local rect, distance = M.sample(group.band, record.size, plan.bounds, rng)
+					local placed, accept
+					if group.class == "villa" then
+						record.rotation = rng.int(0, 3) * 90
+						placed = orient(asset_cache[group.class].entry, record.rotation)
+						record.size = placed.size
+						accept = function(rect) return on_front_axis(rect, plan.bounds, placed.front) end
+					end
+					local rect, distance = M.sample(group.band, record.size, plan.bounds, rng, nil, accept)
+					if rect and placed and not toward_town(rect, plan.bounds, placed.front) then
+						record.rotation = (record.rotation + 180) % 360
+					end
 					if not rect then
 						rejection(subject, "no_site", "no position found inside band after " .. c.SAMPLE_LIMIT .. " draws")
 					else

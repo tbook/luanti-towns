@@ -17,8 +17,9 @@ scatters its houses:
   (medieval towns only) 1 chapel. **Every number is a placeholder** and a single
   constant (section 2).
 - Farms lie in a **near band** around the urban bounds; huts, villas and the
-  chapel lie in a **far band**. Each building has a deterministic random
-  rotation.
+  chapel lie in a **far band**. Farms, huts and the chapel have a deterministic
+  random rotation; a villa's rotation is redrawn per attempt so that its front
+  faces the town (section 5.3).
 - No roads, paths, approaches, exits, groups, services or join to the urban
   edge. People walk over open ground (Living Villages wears real paths where
   villagers walk).
@@ -168,14 +169,21 @@ is by far the largest plot and almost never fits once the 24 farms and huts and
 their `MIN_SPACING` have filled the ring (#434); then farms (`FARM_COUNT`), huts
 (`HUT_COUNT`), then for medieval towns the chapel (`CHAPEL_COUNT`). Per building:
 
-1. `rotation = int(0, 3) * 90`; `asset` = the class's catalog entry (the first
-   in id order if a class ever has several; a draw is added then).
+1. `rotation = int(0, 3) * 90` (not for the villa, see step 3); `asset` = the
+   class's catalog entry (the first in id order if a class ever has several; a
+   draw is added then).
 2. Its rect size is the rotated footprint (`geometry.place`).
-3. Up to `ATTEMPTS_PER_BUILDING` attempts:
-   - `outskirts.sample(band, size, bounds, rng)` draws a position uniformly in the
-     band's outer box (`plan.bounds` grown by the far gap) and keeps the first
-     whose gap to `plan.bounds` lies in the band, after at most `SAMPLE_LIMIT`
-     draws; none: reject `no_site`.
+3. Up to `ATTEMPTS_PER_BUILDING` attempts. A villa first draws its rotation for
+   the attempt and takes its size from it. Its front must point at the town, so
+   the sampled rect must lie on the front's axis (its largest gap to
+   `plan.bounds` is along that axis; ties on either axis accepted). A half-turn
+   keeps the footprint, so if the front then points away from the town the
+   rotation is turned by 180 degrees:
+   - `outskirts.sample(band, size, bounds, rng, limit, accept)` draws a position
+     uniformly in the band's outer box (`plan.bounds` grown by the far gap) and
+     keeps the first whose gap to `plan.bounds` lies in the band and, for a
+     villa, lies on the front's axis, after at most `SAMPLE_LIMIT` draws; none:
+     reject `no_site`.
    - `outskirts.fits(rect, plots, protected, player_pos)`: the rect itself must
      not touch the protected rectangle (`plot_protected`; the terraform reach
      around it is kept out of the protected rectangle by Living Villages, not
@@ -194,9 +202,9 @@ their `MIN_SPACING` have filled the ring (#434); then farms (`FARM_COUNT`), huts
    one recorded rejection.
 
 Determinism: the stream is consumed in a fixed pattern (one rotation draw per
-building, two draws per sample), so the plan is a function of the seed and of
-the terrain the reader saw. Everything in section 5 except the emerge and the
-reader is pure; the planner never writes.
+building, or per attempt for the villa, and two draws per sample), so the plan
+is a function of the seed and of the terrain the reader saw. Everything in
+section 5 except the emerge and the reader is pure; the planner never writes.
 
 ### 5.3 Pure planner interface
 
