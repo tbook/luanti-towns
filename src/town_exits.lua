@@ -277,7 +277,14 @@ end
 -- structures, exits, omitted}. candidates are verified with get_node. Errors
 -- propagate.
 function M.build(args, get_node)
-	return record(args, M.verify(args.candidates, get_node))
+	local exits, omitted = M.verify(args.candidates, get_node)
+	-- Extra omissions (gate piers, #511) are not exit candidates; they are
+	-- recorded after the verified ones, within MAX_OMITTED.
+	for _, o in ipairs(args.extra_omitted or {}) do
+		if #omitted >= M.MAX_OMITTED then break end
+		omitted[#omitted + 1] = {reason = o.reason}
+	end
+	return record(args, exits, omitted)
 end
 
 -- A published record with no exits; used when verification could not run.

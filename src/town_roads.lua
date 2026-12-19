@@ -17,6 +17,26 @@ M.RAMP_STAIR = "mcl_stairs:stair_cobble"
 M.RAMP_MAX = 16
 M.RAMP_MIN = 4
 
+-- Gate piers (#511): where the approach fails because of water, a level
+-- deck at gate height runs out over open water on posts, with a ladder down
+-- to a small landing just above the water and one boat beside it. Sizes are
+-- starting points to tune after playtest.
+M.PIER_DECK = "mcl_core:wood"
+M.PIER_POST = "mcl_fences:fence"
+M.PIER_LADDER = "mcl_core:ladder"
+M.PIER_LANDING = "mcl_core:wood"
+M.PIER_LIGHT = "mcl_torches:torch"
+M.PIER_BOAT = "mcl_boats:boat"
+M.PIER_WATER = "mcl_core:water_source"
+M.PIER_WIDTH = 3          -- deck width, centred on the street
+M.PIER_MAX_LENGTH = 16    -- deck nodes from the gate outward
+M.PIER_MIN_LENGTH = 4     -- the tip must be at least this far out
+M.PIER_SIDE = 3           -- open water is checked this far either side of the centreline
+M.PIER_BEYOND = 2         -- and this far past the tip
+M.PIER_POST_SPACING = 3   -- posts on the outer deck columns every this many nodes
+M.PIER_POST_DEPTH = 24    -- posts reach at most this far below the deck
+M.PIER_MAX_DROP = 20      -- water surface at most this far below the deck (ladder length)
+
 -- Keep the natural-material helper for callers that need to distinguish
 -- terrain from authored blocks. Wall support itself uses any solid node.
 local NATURAL = {
@@ -66,11 +86,17 @@ function M.approach_rect(columns, length)
 	return r
 end
 
--- Region needed to read and write a ramp of the maximum length.
+-- Length of the reserved approach: the longest ramp, or a gate pier's reach
+-- past its tip (#511), whichever is greater.
+M.APPROACH_LENGTH = math.max(M.RAMP_MAX, M.PIER_MAX_LENGTH + M.PIER_BEYOND + 1)
+
+-- Region needed to read and write a ramp or gate pier of the maximum length,
+-- with the pier's open-water margin on both sides.
 function M.approach_bounds(columns, ground)
-	local r = M.approach_rect(columns, M.RAMP_MAX)
-	return {min = {x = r.x1, y = ground - M.DEPTH, z = r.z1},
-		max = {x = r.x2, y = ground + M.RAMP_MAX + 4, z = r.z2}}
+	local r = M.approach_rect(columns, M.APPROACH_LENGTH)
+	local s = M.PIER_SIDE
+	return {min = {x = r.x1 - s, y = ground - M.DEPTH, z = r.z1 - s},
+		max = {x = r.x2 + s, y = ground + M.RAMP_MAX + 4, z = r.z2 + s}}
 end
 
 -- Width of every outside road, whatever the street width inside the town:
@@ -116,15 +142,26 @@ end
 -- crossing is left as it is (the street just ends at the boundary). The third
 -- result lists the footprint of each graded ramp. The fourth lists the graded
 -- ramps as {columns = {{x, z}...}, direction, length, profile} (see approach);
--- a failed crossing is absent. These are plans, not proof that the writes landed.
+-- a failed crossing is absent. The fifth lists the gate piers built instead of
+-- a ramp ({boat, columns}); they are not road exits. These are plans, not proof
+-- that the writes landed.
 function M.grade(openings, ground, region, node_info, protected)
-	local changes, failures, footprints, graded = {}, {}, {}, {}
+	local changes, failures, footprints, graded, piers = {}, {}, {}, {}, {}
 	for _, columns in ipairs(M.crossings(openings)) do
 		local ramp, omissions, length, profile = M.approach(columns, ground, region, node_info, protected)
 		if #omissions > 0 then
-			local d = columns[1].direction
-			omissions[1].direction = {x = d.x, z = d.z}
-			failures[#failures + 1] = omissions[1]
+			local pier = omissions[1].reason == "approach: water in approach"
+				and M.pier(columns, ground, region, node_info, protected)
+			if pier then
+				for _, c in ipairs(pier.changes) do changes[#changes + 1] = c end
+				footprints[#footprints + 1] = M.approach_rect(pier.columns, pier.footprint_length)
+				local d = columns[1].direction
+				piers[#piers + 1] = {boat = pier.boat, columns = pier.columns, direction = {x = d.x, z = d.z}}
+			else
+				local d = columns[1].direction
+				omissions[1].direction = {x = d.x, z = d.z}
+				failures[#failures + 1] = omissions[1]
+			end
 		else
 			for _, c in ipairs(ramp) do changes[#changes + 1] = c end
 			for _, c in ipairs(columns) do c.graded = true end
@@ -135,11 +172,25 @@ function M.grade(openings, ground, region, node_info, protected)
 				length = length, profile = profile}
 		end
 	end
-	return changes, failures, footprints, graded
+	return changes, failures, footprints, graded, piers
 end
 
 
 local FACEDIR = {["0:1"] = 0, ["1:0"] = 1, ["0:-1"] = 2, ["-1:0"] = 3}
+
+-- Classify a node for road and pier layout: "air" (free, or vegetation and
+-- non-solid items that may be cleared), "liquid", "terrain" (natural solid
+-- ground), or "other" (any other solid or unknown node, never replaced).
+local function classify(node_info, name)
+	if name == "air" then return "air" end
+	local info = node_info(name)
+	if not info then return "other" end
+	if info.liquid then return "liquid" end
+	if info.vegetation or info.tree then return "air" end
+	if M.natural(name) then return "terrain" end
+	if not info.walkable then return "air" end
+	return "other"
+end
 
 -- Plan an outside road (all `columns` share one direction) that leaves town
 -- ground level and slopes until it meets natural terrain. Heights are tracked
@@ -154,16 +205,7 @@ local FACEDIR = {["0:1"] = 0, ["1:0"] = 1, ["0:-1"] = 2, ["-1:0"] = 3}
 function M.approach(columns, ground, region, node_info, protected)
 	local changes, omissions = {}, {}
 	local dir = columns[1].direction
-	local function kind(name)
-		if name == "air" then return "air" end
-		local info = node_info(name)
-		if not info then return "other" end
-		if info.liquid then return "liquid" end
-		if info.vegetation or info.tree then return "air" end
-		if M.natural(name) then return "terrain" end
-		if not info.walkable then return "air" end
-		return "other"
-	end
+	local function kind(name) return classify(node_info, name) end
 	local function fail(x, y, z, why, name)
 		omissions[1] = {x = x, z = z, reason = "approach: " .. why, blocker = {x = x, y = y, z = z, node = name}}
 		return {}, omissions
@@ -256,6 +298,174 @@ function M.approach(columns, ground, region, node_info, protected)
 	local c = columns[1]
 	return fail(c.x + dir.x * (M.RAMP_MAX - 1), ground, c.z + dir.z * (M.RAMP_MAX - 1),
 		"terrain not met within " .. M.RAMP_MAX .. " blocks", "unknown")
+end
+
+-- Wallmounted param2 for a ladder whose wall lies in direction (wx, wz).
+local function wallmounted(wx, wz)
+	if wx > 0 then return 2 elseif wx < 0 then return 3 elseif wz > 0 then return 4 end
+	return 5
+end
+
+-- Plan a gate pier (#511) for a crossing whose approach met water. The deck
+-- sits at road height and runs straight out, centred on the street, to a tip
+-- with open source water around it: PIER_SIDE either side at the water surface
+-- and PIER_BEYOND past the tip. Posts go down from the outer deck columns
+-- every PIER_POST_SPACING nodes, and from the tip's centre column (which
+-- carries the ladder), through air and water until solid ground or
+-- PIER_POST_DEPTH. A ladder hangs past the tip to a 2x2 landing just above the
+-- water; a torch stands on the tip corner, and the boat's water cell is beside
+-- the landing. If the water is at deck height minus one there is no ladder and
+-- the tip is the landing.
+-- Returns {changes, boat, columns, footprint_length} or nil, reason. Unknown
+-- nodes and protected nodes fail the whole pier; nothing is planned partially.
+function M.pier(columns, ground, region, node_info, protected)
+	local base, dir = columns[1], columns[1].direction
+	local along = dir.x ~= 0
+	local function at(n, t)
+		if along then return base.x + dir.x * n, t end
+		return t, base.z + dir.z * n
+	end
+	local lo, hi = math.huge, -math.huge
+	for _, c in ipairs(columns) do
+		local t = along and c.z or c.x
+		lo, hi = math.min(lo, t), math.max(hi, t)
+	end
+	local mid = math.floor((lo + hi) / 2)
+	local half = math.floor(M.PIER_WIDTH / 2)
+	-- Node name and class, or nil when the node is unknown (not loaded).
+	local function look(x, y, z)
+		local name = region.get(x, y, z)
+		if name == nil or name == "ignore" then return nil end
+		return name, classify(node_info, name)
+	end
+	local changes = {}
+	local function put(x, y, z, name, param2)
+		if protected({x = x, y = y, z = z}) then return false end
+		local have = region.get(x, y, z)
+		changes[#changes + 1] = {x = x, y = y, z = z, name = name, param2 = param2 or 0,
+			clear_metadata = have ~= "air" and have ~= "ignore" or nil}
+		return true
+	end
+	-- Surface y of the water column at deck step n, or nil when the first
+	-- non-air node is not source water.
+	local function water_surface(n)
+		local cx, cz = at(n, mid)
+		for y = ground - 1, ground - 1 - M.PIER_MAX_DROP, -1 do
+			local name, k = look(cx, y, cz)
+			if not name then return nil end
+			if name == M.PIER_WATER then return y end
+			if k ~= "air" then return nil end
+		end
+		return nil
+	end
+	local function open_water(n, y)
+		for m = 0, M.PIER_BEYOND do
+			for t = mid - M.PIER_SIDE, mid + M.PIER_SIDE do
+				local x, z = at(n + m, t)
+				if look(x, y, z) ~= M.PIER_WATER then return false end
+			end
+		end
+		return true
+	end
+
+	-- Find the tip: the first step with open water around it. Every deck and
+	-- headroom node on the way must be free air (vegetation is cleared).
+	local tip, water_y
+	for n = 0, M.PIER_MAX_LENGTH - 1 do
+		for t = mid - half, mid + half do
+			local x, z = at(n, t)
+			for y = ground, ground + 2 do
+				local name, k = look(x, y, z)
+				if not name or k ~= "air" then return nil, "pier blocked" end
+			end
+		end
+		if n + 1 >= M.PIER_MIN_LENGTH then
+			local y = water_surface(n)
+			if y and open_water(n, y) then tip, water_y = n, y; break end
+		end
+	end
+	if not tip then return nil, "no open water within " .. M.PIER_MAX_LENGTH .. " blocks" end
+
+	-- The landing sits just above the water; a ladder runs down to it from
+	-- deck height, beside the tip post.
+	local landing_y = water_y + 1
+	local ladder = landing_y < ground
+	if ladder then
+		local lx, lz = at(tip + 1, mid)
+		for y = landing_y + 1, ground do
+			local name, k = look(lx, y, lz)
+			if not name or k ~= "air" then return nil, "ladder blocked" end
+		end
+		for m = 1, 2 do
+			for t = mid, mid + 1 do
+				local x, z = at(tip + m, t)
+				local name, k = look(x, landing_y, z)
+				if not name or k ~= "air" then return nil, "landing blocked" end
+			end
+		end
+	end
+
+	-- Deck and headroom.
+	for n = 0, tip do
+		for t = mid - half, mid + half do
+			local x, z = at(n, t)
+			if not put(x, ground, z, M.PIER_DECK) then return nil, "protected" end
+			for y = ground + 1, ground + 2 do
+				if look(x, y, z) ~= "air" then
+					if not put(x, y, z, "air") then return nil, "protected" end
+				end
+			end
+		end
+	end
+
+	-- Posts go down from deck height to solid support (or the depth cap).
+	local function post(x, z)
+		for y = ground - 1, ground - M.PIER_POST_DEPTH, -1 do
+			local name, k = look(x, y, z)
+			if not name then return nil, "unknown" end
+			if k == "terrain" or k == "other" then return true end
+			if not put(x, y, z, M.PIER_POST) then return nil, "protected" end
+		end
+		return true
+	end
+	for n = 0, tip do
+		if n % M.PIER_POST_SPACING == 0 or n == tip then
+			for _, t in ipairs({mid - half, mid + half}) do
+				local x, z = at(n, t)
+				local ok, why = post(x, z)
+				if not ok then return nil, why end
+			end
+		end
+	end
+	local wall = {x = -dir.x, z = -dir.z}
+	if ladder then
+		local tx, tz = at(tip, mid)
+		local ok, why = post(tx, tz)
+		if not ok then return nil, why end
+		local lx, lz = at(tip + 1, mid)
+		for y = landing_y + 1, ground do
+			if not put(lx, y, lz, M.PIER_LADDER, wallmounted(wall.x, wall.z)) then return nil, "protected" end
+		end
+		for m = 1, 2 do
+			for t = mid, mid + 1 do
+				local x, z = at(tip + m, t)
+				if not put(x, landing_y, z, M.PIER_LANDING) then return nil, "protected" end
+			end
+		end
+	end
+
+	-- Light on the outer tip corner, standing on the deck.
+	local lx, lz = at(tip, mid + half)
+	if not put(lx, ground + 1, lz, M.PIER_LIGHT, 1) then return nil, "protected" end
+
+	local bx, bz = at(tip + 1, mid - half)
+	local cols = {}
+	for t = mid - half, mid + half do
+		local x, z = at(0, t)
+		cols[#cols + 1] = {x = x, z = z, direction = {x = dir.x, z = dir.z}}
+	end
+	return {changes = changes, boat = {x = bx, y = water_y, z = bz}, columns = cols,
+		footprint_length = tip + 3}
 end
 
 local directions = {{x = 1, z = 0}, {x = -1, z = 0}, {x = 0, z = 1}, {x = 0, z = -1}}

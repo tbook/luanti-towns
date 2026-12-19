@@ -185,3 +185,147 @@ do
 	eq(failures[1].reason, "approach: water or obstruction", "stonebrick is an obstruction")
 	eq(failures[1].blocker.node, "mcl_core:stonebrick", "stonebrick is the reported blocker")
 end
+
+-- Gate piers (#511): an approach that meets water is replaced by a pier when
+-- the water is open. Worlds are functions of (x, y, z) returning node names.
+do
+	local function info(name)
+		if name == "mcl_core:water_source" then return {liquid = true} end
+		if name == "air" then return {walkable = false} end
+		return {walkable = true}
+	end
+	local none = function() return false end
+	local function world(fn)
+		return {get = function(x, y, z) return fn(x, y, z) or "air" end}
+	end
+	local function counts(changes)
+		local by = {}
+		for _, c in ipairs(changes) do by[c.name] = (by[c.name] or 0) + 1 end
+		return by
+	end
+	local function named(changes, name)
+		local out = {}
+		for _, c in ipairs(changes) do if c.name == name then out[#out + 1] = c end end
+		return out
+	end
+	local function cols(width, x, dir)
+		local out = {}
+		for t = 0, width - 1 do
+			out[#out + 1] = {x = x or 10, z = 20 + t, direction = dir or {x = 1, z = 0}, street = 1, kind = "secondary"}
+		end
+		return out
+	end
+	-- Land (stone) at town level up to the shore edge at x = 11; from x = 12
+	-- the water surface is at water_y (a lake, or a cliff's drop to water).
+	local function shore(water_y, bed_y)
+		return world(function(x, y, z)
+			if y <= bed_y then return "mcl_core:stone" end
+			if x < 12 then return y <= -1 and "mcl_core:stone" or nil end
+			if y == water_y then return "mcl_core:water_source" end
+			return nil
+		end)
+	end
+	local function pond()
+		return world(function(x, y, z)
+			if y <= -3 then return "mcl_core:stone" end
+			if x < 12 then return y <= -1 and "mcl_core:stone" or nil end
+			if x <= 13 and y == -1 then return "mcl_core:water_source" end
+			return nil
+		end)
+	end
+
+	-- Shallow lake: the surface sits one node below the deck, so no ladder.
+	local lake = shore(-1, -3)
+	local c = cols(2)
+	local _, approach_om = roads.approach(c, 0, lake, info, none)
+	eq(approach_om[1] and approach_om[1].reason, "approach: water in approach", "lake fails the approach")
+	local plan, reason = roads.pier(c, 0, lake, info, none)
+	eq(reason, nil, "shallow lake gets a pier")
+	local by = counts(plan.changes)
+	eq(by[roads.PIER_DECK], 12, "deck is 3 wide over steps 0..3")
+	eq(by[roads.PIER_LADDER], nil, "no ladder when the deck is at water level")
+	eq(by[roads.PIER_POST], 4, "outer posts at the tip, through two water nodes")
+	eq(by[roads.PIER_LIGHT], 1, "one light on the tip")
+	for _, p in ipairs(named(plan.changes, roads.PIER_POST)) do
+		eq(p.x, 13, "shallow post sits at the tip column")
+		eq(p.y >= -2 and p.y <= -1, true, "shallow post runs through the water")
+	end
+	local light = named(plan.changes, roads.PIER_LIGHT)[1]
+	eq(light.x .. ":" .. light.y .. ":" .. light.z, "13:1:21", "light stands on the outer tip corner")
+	eq(light.param2, 1, "floor torch is written upright")
+	eq(plan.boat.x .. ":" .. plan.boat.y .. ":" .. plan.boat.z, "14:-1:19", "boat beside the tip in the water")
+	eq(plan.footprint_length, 6, "footprint runs past the tip")
+
+	-- Cliff: the surface is 12 nodes below the deck, so a ladder hangs from
+	-- deck height to a landing just above the water.
+	local cliff = shore(-12, -13)
+	plan, reason = roads.pier(c, 0, cliff, info, none)
+	eq(reason, nil, "cliff gets a pier")
+	by = counts(plan.changes)
+	eq(by[roads.PIER_LADDER], 11, "ladder runs from deck height down to the landing")
+	local landing = {}
+	for _, l in ipairs(named(plan.changes, roads.PIER_LANDING)) do
+		if l.y == -11 then landing[#landing + 1] = l end
+	end
+	eq(#landing, 4, "2x2 landing just above the water")
+	local ladder = named(plan.changes, roads.PIER_LADDER)
+	local top, bottom = ladder[1], ladder[1]
+	for _, l in ipairs(ladder) do
+		if l.y > top.y then top = l end
+		if l.y < bottom.y then bottom = l end
+		eq(l.x, 14, "ladder sits beyond the tip")
+		eq(l.param2, 3, "ladder wall lies at -x (the tip post)")
+	end
+	eq(top.y .. ":" .. bottom.y, "0:-10", "ladder spans deck height to just above the landing")
+	local centre = 0
+	for _, p in ipairs(named(plan.changes, roads.PIER_POST)) do
+		if p.x == 13 and p.z == 20 then centre = centre + 1 end
+	end
+	eq(centre, 12, "centre tip post is the ladder wall from deck to water bed")
+	eq(plan.boat.y, -12, "boat floats on the cliff-foot water surface")
+
+	-- Westward street: the ladder's wall lies at +x.
+	local west = world(function(x, y, z)
+		if y <= -13 then return "mcl_core:stone" end
+		if x > -12 then return y <= -1 and "mcl_core:stone" or nil end
+		if y == -12 then return "mcl_core:water_source" end
+		return nil
+	end)
+	plan, reason = roads.pier(cols(2, -10, {x = -1, z = 0}), 0, west, info, none)
+	eq(reason, nil, "westward pier is planned")
+	eq(named(plan.changes, roads.PIER_LADDER)[1].param2, 2, "westward ladder wall lies at +x")
+
+	-- Fail closed: a protected post, unknown nodes, or a pond with no open water.
+	plan, reason = roads.pier(c, 0, lake, info, function(pos) return pos.x == 13 and pos.z == 21 and pos.y == -1 end)
+	eq(plan, nil, "protected post fails the pier")
+	eq(reason, "protected", "protected reason")
+	local unknown = world(function(x, y, z)
+		if x == 11 and y == 0 and z == 21 then return "ignore" end
+		return lake.get(x, y, z)
+	end)
+	plan, reason = roads.pier(c, 0, unknown, info, none)
+	eq(plan, nil, "unknown deck node fails the pier")
+	eq(reason, "pier blocked", "unknown deck node reason")
+	plan, reason = roads.pier(c, 0, pond(), info, none)
+	eq(plan, nil, "a puddle is not open water")
+	eq(reason, "no open water within " .. roads.PIER_MAX_LENGTH .. " blocks", "puddle reason")
+
+	-- grade: the pier replaces the failed approach and is reported as a pier;
+	-- when no pier fits, the approach omission stands as before.
+	local _, failures, footprints, graded, piers = roads.grade(cols(2), 0, lake, info, none)
+	eq(#failures, 0, "pier grade has no failures")
+	eq(#graded, 0, "pier is not a graded ramp or exit")
+	eq(#footprints, 1, "pier footprint reserved")
+	eq(#piers, 1, "one pier reported")
+	eq(piers[1].boat.x, 14, "pier boat reported for spawning")
+	local _, failures2, _, graded2, piers2 = roads.grade(cols(2), 0, pond(), info, none)
+	eq(#failures2, 1, "failed pier keeps the approach omission")
+	eq(failures2[1].reason, "approach: water in approach", "failed pier reports the water")
+	eq(#graded2 + #piers2, 0, "failed pier builds nothing")
+
+	-- The pier region covers the pier, its open-water margin and the post depth.
+	local b = roads.approach_bounds(cols(2), 0)
+	eq(b.max.x >= 10 + roads.PIER_MAX_LENGTH + roads.PIER_BEYOND, true, "pier bounds reach past the tip")
+	eq(b.min.z <= 20 - roads.PIER_SIDE, true, "pier bounds reach the open-water margin")
+	eq(b.min.y <= -roads.PIER_POST_DEPTH, true, "pier bounds reach the post depth")
+end

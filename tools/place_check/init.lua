@@ -705,6 +705,10 @@ core.register_on_mods_loaded(function() core.after(0, function()
      for _, f in ipairs(summary.roads and summary.roads.failures or {}) do
       if f.direction and f.reason == 'approach: water in approach' then failed_sides[f.direction.x .. ',' .. f.direction.z] = f.reason end
      end
+     -- A gate pier (#511) replaces the road where the approach meets water.
+     for _, p in ipairs(summary.roads and summary.roads.piers or {}) do
+      if p.direction then failed_sides[p.direction.x .. ',' .. p.direction.z] = 'dock' end
+     end
      report.road_failed_sides = failed_sides
      for _, direction in ipairs({'1,0', '-1,0', '0,1', '0,-1'}) do
       check(directions[direction] or failed_sides[direction] ~= nil,

@@ -292,3 +292,16 @@ do
 	local beyond = {x1 = 30, z1 = 0, x2 = 32, z2 = 1}
 	eq(outskirts.fits(beyond, {}, protected), true, "plot beyond the corridor depth is kept")
 end
+
+-- Gate piers (#511) are recorded as omitted exits with reason "dock" after the
+-- verified candidates; the omission list stays within MAX_OMITTED.
+do
+	local args = {bounds = {x1 = 0, z1 = 0, x2 = 10, z2 = 10},
+		boundary = {{x1 = 0, z1 = 0, x2 = 4, z2 = 4}}, candidates = {}, boxes = {},
+		extra_omitted = {{reason = "dock"}, {reason = "dock"}}}
+	local published = exits.build(args, function() return "air", 0 end)
+	eq(#published.exits, 0, "piers publish no exits")
+	eq(#published.omitted, 2, "each pier is an omitted exit")
+	eq(published.omitted[1].reason, "dock", "pier omission reason")
+	eq(exits.valid_published(published), true, "record with dock omissions is valid")
+end
