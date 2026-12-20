@@ -116,7 +116,7 @@ return {
 		-- cella-facing side (rotation 180) opens north onto the forum.
 		{name = "temple_of_vesta", id = "temple_of_vesta", arm = "south", side = "+x", at = 0, rotation = 180, faces = "forum"},
 		-- Outside the ring, east arm, north side: the north-east outer corner.
-		{name = "amphitheater", id = "amphitheater", arm = "east", side = "+z", at = 29, rotation = 0},
+		{name = "amphitheater", id = "amphitheater", arm = "east", side = "+z", at = 28, rotation = 0},
 		-- Insulae stand flush against the inner north and south bands, on their
 		-- outer side (ring + side); `at` is the low edge along the band.
 		{name = "insula_north_east", id = "insula", ring = "north", side = "outer", at = 3, rotation = 0},
