@@ -88,6 +88,11 @@ The catalog IDs are `tower`, `leather_worker`,
 The `armory`, `castle`, `cathedral` compound and the hand-made `demo_house`
 are also in the catalog. The small fillers `fletcher`, `greengrocer`,
 `small_cottage` and `water_trough` (#471) are ordinary content, 3 to 6 wide.
+`garden_gate` (#521) is a further 3 x 3 filler (role `workshop`): a spruce-log
+gate arch with a wooden door and leaf hedges at its corners, built in
+TownsWorkshop at x 89..91, z 295..297, y 8..11, east of the water trough.
+Its source region is in `buildings.json` (door entrance at (90, 9, 296)); it
+was exported with `--only garden_gate --validate`, no import tooling needed.
 The Roman palace (`roman_palace`, Issue 439) has role `landmark` (#462): the
 Roman civic plan places it, and ordinary building selection excludes it. See
 `tools/issue439_import/README.md`.

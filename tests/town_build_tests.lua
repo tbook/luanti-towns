@@ -573,7 +573,7 @@ do
 	end
 	-- #471: fillers with floor-row entrances (entrance.y 1) are not in the raised
 	-- loop above. water_trough (entrance.y 2) is covered there.
-	for _, id in ipairs({"fletcher", "greengrocer", "small_cottage"}) do
+	for _, id in ipairs({"fletcher", "greengrocer", "small_cottage", "garden_gate"}) do
 		for _, rot in ipairs({0, 90, 180, 270}) do
 			local r, why = route(id, rot)
 			eq(r ~= nil, true, "real " .. id .. " door reachable at rotation " .. rot .. ": " .. tostring(why))
