@@ -851,6 +851,60 @@
       "rotation": 0,
       "entrance": {"x": 288, "y": 9, "z": 447},
       "role": "landmark"
+    },
+    {
+      "id": "fletcher",
+      "label": "Fletcher's lookout house",
+      "scan_min": {"x": 59, "y": 8, "z": 292},
+      "scan_max": {"x": 68, "y": 20, "z": 304},
+      "floor_y": 8,
+      "capture_min": {"x": 61, "y": 8, "z": 294},
+      "capture_max": {"x": 66, "y": 17, "z": 302},
+      "ground_y": 8,
+      "rotation": 0,
+      "entrance": {"x": 64, "y": 9, "z": 295},
+      "role": "workshop"
+    },
+    {
+      "id": "greengrocer",
+      "label": "Greengrocer",
+      "scan_min": {"x": 67, "y": 8, "z": 292},
+      "scan_max": {"x": 75, "y": 20, "z": 304},
+      "floor_y": 8,
+      "capture_min": {"x": 69, "y": 8, "z": 294},
+      "capture_max": {"x": 73, "y": 13, "z": 302},
+      "ground_y": 8,
+      "rotation": 0,
+      "entrance": {"x": 72, "y": 9, "z": 295},
+      "entrance_kind": "opening",
+      "role": "shop"
+    },
+    {
+      "id": "small_cottage",
+      "label": "Small cottage",
+      "scan_min": {"x": 74, "y": 8, "z": 292},
+      "scan_max": {"x": 81, "y": 20, "z": 304},
+      "floor_y": 8,
+      "capture_min": {"x": 76, "y": 8, "z": 294},
+      "capture_max": {"x": 79, "y": 12, "z": 302},
+      "ground_y": 8,
+      "rotation": 0,
+      "entrance": {"x": 78, "y": 9, "z": 297},
+      "role": "house"
+    },
+    {
+      "id": "water_trough",
+      "label": "Water trough",
+      "scan_min": {"x": 81, "y": 8, "z": 292},
+      "scan_max": {"x": 87, "y": 20, "z": 304},
+      "floor_y": 8,
+      "capture_min": {"x": 83, "y": 8, "z": 294},
+      "capture_max": {"x": 85, "y": 12, "z": 302},
+      "ground_y": 8,
+      "rotation": 0,
+      "entrance": {"x": 84, "y": 10, "z": 294},
+      "entrance_kind": "opening",
+      "role": "workshop"
     }
   ]
 }

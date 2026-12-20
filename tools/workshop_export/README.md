@@ -86,7 +86,8 @@ The catalog IDs are `tower`, `leather_worker`,
 `corner_house`, `jail`, `townhouses`, `weaver_house`, `scribe`, `gaboo_house`,
 `office_building`, `banker_house`, `butcher_shop`, `mason_yard`, and `chapel`.
 The `armory`, `castle`, `cathedral` compound and the hand-made `demo_house`
-are also in the catalog.
+are also in the catalog. The small fillers `fletcher`, `greengrocer`,
+`small_cottage` and `water_trough` (#471) are ordinary content, 3 to 6 wide.
 The Roman palace (`roman_palace`, Issue 439) has role `landmark` (#462): the
 Roman civic plan places it, and ordinary building selection excludes it. See
 `tools/issue439_import/README.md`.

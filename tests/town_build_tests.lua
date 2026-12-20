@@ -571,6 +571,14 @@ do
 			eq(r ~= nil, true, "real " .. id .. " route at rotation " .. rot .. ": " .. tostring(why))
 		end
 	end
+	-- #471: fillers with floor-row entrances (entrance.y 1) are not in the raised
+	-- loop above. water_trough (entrance.y 2) is covered there.
+	for _, id in ipairs({"fletcher", "greengrocer", "small_cottage"}) do
+		for _, rot in ipairs({0, 90, 180, 270}) do
+			local r, why = route(id, rot)
+			eq(r ~= nil, true, "real " .. id .. " door reachable at rotation " .. rot .. ": " .. tostring(why))
+		end
+	end
 	-- #96: tavern_2 keeps its cellar rows below the floor (ground_offset 2,
 	-- floor flush with the street), so its door is not a "raised" template.
 	local t2 = entries.tavern_2

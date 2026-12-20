@@ -43,6 +43,10 @@ local role_checks = {
 	soup_shop = "shop",
 	library = "shop",
 	blacksmith = "workshop",
+	fletcher = "workshop",
+	greengrocer = "shop",
+	small_cottage = "house",
+	water_trough = "workshop",
 	chapel = "chapel",
 	castle = "castle",
 	cathedral = "cathedral",
@@ -64,9 +68,9 @@ eq(catalog.VALID_ROLES.landmark, true, "generic fixed landmark role")
 eq(catalog.VALID_ROLES.invalid_role, nil, "invalid_role is not a role")
 
 -- Role filtering over the real catalog.
-eq(table.concat(catalog.ids_for_role("house"), ","), "banker_house,corner_house,demo_house,gaboo_house,scribe,townhouses,weaver_house", "house filter")
-eq(table.concat(catalog.ids_for_role("shop"), ","), "butcher_shop,library,office_building,soup_shop", "shop filter")
-eq(table.concat(catalog.ids_for_role("workshop"), ","), "armory,blacksmith,leather_worker,mason_yard", "workshop filter")
+eq(table.concat(catalog.ids_for_role("house"), ","), "banker_house,corner_house,demo_house,gaboo_house,scribe,small_cottage,townhouses,weaver_house", "house filter")
+eq(table.concat(catalog.ids_for_role("shop"), ","), "butcher_shop,greengrocer,library,office_building,soup_shop", "shop filter")
+eq(table.concat(catalog.ids_for_role("workshop"), ","), "armory,blacksmith,fletcher,leather_worker,mason_yard,water_trough", "workshop filter")
 eq(table.concat(catalog.ids_for_role("city_hall"), ","), "tower", "city_hall filter")
 eq(table.concat(catalog.ids_for_role("chapel"), ","), "chapel", "chapel filter")
 eq(table.concat(catalog.ids_for_role("jail"), ","), "jail", "jail filter")
@@ -84,6 +88,25 @@ for role in pairs(catalog.VALID_ROLES) do
 end
 local all = catalog.ids()
 for i = 2, #all do eq(all[i] > all[i - 1], true, "ids sorted") end
+
+-- Small filler buildings (ticket #471): sizes and entrances, and each fits the
+-- planner's filler width (src/frontage_packer.lua) and is 9 deep.
+do
+	local packer = dofile("src/frontage_packer.lua")(geometry)
+	local want = {
+		fletcher = {size = {6, 10, 9}, entrance = {3, 1, 1}},
+		greengrocer = {size = {5, 6, 9}, entrance = {3, 1, 1}},
+		small_cottage = {size = {4, 5, 9}, entrance = {2, 1, 3}},
+		water_trough = {size = {3, 5, 9}, entrance = {1, 2, 0}},
+	}
+	for id, w in pairs(want) do
+		local e = catalog.get(id)
+		eq(table.concat({e.size.x, e.size.y, e.size.z}, ","), table.concat(w.size, ","), id .. " size")
+		eq(table.concat({e.entrance.x, e.entrance.y, e.entrance.z}, ","), table.concat(w.entrance, ","), id .. " entrance")
+		eq(e.size.x <= packer.FILLER_MAX_WIDTH, true, id .. " is a filler width")
+		eq(e.size.z, 9, id .. " is 9 deep")
+	end
+end
 
 -- Role filtering with synthetic entries (restored afterwards).
 do

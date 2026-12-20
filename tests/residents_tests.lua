@@ -320,7 +320,8 @@ do
 	-- their sibling bed.
 	local expected = {banker_house = {2, 2}, castle = {20, 20}, cathedral = {7, 7},
 		corner_house = {3, 3}, gaboo_house = {3, 2}, leather_worker = {2, 2},
-		scribe = {2, 2}, soup_shop = {1, 1}, tavern_2 = {2, 2}, townhouses = {9, 9}, weaver_house = {1, 1}}
+		greengrocer = {1, 1}, scribe = {2, 2}, small_cottage = {1, 1}, soup_shop = {1, 1},
+		tavern_2 = {2, 2}, townhouses = {9, 9}, weaver_house = {1, 1}}
 	local total_beds = 0
 	for id, counts in pairs(expected) do
 		local want, valid = counts[1], counts[2]
@@ -374,7 +375,7 @@ do
 			end
 		end
 	end
-	eq(total_beds, 52, "total manual beds across stock templates")
+	eq(total_beds, 54, "total manual beds across stock templates")
 end
 
 -- Spawn and claim (ticket #48): fake engine and fake mod-storage record.
