@@ -44,6 +44,19 @@ updated to the new position, the section 2 drawing and the
 redrawn and show the previous position, and section 16's ticket texts are
 the historical proposals. The source of truth is `src/roman_civic_plan.lua`.
 
+**Amendment, 2026-12-20 (#522): a building row beside the hippodrome.** Band
+`west` (ring_west) narrows from 5 to 4 nodes: its span is now 23..26 from the
+forum edge, so the road loses its west column and occupies x -42..-39, z 3..71.
+`west_bath_east` follows the road edge one node east, at x -51..-43 (was
+-52..-44). A new ordinary block `hippodrome_east` (ring west, outer side, from
+39 to 65) fills the strip between the hippodrome and ring_west at x -51..-43,
+z 39..65 (9 x 27). It is appended last to `blocks`, so the other run ids keep
+their order. The hippodrome and ring_west_outer do not move. The block lies
+where the 2026-11-02 door court (x -50..-45) was; the two hippodrome doors that
+open into it are handled in a separate ticket. Gaps in the row are allowed, and
+some seeds will not fill it. The sections above that give ring_west at x -44..-39
+are the pre-#522 values (the planner had x -43..-39 at the time).
+
 Files in `docs/roman_expansion_221/`:
 
 - `proposed_roman_civic_plan.lua.txt`: the complete proposed
@@ -261,7 +274,7 @@ air only; its positions and materials are the `colonnade` table in
 | ring_south (south, 26..31) | x 3..81, z -47..-42 | span 3..37 -> 3..81: crosses ring_east |
 | ring_south_outer (south_outer, 59..64) | x 6..81, z -80..-75 | span 6..37 -> 6..81 |
 | ring_east (east, 23..28) | x 38..43, z -80..71 | unchanged |
-| ring_west (west, 23..28) | x -44..-39, z 3..71 | unchanged |
+| ring_west (west, 23..28; 23..26 since #522) | x -43..-39, z 3..71 (x -42..-39 since #522, 4 wide) | unchanged before #522 |
 | ring_west_outer (new band west_outer: arm west, 51..56, span 3..40) | x -72..-67, z 3..40 | new: T off the western decumanus, ends against the hippodrome's south side. It stops at z 40 and does not reach ring_north_outer (z 66..71); the hippodrome footprint (z 41..65) lies between them. Since #365 its x range contains the hippodrome entrance (-69, 62) and approach (-69, 66) |
 | ring_south_west (new band south_west: arm south, 53..58, span -91..-4) | x -91..-4, z -74..-69 | new: T off the southern cardo's west side, under the bath (2 rows of grass, z -68..-67, between road and bath) |
 | ring_east_outer (new band east_outer: arm east, 51..56, span -41..-4) | x 66..71, z -41..-4 | new: links the eastern decumanus to ring_south beside domus_3 (replaces block east_end_south) |

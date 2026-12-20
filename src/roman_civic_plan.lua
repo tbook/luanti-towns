@@ -74,8 +74,8 @@ return {
 	},
 
 	-- Ring street (issue #164): a loop behind the main streets, as secondary
-	-- bands five nodes wide (issue #461). Position bands to meet the adjacent
-	-- landmarks. Each band is the node range
+	-- bands five nodes wide (issue #461), except west, four wide (#522).
+	-- Position bands to meet the adjacent landmarks. Each band is the node range
 	-- from..to outward from the forum edge (as arm positions) along the axis
 	-- of its arm, and span = {lo, hi}, the compass extent across it (x for
 	-- north and south bands, z for east and west). The north bands cross the
@@ -95,7 +95,7 @@ return {
 		-- These bypass the terminal landmarks using the existing secondary streets.
 		{name = "east", arm = "east", from = 23, to = 27, span = {-88, 70}},
 		-- #470: both western bands cross the decumanus and end at the bath.
-		{name = "west", arm = "west", from = 23, to = 27, span = {-23, 85}},
+		{name = "west", arm = "west", from = 23, to = 26, span = {-23, 85}},
 		-- Issue #353: west_outer ends at the hippodrome’s south side;
 		-- south_west meets the southern cardo beside the bath; east_outer links domus_3.
 		{name = "west_outer", arm = "west", from = 52, to = 56, span = {-23, 40}},
@@ -188,5 +188,7 @@ return {
 		-- Keep the palace frontage open; the smaller block starts east of it.
 		{name = "southeast_edge", ring = "south_outer", side = "outer", from = 43, to = 81},
 		{name = "palace_east_edge", ring = "south_outer", side = "outer", from = 29, to = 37},
+		-- #522: ordinary buildings in the strip between the hippodrome and ring_west.
+		{name = "hippodrome_east", ring = "west", side = "outer", from = 39, to = 65},
 	},
 }
