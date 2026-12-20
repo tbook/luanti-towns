@@ -1,5 +1,10 @@
 # Roman expansion layout (issue #221)
 
+Current layout update (#518): the Coliseum (`amphitheater`) moves one node
+toward the forum, to `at 28`, x 43..71, z 3..31, approach (58,2). It now sits
+flush against ring_east, removing the grass strip at x 43. `domus_3` is
+unchanged.
+
 Current layout update (#490): `domus_4` is the smaller Workshop domus,
 at x -64..-44, z 3..33, facing the western decumanus. The north band
 now runs x -95..81, z 34..38: it passes the domus and hippodrome, crosses
@@ -287,7 +292,7 @@ All sites. Unchanged rows are listed so the table is complete; "new" and
 | temple_east, temple_west | temple | arm north, +x / -x, at 0, faces forum | 270 | x 3..14 / -15..-4, z 15..32 | (9,14) / (-9,14) | unchanged |
 | temple_of_vesta | temple_of_vesta | existing arm landmark: arm south, side +x, at 0, faces forum | 180 | x 3..13, z -26..-16 (11 x 11) | (8,-15) on forum | new (#352) |
 | hippodrome | hippodrome | existing ring landmark: ring north_outer, side inner, at -87 (was -91 before #365) | 180 | x -87..-51, z 41..65 (37 x 25) | (-69,66) on ring_north_outer | new (#353); moved 4 east (#365) |
-| amphitheater | amphitheater | arm east +z at 29 | 0 | x 44..72, z 3..31 | (59,2) | unchanged |
+| amphitheater | amphitheater | arm east +z at 28 | 0 | x 43..71, z 3..31 | (58,2) | moved one node east, flush with ring_east (#518) |
 | insula_north_east / _north_west / _south | insula | ring north outer at 3 / -38; ring south outer at 3 | 0 / 0 / 180 | x 3..37 / -38..-4, z 39..65; x 3..37, z -74..-48 | (20,38) / (-21,38) / (20,-47) | unchanged |
 | domus_1 | domus | ring east outer at 39 | 0 | x 44..81, z 39..60 | (43,48) | unchanged |
 | basilica | basilica | arm east -z at 0 | 270 | x 15..30, z -31..-4 | (23,-3) | unchanged |

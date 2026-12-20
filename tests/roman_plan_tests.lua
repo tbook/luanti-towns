@@ -249,6 +249,7 @@ eq(plan.sites.domus_4.arm, "west", "domus_4 on the west arm")
 -- The amphitheater stands in the north-east, beyond the ring's east band.
 local amph = plan.sites.amphitheater.rect
 eq(amph.x1 > R.e.x2 and amph.z1 > cz0, true, "amphitheater is in the north-east outside the ring")
+eq(amph.x1 == R.e.x2 + 1, true, "amphitheater is flush with the east band (#518)")
 -- East/west arms reach arches at 59; north reaches its forecourt at 57;
 -- south extends to the palace at 72 (#462).
 for arm, st in pairs(arm_streets) do
@@ -817,7 +818,7 @@ do
 	local pins = {
 		{"domus_1", 43, 39, 80, 60}, {"basilica", 15, -31, 30, -4},
 		{"domus_3", 44, -41, 65, -4}, {"domus_4", -64, 3, -44, 33},
-		{"amphitheater", 44, 3, 72, 31}, {"vespasianum_east", 30, 3, 37, 12},
+		{"amphitheater", 43, 3, 71, 31}, {"vespasianum_east", 30, 3, 37, 12},
 		{"insula_north_east", 3, 39, 37, 65}, {"insula_north_west", -38, 39, -4, 65},
 		{"insula_south", 3, -74, 37, -48},
 		{"jupiter_forecourt", -10, 72, 9, 79}, {"temple_of_jupiter", -10, 80, 9, 106},
