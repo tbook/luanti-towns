@@ -30,10 +30,10 @@ local plan = plan_at(100, -50, 7)
 eq(plan.town_type, "roman", "Roman plan carries its town type")
 eq(planner.validate(plan), true, "selected Roman plan passes authored validation")
 
--- Exact monument census: 19 placements from fourteen templates (vespasianum, #218;
--- temple_of_vesta, #352; hippodrome, #353).
+-- Exact monument census: 21 placements from sixteen templates (vespasianum, #218;
+-- temple_of_vesta, #352; hippodrome, #353; roman_odeon and roman_publican_office, #527).
 local list = landmarks(plan)
-eq(#list, 19, "19 monument placements")
+eq(#list, 21, "21 monument placements")
 local counts, names, n = {}, {}, 0
 for _, s in ipairs(list) do
 	counts[s.id] = (counts[s.id] or 0) + 1
@@ -41,13 +41,13 @@ for _, s in ipairs(list) do
 	names[s.name] = true
 	eq(plan.sites[s.name], s, s.name .. " is keyed by its own name")
 end
-for id, want in pairs({arch = 2, roman_palace = 1, temple_of_jupiter = 1, temple_of_vesta = 1, temple = 2, domus = 2, small_domus = 1, basilica = 1, theatre = 1, amphitheater = 1, bath = 1, insula = 3, vespasianum = 1, hippodrome = 1}) do
+for id, want in pairs({arch = 2, roman_palace = 1, temple_of_jupiter = 1, temple_of_vesta = 1, temple = 2, domus = 2, small_domus = 1, basilica = 1, theatre = 1, amphitheater = 1, bath = 1, insula = 3, vespasianum = 1, hippodrome = 1, roman_odeon = 1, roman_publican_office = 1}) do
 	eq(counts[id], want, id .. " count")
 	n = n + 1
 end
 eq(counts.villa, nil, "villa remains absent from the Roman authored plan")
-eq(n, 14, "fourteen templates")
-eq(#plan.site_order, 21, "forum, forecourt and 19 monuments in site order")
+eq(n, 16, "sixteen templates")
+eq(#plan.site_order, 23, "forum, forecourt and 21 monuments in site order")
 
 -- Vespasianum (#218): one latrine at the far end of the east arm's north
 -- frontage. Its -X opening turns to -z (rotation 270), toward the decumanus,
@@ -64,6 +64,41 @@ do
 	eq(v.rect.x1 == cx + 30 and v.rect.z1 == cz + 3 and v.rect.x2 == cx + 37 and v.rect.z2 == cz + 12, true,
 		"vespasianum rect at origin plan")
 	eq(v.approach.pos.x == cx + 34 and v.approach.pos.z == cz + 2, true, "vespasianum approach on the decumanus")
+end
+
+-- Odeon and publican's office (#527), imported from World 5's forum. The plan is
+-- centred at (100,-50); the origin rects (odeon 15..25 x 3..23, office -15..-4 x
+-- -23..-16) and entrances (20,4), (-10,-17) translate by the centre.
+do
+	local cx, cz = plan.center.x, plan.center.z
+	local function at(r, x1, z1, x2, z2) return r.x1 == cx + x1 and r.z1 == cz + z1 and r.x2 == cx + x2 and r.z2 == cz + z2 end
+	local o = plan.sites.odeon
+	eq(o.id, "roman_odeon", "odeon template")
+	eq(o.arm, "east", "odeon on the east arm")
+	eq(o.rotation, 0, "odeon rotation 0")
+	eq(o.facing.x == 0 and o.facing.z == -1, true, "odeon door faces -z, the decumanus")
+	eq(at(o.rect, 15, 3, 25, 23), true, "odeon rect beside the forum's east edge")
+	eq(o.entrance.x == cx + 20 and o.entrance.z == cz + 4, true, "odeon entrance")
+	eq(o.approach.pos.x == cx + 20 and o.approach.pos.z == cz + 2, true, "odeon approach on the decumanus")
+	local po = plan.sites.publican_office
+	eq(po.id, "roman_publican_office", "publican's office template")
+	eq(po.arm, "south", "publican's office on the south arm")
+	eq(po.rotation, 180, "publican's office rotation 180")
+	eq(po.facing.x == 0 and po.facing.z == 1, true, "publican's office door faces +z, the forum")
+	eq(at(po.rect, -15, -23, -4, -16), true, "publican's office rect beside the cardo_south and forum")
+	eq(po.entrance.x == cx - 10 and po.entrance.z == cz - 17, true, "publican's office entrance")
+	eq(po.approach.pos.z == cz - 15, true, "publican's office approach on the forum's south edge")
+	eq(po.rect.z1 - 1, plan.sites.bath.rect.z2, "publican's office meets the bath")
+	for _, name in ipairs({"odeon", "publican_office"}) do
+		for _, other in ipairs(plan.site_order) do
+			if other ~= name and plan.sites[other].rect then
+				eq(overlap(plan.sites[name].rect, plan.sites[other].rect), false, name .. " overlaps no site: " .. other)
+			end
+		end
+		for _, b in ipairs(plan.blocks) do
+			eq(overlap(plan.sites[name].rect, b.rect), false, name .. " overlaps no block: " .. b.name)
+		end
+	end
 end
 
 -- Arms: the theatre and amphitheater differ, and the bath uses the south arm.
@@ -438,9 +473,11 @@ for i, f in ipairs(plan.frontage) do
 		if st.arm then arms_faced[st.arm] = true else ring_faced[st.ring] = true end
 	end
 end
-for _, arm in ipairs({"south", "east", "west"}) do
+for _, arm in ipairs({"south", "west"}) do
 	eq(arms_faced[arm], true, arm .. " arm has street frontage")
 end
+-- #527: the odeon replaces block east_forum_north, so the east arm has none.
+eq(arms_faced.east, nil, "east arm has no block frontage")
 -- Issue #202: the authored block list gives the north arm no block frontage.
 eq(arms_faced.north, nil, "north arm has no block frontage")
 for _, band in ipairs({"north", "north_outer", "east", "south", "west"}) do
@@ -471,11 +508,12 @@ for i, want in ipairs(ring_sides) do
 end
 -- Issue #352: Vesta takes the south forum edge, so block south_east_inner's
 -- forum run is gone. The theatre (#470) replaces the southwest run too,
--- leaving two runs on the east and west edges.
-eq(forum_runs >= 2, true, "forum edges carry frontage")
+-- leaving the west edge (west_forum_north). The odeon (#527) takes the east edge.
+eq(forum_runs >= 1, true, "forum edges carry frontage")
 local forum_sides = {}
-for _, f in ipairs(plan.frontage) do if f.square then forum_sides[f.side] = true end end
-eq(forum_sides["-x"] and forum_sides["+x"], true, "east and west forum edges carry frontage")
+for _, f in ipairs(plan.frontage) do if f.square == "forum" then forum_sides[f.side] = true end end
+eq(forum_sides["+x"], true, "the west forum edge carries frontage")
+eq(forum_sides["-x"], nil, "the east forum edge carries no frontage (odeon, #527)")
 eq(forum_sides["+z"], nil, "the south forum edge carries no frontage (Vesta, #352)")
 eq(plan_at(5, 5, 1).blocks[1].rect.x1 - 5, plan.blocks[1].rect.x1 - 100, "blocks translate with the centre")
 local none0, why0 = roman.plan({x = 0, z = 0}, 1)
@@ -483,10 +521,10 @@ eq(none0, nil, "blocks need a catalog row depth")
 eq(why0:find("row depth", 1, true) ~= nil, true, "missing row depth reason")
 local shallow = roman.plan({x = 0, z = 0}, 1, nil, row_depth - 1)
 -- Depth is the axis perpendicular to the block's side: x for east/west sides,
--- z for north/south sides. blocks[1] is east_forum_north, on a +z side.
+-- z for north/south sides. blocks[1] is south_east_inner, on a +x side.
 local sb = shallow.blocks[1]
 local depth = (sb.side == "+x" or sb.side == "-x") and sb.size.x or sb.size.z
-eq(sb.side, "+z", "first block is on a +z side")
+eq(sb.side, "+x", "first block is on a +x side")
 eq(depth, row_depth - 1, "block depth follows the row depth policy")
 
 -- Same civic arrangement for every seed; a different centre only translates it.
@@ -824,6 +862,8 @@ do
 		{"insula_south", 3, -74, 37, -48},
 		{"jupiter_forecourt", -10, 72, 9, 79}, {"temple_of_jupiter", -10, 80, 9, 106},
 		{"temple_of_vesta", 3, -26, 13, -16}, {"hippodrome", -88, 41, -52, 65},
+		-- #527: the odeon on the forum's east edge and the publican's office on its south edge.
+		{"odeon", 15, 3, 25, 23}, {"publican_office", -15, -23, -4, -16},
 	}
 	local function rect_pin(r, pin, label)
 		eq(r.x1, pin[2], label .. " x1")
@@ -835,7 +875,6 @@ do
 		rect_pin(origin.sites[pin[1]].rect, pin, pin[1] .. " rect at the origin")
 	end
 	local block_pins = {
-		{"east_forum_north", 15, 3, 29, 11},
 		{"south_east_inner", 3, -41, 11, -27},
 		{"west_forum_north", -38, 3, -16, 11},
 		{"ring_north_inner_east", 15, 25, 37, 33},

@@ -57,6 +57,21 @@ open into it are handled in a separate ticket. Gaps in the row are allowed, and
 some seeds will not fill it. The sections above that give ring_west at x -44..-39
 are the pre-#522 values (the planner had x -43..-39 at the time).
 
+**Amendment, 2026-12-20 (#527): odeon and publican's office on the forum.** Two
+buildings the owner built in World 5's forum are now fixed landmarks
+(`roman_odeon`, `roman_publican_office`, `schematics/templates`, captured with
+`tools/workshop_export/export.py --world <World 5>`; see
+`tools/workshop_export/README.md`). The odeon (11 x 10 x 21, door at (5,2,1))
+stands on the forum's east edge, flush against the north side of decumanus_east:
+arm east, side +z, at 0, rotation 0, x 15..25, z 3..23, entrance (20, 4), approach
+(20, 2). It replaces block `east_forum_north` (x 15..29, z 3..11), which is
+removed; the four nodes east of it are too narrow for a building, and the
+vespasianum (x 30..37) is unchanged. The publican's office (12 x 9 x 8, door at
+(6,2,1)) stands on the forum's south edge west of the cardo, mirroring Vesta: arm
+south, side -x, at 0, rotation 180, x -15..-4, z -23..-16, entrance (-10, -17),
+approach (-10, -15) on the forum; it meets the bath (z -24) with no gap. The
+sections below that list `east_forum_north` are the earlier layout.
+
 Files in `docs/roman_expansion_221/`:
 
 - `proposed_roman_civic_plan.lua.txt`: the complete proposed

@@ -905,6 +905,34 @@
       "entrance": {"x": 84, "y": 10, "z": 294},
       "entrance_kind": "opening",
       "role": "workshop"
+    },
+    {
+      "id": "roman_odeon",
+      "label": "Roman odeon (World 5 forum)",
+      "scan_min": {"x": -824, "y": 7, "z": 172},
+      "scan_max": {"x": -810, "y": 18, "z": 194},
+      "floor_y": 8,
+      "capture_min": {"x": -822, "y": 8, "z": 173},
+      "capture_max": {"x": -812, "y": 17, "z": 193},
+      "ground_y": 8,
+      "clip_to_capture": true,
+      "rotation": 0,
+      "entrance": {"x": -817, "y": 10, "z": 174},
+      "role": "landmark"
+    },
+    {
+      "id": "roman_publican_office",
+      "label": "Roman publican's office (World 5 forum)",
+      "scan_min": {"x": -853, "y": 7, "z": 146},
+      "scan_max": {"x": -840, "y": 17, "z": 155},
+      "floor_y": 8,
+      "capture_min": {"x": -852, "y": 8, "z": 147},
+      "capture_max": {"x": -841, "y": 16, "z": 154},
+      "ground_y": 8,
+      "clip_to_capture": true,
+      "rotation": 180,
+      "entrance": {"x": -847, "y": 10, "z": 153},
+      "role": "landmark"
     }
   ]
 }

@@ -60,6 +60,9 @@ EXCLUDED = {
     'well': 'stock village template, not a TownsWorkshop build',
     'library': 'stock village template, not a TownsWorkshop build',
     'blacksmith': 'stock village template, not a TownsWorkshop build',
+    # Captured from World 5's forum (#527); the workshop_export/buildings.json boxes are World 5 coordinates.
+    'roman_odeon': 'captured from World 5 (#527), not a TownsWorkshop build',
+    'roman_publican_office': 'captured from World 5 (#527), not a TownsWorkshop build',
 }
 # Geometry-bearing record fields; a change in one of them moves test pins / catalogs.
 GEOMETRY_KEYS = ('size', 'entrance', 'entrance_kind', 'ground_offset', 'rotation')
