@@ -106,8 +106,10 @@ local arm_streets, ring_streets = {}, {}
 for i, st in ipairs(plan.streets) do
 	eq(st.kind, (i <= 4 or st.exit) and "principal" or "secondary", st.name .. " kind")
 	if st.kind == "secondary" then
-		eq(st.width, 5, st.name .. " width metadata")
-		eq(math.min(st.rect.x2 - st.rect.x1 + 1, st.rect.z2 - st.rect.z1 + 1), 5,
+		-- #522: ring_west narrows to four; the other bands stay five.
+		local want_width = st.name == "ring_west" and 4 or 5
+		eq(st.width, want_width, st.name .. " width metadata")
+		eq(math.min(st.rect.x2 - st.rect.x1 + 1, st.rect.z2 - st.rect.z1 + 1), want_width,
 			st.name .. " paved width")
 	end
 	if st.exit then eq(i > 13, true, st.name .. " follows the ring bands")
@@ -173,7 +175,7 @@ do
 	local pins = {
 		north = {-95, 34, 81, 38}, north_outer = {-91, 66, 81, 70},
 		south = {3, -47, 81, -43}, south_outer = {3, -79, 81, -75},
-		east = {38, -88, 42, 70}, west = {-43, -23, -39, 85},
+		east = {38, -88, 42, 70}, west = {-42, -23, -39, 85},
 		west_outer = {-72, -23, -68, 40}, south_west = {-91, -72, -4, -68},
 		east_outer = {67, -42, 71, -4},
 	}
@@ -461,9 +463,9 @@ for _, b in ipairs(plan.blocks) do
 		eq(faces, true, b.name .. " has frontage facing the ring")
 	end
 end
-eq(#ring_blocks, 20, "twenty ring-relative blocks including southern edge")
+eq(#ring_blocks, 21, "twenty-one ring-relative blocks including southern edge and hippodrome_east")
 -- Issue #354: ten ring blocks follow the earlier blocks (northwest split by #464).
-local ring_sides = {"-z", "+z", "+z", "+z", "+x", "+z", "-z", "+x", "-x", "-z", "+z", "-x", "-z", "-z", "+x", "-x", "+x", "-x", "-z", "-z"}
+local ring_sides = {"-z", "+z", "+z", "+z", "+x", "+z", "-z", "+x", "-x", "-z", "+z", "-x", "-z", "-z", "+x", "-x", "+x", "-x", "-z", "-z", "-x"}
 for i, want in ipairs(ring_sides) do
 	eq(ring_blocks[i] and ring_blocks[i].side, want, "ring block " .. i .. " uses the expected side")
 end
@@ -845,11 +847,13 @@ do
 		{"ring_south_outer_east", 53, -56, 81, -48}, {"ring_south_outer_inner_east", 53, -74, 81, -66},
 		{"west_outer_west", -81, 6, -73, 33}, {"south_west_outer", -91, -81, -7, -73},
 		{"east_amph_north", 73, 25, 81, 33}, {"east_outer_east", 72, -41, 80, -7},
-		{"west_bath_east", -52, -23, -44, -4},
+		{"west_bath_east", -51, -23, -43, -4},
 		{"west_bath_middle", -67, -23, -59, -4},
 		{"west_bath_west", -81, -23, -73, -7},
 		{"southeast_edge", 43, -88, 81, -80},
 		{"palace_east_edge", 29, -88, 37, -80},
+		-- #522: the row beside the hippodrome, between it and ring_west.
+		{"hippodrome_east", -51, 39, -43, 65},
 	}
 	eq(#origin.blocks, #block_pins, "block count matches the authored list")
 	local by_name = {}
