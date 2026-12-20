@@ -78,7 +78,7 @@ for id, f in pairs(fixtures) do
 	end
 end
 eq(table.concat(catalog.ids_for_role("landmark"), ","),
-	"amphitheater,arch,basilica,bath,domus,hippodrome,insula,roman_palace,small_domus,temple,temple_of_jupiter,temple_of_vesta,theatre,vespasianum", "fixed Roman templates")
+	"amphitheater,arch,basilica,bath,domus,hippodrome,insula,roman_odeon,roman_palace,roman_publican_office,small_domus,temple,temple_of_jupiter,temple_of_vesta,theatre,vespasianum", "fixed Roman templates")
 local small = catalog.get("small_domus")
 eq(small.role, "landmark", "small domus is a fixed landmark")
 eq(small.size.x, 21, "small domus width")
@@ -89,6 +89,18 @@ eq(small.entrance.x, 10, "small domus entrance x")
 eq(small.entrance.y, 2, "small domus entrance y")
 eq(small.entrance.z, 1, "small domus entrance z")
 eq(cache["./" .. small.path].at(10, 2, 1):find("_door_b_", 1, true) ~= nil, true, "small domus front door")
+-- #527: the odeon and publican's office, imported from the World 5 forum.
+do
+	local odeon, office = catalog.get("roman_odeon"), catalog.get("roman_publican_office")
+	eq(odeon.role, "landmark", "odeon is a fixed landmark")
+	eq(odeon.size.x == 11 and odeon.size.y == 10 and odeon.size.z == 21, true, "odeon size")
+	eq(odeon.entrance.x == 5 and odeon.entrance.y == 2 and odeon.entrance.z == 1, true, "odeon entrance")
+	eq(cache["./" .. odeon.path].at(5, 2, 1):find("_door_b_", 1, true) ~= nil, true, "odeon front door")
+	eq(office.role, "landmark", "publican's office is a fixed landmark")
+	eq(office.size.x == 12 and office.size.y == 9 and office.size.z == 8, true, "publican's office size")
+	eq(office.entrance.x == 6 and office.entrance.y == 2 and office.entrance.z == 1, true, "publican's office entrance")
+	eq(cache["./" .. office.path].at(6, 2, 1):find("_door_b_", 1, true) ~= nil, true, "publican's office front door")
+end
 eq(catalog.entries.villa, nil, "villa remains outside the urban catalog")
 eq(catalog.entries.aqueduct, nil, "aqueduct remains import only")
 local profile = assert(planner.landmark_profile(snapshot))

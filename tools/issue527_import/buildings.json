@@ -1,0 +1,4 @@
+[
+  {"id":"roman_odeon","label":"Roman odeon","source":"World 5","min":{"x":-822,"y":8,"z":173},"max":{"x":-812,"y":17,"z":193},"origin":{"x":400,"y":8,"z":500}},
+  {"id":"roman_publican_office","label":"Roman publican's office","source":"World 5","min":{"x":-852,"y":8,"z":147},"max":{"x":-841,"y":16,"z":154},"origin":{"x":420,"y":8,"z":500}}
+]

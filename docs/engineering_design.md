@@ -484,8 +484,8 @@ One public latrine (issue #218, the imported vespasianum) is a fixed landmark
 at the far end of the east arm's north frontage: `arm = "east"`, `side = "+z"`,
 `at = 15`, `rotation = 270`, so its -X opening faces the decumanus and its
 approach is the paved street node beside it. It is pre-placed rather than
-packed, and it trims block `east_forum_north` to nodes 0..14, so the forum's
-east edge keeps its frontage run. The vespasianum's water channel is enclosed
+packed, and it originally trimmed block `east_forum_north` to nodes 0..14
+(that block was later replaced by the odeon, #527). The vespasianum's water channel is enclosed
 by its walls (no water-reachable cell touches the box exterior).
 Blocks may stand flush against a ring band's inner or
 outer side. Each ring band is a `bands` entry in `roman_civic_plan.lua`:

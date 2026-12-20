@@ -114,6 +114,18 @@ door is at (288, 9, 447), facing -Z; its canonical offset is (10, 2, 1).
 The Roman plan places it beside the western decumanus. Re-export it with
 `--only small_domus --validate`.
 
+The Roman odeon (`roman_odeon`) and publican's office (`roman_publican_office`,
+#527) are fixed landmarks. The owner built them in the forum of a generated Roman
+town in World 5; `tools/issue527_import/` staged copies into TownsWorkshop (odeon
+origin (400, 8, 500), office origin (420, 8, 500), open natural ground east of the
+palace) and the TownsWorkshop copies are the canonical source for re-export and
+`tools/reimport.py`. Odeon: box (400, 8, 500) through (410, 17, 520), 11 x 10 x 21,
+front door (405, 10, 501) facing -Z (rotation 0), canonical entrance (5, 2, 1).
+Publican's office: box (420, 8, 500) through (431, 16, 507), 12 x 9 x 8, front
+double door at (425, 10, 506) facing +Z (rotation 180), canonical entrance
+(6, 2, 1). Both keep the terrain row at Y=8 (`ground_offset` 0). Re-export with
+`--only roman_odeon roman_publican_office --validate`.
+
 `tools/reimport.py` is the one entry point for re-importing buildings you edited
 in TownsWorkshop. It orchestrates the exporters below (template path
 `workshop_export/export.py`, Roman path `issue139_import/export_roman.py`,

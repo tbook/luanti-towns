@@ -905,6 +905,32 @@
       "entrance": {"x": 84, "y": 10, "z": 294},
       "entrance_kind": "opening",
       "role": "workshop"
+    },
+    {
+      "id": "roman_odeon",
+      "label": "Roman odeon",
+      "scan_min": {"x": 398, "y": 7, "z": 499},
+      "scan_max": {"x": 412, "y": 18, "z": 522},
+      "floor_y": 8,
+      "capture_min": {"x": 400, "y": 8, "z": 500},
+      "capture_max": {"x": 410, "y": 17, "z": 520},
+      "ground_y": 8,
+      "rotation": 0,
+      "entrance": {"x": 405, "y": 10, "z": 501},
+      "role": "landmark"
+    },
+    {
+      "id": "roman_publican_office",
+      "label": "Roman publican's office",
+      "scan_min": {"x": 418, "y": 7, "z": 498},
+      "scan_max": {"x": 433, "y": 17, "z": 509},
+      "floor_y": 8,
+      "capture_min": {"x": 420, "y": 8, "z": 500},
+      "capture_max": {"x": 431, "y": 16, "z": 507},
+      "ground_y": 8,
+      "rotation": 180,
+      "entrance": {"x": 425, "y": 10, "z": 506},
+      "role": "landmark"
     }
   ]
 }

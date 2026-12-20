@@ -140,6 +140,12 @@ return {
 		-- (rotation 180) opens +z onto ring_north_outer. Its entrance lines up with the
 		-- west_outer road (#495), and its south edge meets that road.
 		{name = "hippodrome", id = "hippodrome", ring = "north_outer", side = "inner", at = -88, rotation = 180},
+		-- Publican's office (#527) on the forum's south edge, west of the cardo and
+		-- mirroring Vesta: it ends at the bath (bath at = 8), door toward the forum.
+		{name = "publican_office", id = "roman_publican_office", arm = "south", side = "-x", at = 0, rotation = 180, faces = "forum"},
+		-- Odeon (#527) on the forum's east edge, north of the decumanus; its door faces
+		-- the decumanus. It replaces the former block east_forum_north.
+		{name = "odeon", id = "roman_odeon", arm = "east", side = "+z", at = 0, rotation = 0},
 	},
 
 	-- Buildable blocks for ordinary buildings: explicit rectangles in the
@@ -157,7 +163,6 @@ return {
 	-- "inner". from..to are compass coordinates along the band, relative to
 	-- the forum centre (x for north and south bands, z for east and west).
 	blocks = {
-		{name = "east_forum_north", arm = "east", side = "+z", from = 0, to = 14},
 		{name = "south_east_inner", arm = "south", side = "+x", from = 11, to = 25},
 		{name = "west_forum_north", arm = "west", side = "+z", from = 0, to = 22},
 		{name = "ring_north_inner_east", ring = "north", side = "inner", from = 15, to = 37},
