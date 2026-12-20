@@ -2614,7 +2614,7 @@
       "entrance_kind": "door",
       "ground_offset": 0,
       "id": "roman_odeon",
-      "label": "Roman odeon (World 5 forum)",
+      "label": "Roman odeon",
       "required_nodes": [
         "mcl_colorblocks:hardened_clay",
         "mcl_colorblocks:hardened_clay_white",
@@ -2648,14 +2648,14 @@
         "z": 21
       },
       "source_max": {
-        "x": -812,
+        "x": 410,
         "y": 17,
-        "z": 193
+        "z": 520
       },
       "source_min": {
-        "x": -822,
+        "x": 400,
         "y": 8,
-        "z": 173
+        "z": 500
       },
       "source_size": {
         "x": 11,
@@ -2665,7 +2665,7 @@
       "verified_nodes": 2310,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "32c1665e6c2a4b83fa38902aa2e6312e1a9026592034c4f3356d822b5acf22ec"
+      "snapshot_sha256": "37c7083c39c28e0f309331612ec6b8b55b479f3ce859dfc60b088ce5cc517818"
     },
     {
       "entrance": {
@@ -2676,7 +2676,7 @@
       "entrance_kind": "door",
       "ground_offset": 0,
       "id": "roman_publican_office",
-      "label": "Roman publican's office (World 5 forum)",
+      "label": "Roman publican's office",
       "required_nodes": [
         "mcl_cartography_table:cartography_table",
         "mcl_colorblocks:hardened_clay",
@@ -2715,14 +2715,14 @@
         "z": 8
       },
       "source_max": {
-        "x": -841,
+        "x": 431,
         "y": 16,
-        "z": 154
+        "z": 507
       },
       "source_min": {
-        "x": -852,
+        "x": 420,
         "y": 8,
-        "z": 147
+        "z": 500
       },
       "source_size": {
         "x": 12,
@@ -2732,7 +2732,7 @@
       "verified_nodes": 864,
       "wall_count": 6,
       "wall_mismatches": 0,
-      "snapshot_sha256": "32c1665e6c2a4b83fa38902aa2e6312e1a9026592034c4f3356d822b5acf22ec"
+      "snapshot_sha256": "37c7083c39c28e0f309331612ec6b8b55b479f3ce859dfc60b088ce5cc517818"
     }
   ],
   "runtime_validation": {

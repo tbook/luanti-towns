@@ -89,7 +89,7 @@ eq(small.entrance.x, 10, "small domus entrance x")
 eq(small.entrance.y, 2, "small domus entrance y")
 eq(small.entrance.z, 1, "small domus entrance z")
 eq(cache["./" .. small.path].at(10, 2, 1):find("_door_b_", 1, true) ~= nil, true, "small domus front door")
--- #527: the odeon and publican's office, imported from World 5's forum.
+-- #527: the odeon and publican's office, imported from the World 5 forum.
 do
 	local odeon, office = catalog.get("roman_odeon"), catalog.get("roman_publican_office")
 	eq(odeon.role, "landmark", "odeon is a fixed landmark")

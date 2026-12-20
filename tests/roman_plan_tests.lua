@@ -66,7 +66,7 @@ do
 	eq(v.approach.pos.x == cx + 34 and v.approach.pos.z == cz + 2, true, "vespasianum approach on the decumanus")
 end
 
--- Odeon and publican's office (#527), imported from World 5's forum. The plan is
+-- Odeon and publican's office (#527), imported from the World 5 forum. The plan is
 -- centred at (100,-50); the origin rects (odeon 15..25 x 3..23, office -15..-4 x
 -- -23..-16) and entrances (20,4), (-10,-17) translate by the centre.
 do
