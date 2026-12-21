@@ -118,11 +118,13 @@ local u = 0
 for _, x in ipairs(res.unused) do u = u + x.length end
 eq(u, 5, "obstacle gap unused")
 
--- Depth: entries deeper than the block are excluded.
+-- Depth: entries deeper than the block are excluded. A 3-wide entry is infill
+-- only (ticket #519), so the pool also needs a 4-wide one to place anything.
+local QUAD = {size = {x = 4, y = 5, z = 4}, entrance = {x = 1, y = 1, z = 0}}
 res = packer.pack{run = RUNS["-z"], block = {id = 7, rect = R(10, 10, 29, 14)},
-	entries = {deep = E.deep, narrow = E.narrow}, seed = 2}
-for _, p in ipairs(res.placements) do eq(p.building_id, "narrow", "deep excluded") end
-eq(#res.placements > 0, true, "narrow still packs")
+	entries = {deep = E.deep, narrow = E.narrow, quad = QUAD}, seed = 2}
+for _, p in ipairs(res.placements) do eq(p.building_id ~= "deep", true, "deep excluded") end
+eq(#res.placements > 0, true, "shallow entries still pack")
 
 -- No fit: empty placements and one full-run unused interval.
 res = packer.pack{run = RUNS["-x"], block = block, entries = {w = E.wide}, seed = 3,
@@ -155,8 +157,8 @@ fails(function() packer.pack{run = RUNS["-z"], block = block, entries = E, seed 
 -- wider candidate fits at that position.
 eq(packer.FILLER_MAX_WIDTH, 6, "filler threshold is 6")
 
--- No fillers in the pool: output must match the pre-filler packer exactly
--- (baseline recorded before the change, seeds 1-6).
+-- No fillers in the pool, seeds 1-6. Baseline updated for ticket #519: no
+-- identical touching neighbour unless it is the only fit (seeds 1,3-6 changed).
 local NOFILL = {
 	big  = {size = {x = 8, y = 5, z = 7}, entrance = {x = 2, y = 1, z = 0}},
 	huge = {size = {x = 11, y = 5, z = 9}, entrance = {x = 3, y = 1, z = 0}},
@@ -165,12 +167,12 @@ local NOFILL = {
 local wide_block = {id = 7, rect = R(10, 10, 49, 29)}
 local wide_run = {id = 4, facing = {x = 0, z = 1}, rect = R(10, 29, 49, 29)}
 local BASELINE = {
-	[1] = "mid@10,huge@17,huge@28,mid@39",
+	[1] = "mid@10,huge@17,big@28,mid@36,mid@43",
 	[2] = "mid@10,big@17,huge@25,big@36",
-	[3] = "big@10,big@18,huge@26,mid@37",
-	[4] = "huge@10,mid@21,huge@28,huge@39",
-	[5] = "mid@10,huge@17,mid@28,mid@35,mid@42",
-	[6] = "big@10,big@18,mid@26,huge@33",
+	[3] = "big@10,huge@18,mid@29,huge@36",
+	[4] = "huge@10,mid@21,huge@28,big@39",
+	[5] = "mid@10,huge@17,mid@28,huge@35",
+	[6] = "big@10,huge@18,mid@29,big@36",
 }
 local function sig_of(out)
 	local t = {}
@@ -194,22 +196,110 @@ for seed = 1, 6 do
 	eq(sig_of(b), "big@10,big@18", "two bigs seed " .. seed)
 end
 
--- A 6-node gap with only fillers able to fit gets fillers: 3-wide tiny buildings
--- fill the whole run.
+-- A 6-node gap that only 3-wide tiny buildings could fill stays unused: they
+-- are infill only and may not end a row (ticket #519).
 local six = {id = 9, facing = {x = 0, z = 1}, rect = R(10, 29, 15, 29)}
 for seed = 1, 6 do
 	local out = packer.pack{run = six, block = wide_block, entries = WITH_TINY, seed = seed}
-	eq(sig_of(out), "tiny@10,tiny@13", "3-6 gap gets filler seed " .. seed)
-	eq(#out.unused, 0, "3-6 gap fully covered seed " .. seed)
+	eq(sig_of(out), "", "3-wide only gap stays empty seed " .. seed)
+	eq(#out.unused, 1, "3-wide only gap unused seed " .. seed)
+	eq(out.unused[1].length, 6, "3-wide only gap length seed " .. seed)
 end
 
--- Mixed pool: the 8-wide building takes the first 8 nodes, then the leftover
--- 6-node gap after it is filled by the 3-wide filler (two of them).
+-- Mixed pool: the 8-wide building takes the first 8 nodes, then the 6-node
+-- gap at the run end is left unused: the 3-wide would end the row.
 local fourteen = {id = 9, facing = {x = 0, z = 1}, rect = R(10, 29, 23, 29)}
 for seed = 1, 6 do
 	local out = packer.pack{run = fourteen, block = wide_block, entries = WITH_TINY, seed = seed}
-	eq(sig_of(out), "big@10,tiny@18,tiny@21", "big then filler in gap seed " .. seed)
+	eq(sig_of(out), "big@10", "big then no 3-wide at run end seed " .. seed)
+	eq(out.unused[1].length, 6, "run end gap unused seed " .. seed)
 end
+
+-- A 4-wide filler is not infill only: it may stand at a run end or start.
+local QUAD_ONLY = {big = NOFILL.big, quad = QUAD}
+local twelve = {id = 9, facing = {x = 0, z = 1}, rect = R(10, 29, 21, 29)}
+local six_quad = {id = 9, facing = {x = 0, z = 1}, rect = R(10, 29, 15, 29)}
+for seed = 1, 6 do
+	local out = packer.pack{run = twelve, block = wide_block, entries = QUAD_ONLY, seed = seed}
+	eq(sig_of(out), "big@10,quad@18", "4-wide at run end seed " .. seed)
+	out = packer.pack{run = six_quad, block = wide_block, entries = QUAD_ONLY, seed = seed}
+	eq(sig_of(out), "quad@10", "4-wide at run start seed " .. seed)
+end
+
+-- Ticket #519 (review): an infill-only entry is never a fallback at a run
+-- start or after a gap, so an 8-node run takes two 4-wide buildings, not one.
+local eight = {id = 9, facing = {x = 0, z = 1}, rect = R(10, 29, 17, 29)}
+local TINY_QUAD = {tiny = WITH_TINY.tiny, quad = QUAD}
+for seed = 1, 10 do
+	local out = packer.pack{run = eight, block = wide_block, entries = TINY_QUAD, seed = seed}
+	eq(sig_of(out), "quad@10,quad@14", "two quads in 8-run seed " .. seed)
+	eq(#out.unused, 0, "8-run fully covered seed " .. seed)
+end
+
+-- Ticket #519: no two touching placed buildings share an id while another
+-- candidate fits. Pool of two same-size entries on a long run.
+local TWIN = {
+	a = {size = {x = 5, y = 3, z = 5}, entrance = {x = 2, y = 1, z = 0}},
+	b = {size = {x = 5, y = 3, z = 5}, entrance = {x = 2, y = 1, z = 0}},
+}
+for seed = 1, 10 do
+	local out = packer.pack{run = wide_run, block = wide_block, entries = TWIN, seed = seed}
+	eq(#out.placements > 4, true, "twin run packs seed " .. seed)
+	for i = 2, #out.placements do
+		local p, q = out.placements[i - 1], out.placements[i]
+		if q.rect.x1 == p.rect.x2 + 1 then
+			eq(q.building_id ~= p.building_id, true, "no touching repeat seed " .. seed .. " #" .. i)
+		end
+	end
+end
+
+-- Fallback: with one entry the only fit is a repeat, so repeats still happen.
+local SOLO = {only = TWIN.a}
+local solo_out = packer.pack{run = wide_run, block = wide_block, entries = SOLO, seed = 3}
+eq(#solo_out.placements > 2, true, "solo entry repeats")
+for _, p in ipairs(solo_out.placements) do eq(p.building_id, "only", "solo id") end
+
+-- Ticket #519: infill-only entries (width <= 3) touch a placed building on
+-- both sides and never sit at a run start or end, across several seeds.
+-- The obstacle is set back from the street row, so a 3-wide fits in its gap
+-- while the wider entries do not; a plain run leaves no middle gap to infill.
+local INFILL_POOL = {big = NOFILL.big, mid = NOFILL.mid, tiny = WITH_TINY.tiny,
+	five = {size = {x = 5, y = 5, z = 3}, entrance = {x = 1, y = 1, z = 0}}}
+local tiny_total = 0
+for seed = 1, 8 do
+	local out = packer.pack{run = wide_run, block = wide_block, entries = INFILL_POOL, seed = seed,
+		occupied = {R(20, 15, 21, 26)}}
+	local ps = out.placements
+	for i, p in ipairs(ps) do
+		eq(p.rect.x1 > 10 and p.rect.x2 < 49 or p.building_id ~= "tiny", true,
+			"tiny not at run end seed " .. seed .. " #" .. i)
+		if p.building_id == "tiny" then
+			tiny_total = tiny_total + 1
+			local l, rr = ps[i - 1], ps[i + 1]
+			eq(l ~= nil and l.rect.x2 + 1 == p.rect.x1, true, "tiny touches left seed " .. seed .. " #" .. i)
+			eq(rr ~= nil and rr.rect.x1 == p.rect.x2 + 1, true, "tiny touches right seed " .. seed .. " #" .. i)
+		end
+	end
+end
+eq(tiny_total > 0, true, "infill entries are placed between buildings")
+
+-- Mid-row infill (ticket #519): on a plain run with no obstacles, a 3-wide
+-- sometimes survives between wider buildings, and each survivor touches both sides.
+local PLAIN_POOL = {big = NOFILL.big, mid = NOFILL.mid, tiny = WITH_TINY.tiny}
+local plain_tiny = 0
+for seed = 1, 10 do
+	local out = packer.pack{run = wide_run, block = wide_block, entries = PLAIN_POOL, seed = seed}
+	local ps = out.placements
+	for i, p in ipairs(ps) do
+		if p.building_id == "tiny" then
+			plain_tiny = plain_tiny + 1
+			local l, rr = ps[i - 1], ps[i + 1]
+			eq(l ~= nil and l.rect.x2 + 1 == p.rect.x1, true, "plain tiny touches left seed " .. seed .. " #" .. i)
+			eq(rr ~= nil and rr.rect.x1 == p.rect.x2 + 1, true, "plain tiny touches right seed " .. seed .. " #" .. i)
+		end
+	end
+end
+eq(plain_tiny >= 1, true, "3-wide survives mid-row across seeds 1-10")
 
 -- Boundary: a 6-wide entry is a filler, a 7-wide entry is not.
 local SIX_SEVEN = {
