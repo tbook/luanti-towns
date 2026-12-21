@@ -46,6 +46,9 @@ M.FILLER_MAX_WIDTH = FILLER_MAX_WIDTH
 -- on a corner. Two of them never touch, so the post-pass needs one sweep.
 local INFILL_ONLY_MAX_WIDTH = 3
 M.INFILL_ONLY_MAX_WIDTH = INFILL_ONLY_MAX_WIDTH
+-- Chance (1 in this many) of taking a mid-row infill slot after a wider building.
+local INFILL_CHANCE = 4
+M.INFILL_CHANCE = INFILL_CHANCE
 
 local function keep(list, pred)
 	local out = {}
@@ -154,42 +157,70 @@ function M.pack(args)
 	local picks = {}
 	local last = nil -- pick placed at the previous cursor, while the run is unbroken
 
+	-- Candidate for entry id with its box at cursor at, or nil if it does not fit.
+	local function candidate(at, id)
+		local s = entries[id].size
+		-- Rotation turns file X into the run axis whatever the facing,
+		-- so width along the run is always s.x and depth is s.z.
+		local w, d = s.x, s.z
+		if at + w - 1 > hi then return nil end
+		local b = box(at, w, d)
+		local reserve = reserved_rect(b, run.facing, entries[id].clearance)
+		if not free(b, reserve) then return nil end
+		return {id = id, rect = b, reserved_rect = reserve, w = w}
+	end
+
+	-- True when an entry wider than the infill limit fits with its box at at.
+	local function wide_fits(at)
+		for _, id in ipairs(ids) do
+			local cand = candidate(at, id)
+			if cand and cand.w > INFILL_ONLY_MAX_WIDTH then return true end
+		end
+		return false
+	end
+
 	local c = lo
 	while c <= hi do -- every pass advances c by at least one node
 		local cands, fillers = {}, {}
 		for _, id in ipairs(ids) do
-			local s = entries[id].size
-			-- Rotation turns file X into the run axis whatever the facing,
-			-- so width along the run is always s.x and depth is s.z.
-			local w, d = s.x, s.z
-			if c + w - 1 <= hi then
-				local b = box(c, w, d)
-				local reserve = reserved_rect(b, run.facing, entries[id].clearance)
-				if free(b, reserve) then
-					local cand = {id = id, rect = b, reserved_rect = reserve, w = w}
-					local list = w <= FILLER_MAX_WIDTH and fillers or cands
-					list[#list + 1] = cand
-				end
+			local cand = candidate(c, id)
+			if cand then
+				local list = cand.w <= FILLER_MAX_WIDTH and fillers or cands
+				list[#list + 1] = cand
 			end
 		end
-		-- Two infill-only entries never touch (see the post-pass below).
-		if last and last.w <= INFILL_ONLY_MAX_WIDTH then
-			local wide = function(x) return x.w > INFILL_ONLY_MAX_WIDTH end
-			cands, fillers = keep(cands, wide), keep(fillers, wide)
+		local pick = nil
+		-- Occasional mid-row infill (ticket #519): after a wider building, an
+		-- infill-only entry may be picked even though wider ones fit. Only when
+		-- a wider entry also fits right after it, so it does not end the row.
+		if last and last.w > INFILL_ONLY_MAX_WIDTH then
+			local infill = keep(fillers, function(x)
+				return x.w <= INFILL_ONLY_MAX_WIDTH and wide_fits(c + x.w)
+			end)
+			if #infill > 0 and rng(INFILL_CHANCE) == 1 then
+				pick = infill[rng(#infill)]
+			end
 		end
-		-- Fillers only when no non-filler fits here. With no fillers in the
-		-- pool this is the plain uniform pick over cands, as before.
-		if #cands == 0 then cands = fillers end
-		-- No identical neighbour (ticket #519) unless it is the only fit.
-		if last then
-			local other = keep(cands, function(x) return x.id ~= last.id end)
-			if #other > 0 then cands = other end
+		if not pick then
+			-- Two infill-only entries never touch (see the post-pass below).
+			if last and last.w <= INFILL_ONLY_MAX_WIDTH then
+				local wide = function(x) return x.w > INFILL_ONLY_MAX_WIDTH end
+				cands, fillers = keep(cands, wide), keep(fillers, wide)
+			end
+			-- Fillers only when no non-filler fits here. With no fillers in the
+			-- pool this is the plain uniform pick over cands, as before.
+			if #cands == 0 then cands = fillers end
+			-- No identical neighbour (ticket #519) unless it is the only fit.
+			if last then
+				local other = keep(cands, function(x) return x.id ~= last.id end)
+				if #other > 0 then cands = other end
+			end
+			if #cands > 0 then pick = cands[rng(#cands)] end
 		end
-		if #cands == 0 then
+		if not pick then
 			last = nil
 			c = c + 1
 		else
-			local pick = cands[rng(#cands)]
 			pick.touch_prev = last ~= nil
 			picks[#picks + 1] = pick
 			occupied[#occupied + 1] = pick.reserved_rect

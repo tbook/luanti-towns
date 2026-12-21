@@ -273,6 +273,24 @@ for seed = 1, 8 do
 end
 eq(tiny_total > 0, true, "infill entries are placed between buildings")
 
+-- Mid-row infill (ticket #519): on a plain run with no obstacles, a 3-wide
+-- sometimes survives between wider buildings, and each survivor touches both sides.
+local PLAIN_POOL = {big = NOFILL.big, mid = NOFILL.mid, tiny = WITH_TINY.tiny}
+local plain_tiny = 0
+for seed = 1, 10 do
+	local out = packer.pack{run = wide_run, block = wide_block, entries = PLAIN_POOL, seed = seed}
+	local ps = out.placements
+	for i, p in ipairs(ps) do
+		if p.building_id == "tiny" then
+			plain_tiny = plain_tiny + 1
+			local l, rr = ps[i - 1], ps[i + 1]
+			eq(l ~= nil and l.rect.x2 + 1 == p.rect.x1, true, "plain tiny touches left seed " .. seed .. " #" .. i)
+			eq(rr ~= nil and rr.rect.x1 == p.rect.x2 + 1, true, "plain tiny touches right seed " .. seed .. " #" .. i)
+		end
+	end
+end
+eq(plain_tiny >= 1, true, "3-wide survives mid-row across seeds 1-10")
+
 -- Boundary: a 6-wide entry is a filler, a 7-wide entry is not.
 local SIX_SEVEN = {
 	six   = {size = {x = 6, y = 5, z = 4}, entrance = {x = 1, y = 1, z = 0}},
