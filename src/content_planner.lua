@@ -16,6 +16,8 @@
 -- already placed) is passed to each run, so a later face of a block respects
 -- the boxes of earlier faces: the first valid placement wins a corner and a
 -- corner no box fits stays open ground. Nothing is stretched or cropped.
+-- A run end with pavement beyond it is a street corner: the packer places a
+-- building flush against it first, by the variety rules of ticket #127.
 --
 -- The random stream is private to this module: each run draws from a seed
 -- derived from (seed, run id) through CONTENT_SALT, and never from the
@@ -104,6 +106,23 @@ local function pavement(plan)
 	end
 	return out
 end
+
+-- Which ends of a run are street corners (ticket #127): the node just beyond
+-- the end, in the run's row, is pavement.
+local function run_corners(run, paved)
+	local r = run.rect
+	local function on_pavement(x, z)
+		for _, p in ipairs(paved) do
+			if has(p, x, z) then return true end
+		end
+		return false
+	end
+	if run.facing.z ~= 0 then
+		return {lo = on_pavement(r.x1 - 1, r.z1), hi = on_pavement(r.x2 + 1, r.z1)}
+	end
+	return {lo = on_pavement(r.x1, r.z1 - 1), hi = on_pavement(r.x1, r.z2 + 1)}
+end
+M.run_corners = run_corners
 
 -- First node outside `rect` walking from `from` along `front`.
 local function first_outside(rect, from, front)
@@ -197,10 +216,16 @@ function M.plan(plan, entries, opts)
 		if type(e) == "table" and M.ROLES[e.role] then
 			-- Leave a firebreak around the stock smithy's enclosed lava hearth.
 			pool[id] = {size = e.size, entrance = e.entrance,
-				clearance = id == "blacksmith" and 1 or nil}
+				clearance = id == "blacksmith" and 1 or nil, end_lot = e.end_lot}
 			roles[id] = e.role
 		end
 	end
+	-- Pool without the library, for runs after one is placed (ticket #127).
+	local no_library = {}
+	for id, e in pairs(pool) do
+		if id ~= "library" then no_library[id] = e end
+	end
+	local corner_counts = {}
 
 	local result = {buildings = {}, unused = {}, empty_runs = {}, counts = {},
 		rejected = {}}
@@ -219,11 +244,24 @@ function M.plan(plan, entries, opts)
 			local block = plan.blocks[run.block]
 			local placed = 0
 			if have then
-				local res = packer.pack{
-					run = {id = run.id, facing = run.facing, rect = run.rect},
-					block = block, entries = pool, occupied = occupied,
-					seed = seed * 31 + M.CONTENT_SALT + run.id * 104729,
-				}
+				local function pack_with(run_entries, no_corner)
+					return packer.pack{
+						run = {id = run.id, facing = run.facing, rect = run.rect},
+						block = block, entries = run_entries, occupied = occupied,
+						seed = seed * 31 + M.CONTENT_SALT + run.id * 104729,
+						corners = run_corners(run, paved), corner_counts = corner_counts,
+						no_corner = no_corner,
+					}
+				end
+				local res = pack_with(library_placed and no_library or pool)
+				local libraries = 0
+				for _, p in ipairs(res.placements) do
+					if p.building_id == "library" then libraries = libraries + 1 end
+				end
+				-- Two libraries in one run: the second would be dropped, possibly
+				-- from a corner. Pack the run again with the library barred from
+				-- corners, so the first one stays and every corner can be filled.
+				if libraries > 1 then res = pack_with(pool, {library = true}) end
 				for _, p in ipairs(res.placements) do
 					-- The catalog's library is ordinary shop content, but a town
 					-- should have at most one. Keep it in the existing frontage
@@ -245,6 +283,9 @@ function M.plan(plan, entries, opts)
 							solid[#solid + 1] = b.reserved_rect or b.rect
 							placed = placed + 1
 							result.counts[b.role] = (result.counts[b.role] or 0) + 1
+							if p.corner then
+								corner_counts[b.building_id] = (corner_counts[b.building_id] or 0) + 1
+							end
 						else
 							result.rejected[#result.rejected + 1] = {frontage = run.id,
 								building_id = p.building_id, reason = why}

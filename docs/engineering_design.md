@@ -247,9 +247,13 @@ Agreed scope:
   stretch, crop, mirror or overlap a building to fill a run.
 - **Frontage and corners.** Use seeded, stable packing with shared occupancy
   across all faces of a block. Leave space that no supplied building fits.
-  Corners may eventually use authored corner buildings; the initial fallback
-  leaves an open corner rather than intersecting buildings. Keep that space
-  as ordinary ground initially. Dedicated corner rules wait for real content.
+  A run end whose next node is street or square pavement is a corner. Each
+  corner gets a building flush against it (ticket #127): `end_lot = "+x"`
+  buildings (open +X side) only on the corner that side faces, `end_lot =
+  "any"` buildings on either corner. Corner uses are spread across entries by
+  a per-town count. Where no end-lot building fits, the usual non-filler then
+  filler choice applies. A corner no box fits stays open ground, and a town
+  holds at most one library.
 - **Simple services first.** Reserve taverns and wells before ordinary
   buildings. Begin with tunable targets of three of each, selecting subsequent
   fitting placements far from earlier services of the same type. Report

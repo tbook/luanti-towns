@@ -400,8 +400,9 @@ Contents: one bed, one barrel (the second barrel became spruce wood in #374), a
 crafting table, six item frames, three wall torches, a ladder, a trapdoor, two
 bark-slab roof corners. The back strip at
 floor height (grass and path at z 478 and along x 211) is terrain that sits
-inside the box and is captured with it. The planner has no corner-lot concept: the soup shop is
-placed like any other shop and has no preferred position.
+inside the box and is captured with it. The soup shop is marked `end_lot = "+x"`
+(ticket #127): the planner places it on a street corner that its open +X side faces,
+and only as a last resort mid-row.
 
 ## Town hall (`tower`, #126)
 

@@ -13,11 +13,19 @@
 --   seed      integer; the same inputs and seed give the same result
 --   occupied  optional list of inclusive rects {x1,z1,x2,z2} to avoid
 --             (earlier placements on other faces, landmarks, reservations)
+--   corners   optional {lo = bool, hi = bool}: a run end that is a street
+--             corner (ticket #127). A corner gets a building flush against it.
+--   corner_counts optional {[id] = n}: corner uses per entry so far in the
+--             town; read only, lower counts are preferred (ticket #127)
+--   no_corner optional {[id] = true}: entries never picked for a corner (they
+--             may still fill mid-row) (ticket #127)
 --
 -- Returns {placements = {...}, unused = {...}, placed_length = n}
---   placements  {building_id, block, frontage, rect, rotation, entrance}
+--   placements  {building_id, block, frontage, rect, rotation, entrance,
+--               corner}
 --               rect is the full rotated box (inclusive); entrance is the
---               world {x,z} of the door node from geometry.place
+--               world {x,z} of the door node from geometry.place; corner is
+--               "lo" or "hi" for a corner building, else absent
 --   unused      {rect, length} intervals of the run row not covered by any
 --               box, in increasing coordinate order
 -- Boxes are placed with zero automatic gap, flush against the run row, in a
@@ -49,6 +57,15 @@ M.INFILL_ONLY_MAX_WIDTH = INFILL_ONLY_MAX_WIDTH
 -- Chance (1 in this many) of taking a mid-row infill slot after a wider building.
 local INFILL_CHANCE = 4
 M.INFILL_CHANCE = INFILL_CHANCE
+
+-- Corner lots (ticket #127): an entry with end_lot "+x" has an open side on
+-- its file +X, so it suits the corner end that this side faces. World
+-- direction of file +X for each rotation (matches geometry.place's front for
+-- an entrance with facing "+X").
+local FILE_PLUS_X = {
+	[0] = {x = 1, z = 0}, [90] = {x = 0, z = -1},
+	[180] = {x = -1, z = 0}, [270] = {x = 0, z = 1},
+}
 
 local function keep(list, pred)
 	local out = {}
@@ -134,6 +151,9 @@ function M.pack(args)
 	local lo = along_x and r.x1 or r.z1
 	local hi = along_x and r.x2 or r.z2
 	local fx, fz = run.facing.x, run.facing.z
+	-- The end an "+x" building's open side faces (ticket #127).
+	local plus_vec = FILE_PLUS_X[rotation]
+	local plus_side = (along_x and plus_vec.x or plus_vec.z) > 0 and "hi" or "lo"
 
 	-- Box rect for a width/depth starting at coordinate c along the run.
 	local function box(c, w, d)
@@ -154,8 +174,11 @@ function M.pack(args)
 	end
 
 	local rng = new_rng(seed)
+	local counts = args.corner_counts or {}
 	local picks = {}
 	local last = nil -- pick placed at the previous cursor, while the run is unbroken
+	-- Last node the fill may use: the hi corner building (if any) moves it in.
+	local top = hi
 
 	-- Candidate for entry id with its box at cursor at, or nil if it does not fit.
 	local function candidate(at, id)
@@ -163,11 +186,12 @@ function M.pack(args)
 		-- Rotation turns file X into the run axis whatever the facing,
 		-- so width along the run is always s.x and depth is s.z.
 		local w, d = s.x, s.z
-		if at + w - 1 > hi then return nil end
+		if at + w - 1 > top then return nil end
 		local b = box(at, w, d)
 		local reserve = reserved_rect(b, run.facing, entries[id].clearance)
 		if not free(b, reserve) then return nil end
-		return {id = id, rect = b, reserved_rect = reserve, w = w}
+		return {id = id, rect = b, reserved_rect = reserve, w = w,
+			end_lot = entries[id].end_lot}
 	end
 
 	-- True when an entry wider than the infill limit fits with its box at at.
@@ -179,13 +203,79 @@ function M.pack(args)
 		return false
 	end
 
-	local c = lo
-	while c <= hi do -- every pass advances c by at least one node
-		local cands, fillers = {}, {}
+	-- Corner buildings (ticket #127): a building flush against a corner end,
+	-- chosen by the variety rules before the fill. Tiers, best first: end_lot
+	-- buildings facing this end, other buildings, "+x" buildings facing the
+	-- other way, then fillers wider than the infill limit. Lowest count wins
+	-- within a tier, a matching "+x" is preferred, then uniform random. The id
+	-- used at the other end of this run is avoided when another one fits.
+	local function corner_pick(side, avoid)
+		local tiers = {{}, {}, {}, {}}
+		for _, id in ipairs(ids) do
+			local e = entries[id]
+			local w = e.size.x
+			local at = side == "lo" and lo or hi - w + 1
+			local barred = args.no_corner and args.no_corner[id]
+			local cand = not barred and at >= lo and candidate(at, id)
+			if cand and cand.w > INFILL_ONLY_MAX_WIDTH then
+				cand.plus = e.end_lot == "+x"
+				local t
+				if e.end_lot == "any" or (e.end_lot == "+x" and side == plus_side) then
+					t = 1
+				elseif e.end_lot == "+x" and cand.w > FILLER_MAX_WIDTH then
+					t = 3
+				elseif cand.w > FILLER_MAX_WIDTH then
+					t = 2
+				else
+					t = 4
+				end
+				tiers[t][#tiers[t] + 1] = cand
+			end
+		end
+		local function best(list)
+			local low = math.huge
+			for _, x in ipairs(list) do low = math.min(low, counts[x.id] or 0) end
+			local out = keep(list, function(x) return (counts[x.id] or 0) == low end)
+			local plus = keep(out, function(x) return x.plus end)
+			if #plus > 0 then out = plus end
+			return out[rng(#out)]
+		end
+		for _, t in ipairs(tiers) do
+			local list = keep(t, function(x) return x.id ~= avoid end)
+			if #list > 0 then return best(list) end
+		end
+		for _, t in ipairs(tiers) do
+			if #t > 0 then return best(t) end
+		end
+		return nil
+	end
+
+	local corners = args.corners or {}
+	local lo_pick, hi_pick = nil, nil
+	if corners.lo then lo_pick = corner_pick("lo") end
+	if lo_pick then
+		lo_pick.corner, lo_pick.touch_prev = "lo", false
+		picks[#picks + 1] = lo_pick
+		occupied[#occupied + 1] = lo_pick.reserved_rect
+		last = lo_pick
+	end
+	if corners.hi then
+		hi_pick = corner_pick("hi", lo_pick and lo_pick.id)
+		if hi_pick then
+			hi_pick.corner = "hi"
+			occupied[#occupied + 1] = hi_pick.reserved_rect
+			top = (along_x and hi_pick.rect.x1 or hi_pick.rect.z1) - 1
+		end
+	end
+
+	local c = lo_pick and (along_x and lo_pick.rect.x2 or lo_pick.rect.z2) + 1 or lo
+	while c <= top do -- every pass advances c by at least one node
+		local cands, fillers, plus = {}, {}, {}
 		for _, id in ipairs(ids) do
 			local cand = candidate(c, id)
 			if cand then
-				local list = cand.w <= FILLER_MAX_WIDTH and fillers or cands
+				local list = cand.w <= FILLER_MAX_WIDTH and fillers
+					or (cand.end_lot == "+x" and plus) or cands
 				list[#list + 1] = cand
 			end
 		end
@@ -193,15 +283,19 @@ function M.pack(args)
 		-- Occasional mid-row infill (ticket #519): after a wider building, an
 		-- infill-only entry may be picked even though wider ones fit. Only when
 		-- a wider entry also fits right after it, so it does not end the row.
+		-- The hi corner building counts as that wider entry (ticket #127).
 		if last and last.w > INFILL_ONLY_MAX_WIDTH then
 			local infill = keep(fillers, function(x)
-				return x.w <= INFILL_ONLY_MAX_WIDTH and wide_fits(c + x.w)
+				return x.w <= INFILL_ONLY_MAX_WIDTH
+					and (wide_fits(c + x.w) or (hi_pick ~= nil and c + x.w == top + 1))
 			end)
 			if #infill > 0 and rng(INFILL_CHANCE) == 1 then
 				pick = infill[rng(#infill)]
 			end
 		end
 		if not pick then
+			-- "+x" buildings are mid-row only when no other non-filler fits (ticket #127).
+			if #cands == 0 then cands = plus end
 			-- Fillers only when no non-filler fits here. With no fillers in the
 			-- pool this is the plain uniform pick over cands, as before. Infill-only
 			-- entries are never a fallback (ticket #519): they are picked only by the
@@ -209,9 +303,13 @@ function M.pack(args)
 			if #cands == 0 then
 				cands = keep(fillers, function(x) return x.w > INFILL_ONLY_MAX_WIDTH end)
 			end
-			-- No identical neighbour (ticket #519) unless it is the only fit.
-			if last then
-				local other = keep(cands, function(x) return x.id ~= last.id end)
+			-- No identical neighbour (ticket #519) unless it is the only fit. The
+			-- hi corner building is a neighbour too when this pick ends at top.
+			if last or hi_pick then
+				local other = keep(cands, function(x)
+					if last and x.id == last.id then return false end
+					return not (hi_pick and c + x.w - 1 == top and x.id == hi_pick.id)
+				end)
 				if #other > 0 then cands = other end
 			end
 			if #cands > 0 then pick = cands[rng(#cands)] end
@@ -226,6 +324,10 @@ function M.pack(args)
 			last = pick
 			c = c + pick.w
 		end
+	end
+	if hi_pick then
+		hi_pick.touch_prev = last ~= nil
+		picks[#picks + 1] = hi_pick
 	end
 
 	-- Infill post-pass: an infill-only entry needs a touching building on both
@@ -253,7 +355,7 @@ function M.pack(args)
 		placements[#placements + 1] = {
 			building_id = pick.id, block = block.id, frontage = run.id,
 			rect = pick.rect, reserved_rect = pick.reserved_rect, rotation = rotation,
-			entrance = {x = g.entrance.x, z = g.entrance.z},
+			entrance = {x = g.entrance.x, z = g.entrance.z}, corner = pick.corner,
 		}
 		local a1 = along_x and pick.rect.x1 or pick.rect.z1
 		local a2 = along_x and pick.rect.x2 or pick.rect.z2

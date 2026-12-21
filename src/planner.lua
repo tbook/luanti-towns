@@ -298,6 +298,7 @@ function M.landmark_profile(snapshot, ids)
 				entrance = e.entrance, ground_offset = e.ground_offset})
 			if not L then return nil, "catalog entry '" .. k .. "': " .. tostring(why) end
 			L.role = e.role
+			L.end_lot = e.end_lot
 			profile.content = profile.content or {}
 			profile.content[k] = L
 		end
@@ -484,6 +485,7 @@ function M.plan(center, seed, opts)
 					.. ": " .. tostring(why), 2)
 			end
 			L.role = e.role
+			L.end_lot = e.end_lot
 			profile.content[k] = L
 		end
 	end
