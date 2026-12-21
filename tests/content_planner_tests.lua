@@ -228,3 +228,136 @@ do
 	eq(#plan.content.empty_runs > 0, true, "empty content: empty runs")
 	eq(authored_plan.validate(plan), true, "empty content validates")
 end
+
+-- Corner lots (ticket #127). Pavement rects of a plan, for corner checks.
+local function pavement_rects(plan)
+	local out = {}
+	for _, s in ipairs(plan.streets or {}) do out[#out + 1] = s.rect end
+	for _, s in pairs(plan.sites) do
+		if s.kind == "square" and s.rect then out[#out + 1] = s.rect end
+	end
+	return out
+end
+
+-- Buildings that stand flush on a run end which is a street corner.
+local function corner_buildings(plan, result)
+	local paved = pavement_rects(plan)
+	local out = {}
+	for _, b in ipairs(result.buildings) do
+		local run = plan.frontage[b.frontage]
+		if run.street or run.square then
+			local rc = content.run_corners(run, paved)
+			local rr, r = run.rect, b.rect
+			local along = run.facing.z ~= 0
+			local at_lo = (along and r.x1 == rr.x1) or (not along and r.z1 == rr.z1)
+			local at_hi = (along and r.x2 == rr.x2) or (not along and r.z2 == rr.z2)
+			if (rc.lo and at_lo) or (rc.hi and at_hi) then out[#out + 1] = b end
+		end
+	end
+	return out
+end
+
+-- Corner detection: a run end is a corner when the node beyond it is pavement.
+do
+	local plan = square_fixture()
+	local paved = pavement_rects(plan)
+	local c1 = content.run_corners(plan.frontage[1], paved)
+	eq(c1.lo and c1.hi, true, "corner: square face, both street ends")
+	local c3 = content.run_corners(plan.frontage[3], paved)
+	eq(c3.lo and c3.hi, true, "corner: street face, market and parvis ends")
+	local without = {}
+	for _, r in ipairs(paved) do
+		if r ~= plan.streets[2].rect then without[#without + 1] = r end
+	end
+	local c1b = content.run_corners(plan.frontage[1], without)
+	eq(c1b.lo, true, "corner: lo end kept")
+	eq(c1b.hi, false, "corner: hi end lost without the east street")
+	local mid = {id = 9, facing = {x = 0, z = -1}, rect = {x1 = 5, z1 = 0, x2 = 10, z2 = 0}}
+	local cm = content.run_corners(mid, paved)
+	eq(cm.lo or cm.hi, false, "corner: mid-row run has no corner")
+end
+
+-- Library cap (ticket #127): at most one library, and the corners of a run
+-- are not lost to a second one.
+do
+	local plan = square_fixture()
+	for seed = 1, 6 do
+		plan.seed = seed
+		local entries = {
+			library = {role = "shop", end_lot = "any", size = {x = 6, y = 5, z = 5},
+				entrance = {x = 2, y = 1, z = 0}},
+			h = {role = "house", end_lot = "any", size = {x = 6, y = 5, z = 5},
+				entrance = {x = 2, y = 1, z = 0}},
+		}
+		local r = content.plan(plan, entries, {seed = seed})
+		local libs = 0
+		for _, b in ipairs(r.buildings) do
+			if b.building_id == "library" then libs = libs + 1 end
+		end
+		eq(libs <= 1, true, "library cap seed " .. seed)
+		eq(content.validate(plan, r, entries), true, "library cap validates seed " .. seed)
+	end
+end
+
+-- Corner counts carry between runs: two equal end_lot entries share the
+-- corners of the square fixture rather than one taking all of them.
+do
+	local plan = square_fixture()
+	local entries = {
+		a = {role = "house", end_lot = "any", size = {x = 6, y = 5, z = 5}, entrance = {x = 2, y = 1, z = 0}},
+		b = {role = "house", end_lot = "any", size = {x = 6, y = 5, z = 5}, entrance = {x = 2, y = 1, z = 0}},
+	}
+	local r = content.plan(plan, entries, {seed = 3})
+	local n = {a = 0, b = 0}
+	for _, b in ipairs(corner_buildings(plan, r)) do n[b.building_id] = (n[b.building_id] or 0) + 1 end
+	eq(n.a > 0 and n.b > 0, true, "corner counts spread both ids")
+	eq(math.abs(n.a - n.b) <= 1, true, "corner counts balanced")
+	eq(content.validate(plan, r, entries), true, "corner counts validate")
+end
+
+-- Generated plans, medieval and Roman, a few seeds: they validate, no entry
+-- takes more than a third of the corner lots, "+x" entries sit on the corner
+-- they face, and mid-row "+x" entries are rare.
+do
+	local ROMAN = assert(planner.roman_profile(catalog.snapshot())).content
+	local FP = {[0] = {x = 1, z = 0}, [90] = {x = 0, z = -1}, [180] = {x = -1, z = 0}, [270] = {x = 0, z = 1}}
+	for _, ty in ipairs({"medieval", "roman"}) do
+		local tot, most_n, plus_corner, plus_mid = 0, {}, 0, 0
+		for seed = 1, 4 do
+			local label = ty .. " corner lots seed " .. seed
+			local opts = ty == "medieval" and {landmarks = base} or {town_type = "roman"}
+			local plan = assert(planner.plan({x = 0, z = 0}, seed, opts))
+			local c = plan.content
+			local entries = ty == "medieval" and base.content or ROMAN
+			eq(#c.rejected, 0, label .. " no rejected picks")
+			eq(content.validate(plan, c, entries), true, label .. " validates")
+			local on_corner = {}
+			for _, b in ipairs(corner_buildings(plan, c)) do
+				on_corner[b] = true
+				tot = tot + 1
+				most_n[b.building_id] = (most_n[b.building_id] or 0) + 1
+				if b.building_id == "soup_shop" or b.building_id == "corner_house" then
+					plus_corner = plus_corner + 1
+					local run = plan.frontage[b.frontage]
+					local along = run.facing.z ~= 0
+					local hi_dir = along and {x = 1, z = 0} or {x = 0, z = 1}
+					local f = FP[b.rotation]
+					local at_hi = (along and b.rect.x2 == run.rect.x2) or (not along and b.rect.z2 == run.rect.z2)
+					local want = at_hi and hi_dir or {x = -hi_dir.x, z = -hi_dir.z}
+					eq(f.x == want.x and f.z == want.z, true, label .. " +x faces its corner")
+				end
+			end
+			for _, b in ipairs(c.buildings) do
+				if (b.building_id == "soup_shop" or b.building_id == "corner_house") and not on_corner[b] then
+					plus_mid = plus_mid + 1
+				end
+			end
+		end
+		eq(tot > 0, true, ty .. " has corner lots")
+		local most = 0
+		for _, n in pairs(most_n) do most = math.max(most, n) end
+		eq(most * 3 <= tot, true, ty .. " corner lots spread over entries")
+		eq(plus_corner > 0, true, ty .. " +x entries on corners")
+		eq(plus_mid * 4 <= plus_corner + plus_mid, true, ty .. " +x mid-row is rare")
+	end
+end

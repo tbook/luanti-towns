@@ -317,6 +317,165 @@ for seed = 1, 6 do
 	eq(sig_of(out), "six@10", "6-wide filler fallback seed " .. seed)
 end
 
+-- Corner lots (ticket #127). The "+x" end per run: the end its file +X side
+-- faces. Checked against geometry.place below, not only against the packer.
+local PLUS_END = {["-z"] = "hi", ["+z"] = "lo", ["-x"] = "lo", ["+x"] = "hi"}
+local function corner_of(out, which)
+	for _, p in ipairs(out.placements) do
+		if p.corner == which then return p end
+	end
+end
+local function run_end(run, which)
+	local along_x = run.facing.z ~= 0
+	if which == "lo" then return along_x and run.rect.x1 or run.rect.z1 end
+	return along_x and run.rect.x2 or run.rect.z2
+end
+local function far_edge(p, run, which)
+	local along_x = run.facing.z ~= 0
+	if which == "lo" then return along_x and p.rect.x1 or p.rect.z1 end
+	return along_x and p.rect.x2 or p.rect.z2
+end
+-- 7 wide: a non-filler, like soup_shop.
+local CORNER_POOL = {
+	plus  = {size = {x = 7, y = 3, z = 5}, entrance = {x = 2, y = 1, z = 0}, end_lot = "+x"},
+	plain = {size = {x = 7, y = 3, z = 5}, entrance = {x = 2, y = 1, z = 0}},
+}
+
+-- geometry: the file +X side of an entry is the front of an entrance facing +X.
+for side, want in pairs(PLUS_END) do
+	local run = RUNS[side]
+	local g = geometry.place({size = {x = 5, y = 3, z = 5},
+		entrance = {x = 2, y = 1, z = 2, facing = "+X"}}, {x = 0, y = 0, z = 0}, run.rot)
+	local hi_dir = run.facing.z ~= 0 and {x = 1, z = 0} or {x = 0, z = 1}
+	local faces_hi = g.front.x == hi_dir.x and g.front.z == hi_dir.z
+	eq(faces_hi and "hi" or "lo", want, side .. " file +X faces the " .. want .. " end")
+end
+
+-- Corners: each end of a run gets one building flush against it. The "+x"
+-- building takes the end it faces; the plain one takes the other.
+for _, side in ipairs({"-z", "+z", "-x", "+x"}) do
+	local run = RUNS[side]
+	for seed = 1, 4 do
+		local out = packer.pack{run = run, block = block, entries = CORNER_POOL, seed = seed,
+			corners = {lo = true, hi = true}}
+		local lo_p, hi_p = corner_of(out, "lo"), corner_of(out, "hi")
+		eq(lo_p ~= nil and hi_p ~= nil, true, side .. " both corners seed " .. seed)
+		if lo_p and hi_p then
+			eq(far_edge(lo_p, run, "lo"), run_end(run, "lo"), side .. " lo flush seed " .. seed)
+			eq(far_edge(hi_p, run, "hi"), run_end(run, "hi"), side .. " hi flush seed " .. seed)
+			local plus_at = lo_p.building_id == "plus" and "lo" or "hi"
+			eq(plus_at, PLUS_END[side], side .. " +x at its own end seed " .. seed)
+			local nplus = 0
+			for _, p in ipairs(out.placements) do
+				if p.building_id == "plus" then nplus = nplus + 1 end
+			end
+			eq(nplus, 1, side .. " +x used once, not mid-row, seed " .. seed)
+		end
+	end
+	-- Nothing else in the run is a corner.
+	local out = packer.pack{run = run, block = block, entries = CORNER_POOL, seed = 3,
+		corners = {lo = true, hi = true}}
+	local n = 0
+	for _, p in ipairs(out.placements) do if p.corner then n = n + 1 end end
+	eq(n, 2, side .. " exactly two corner picks")
+end
+
+-- Without corners the packer never reports a corner, and "+x" is never picked
+-- mid-row while another building fits.
+for seed = 1, 6 do
+	local out = packer.pack{run = RUNS["-z"], block = block, entries = CORNER_POOL, seed = seed}
+	for _, p in ipairs(out.placements) do
+		eq(p.corner == nil and p.building_id ~= "plus", true, "no corner, no mid-row +x seed " .. seed)
+	end
+end
+
+-- "+x" mid-row is allowed only as the only non-filler fit.
+local only_plus = packer.pack{run = RUNS["-z"], block = block,
+	entries = {plus = CORNER_POOL.plus}, seed = 2}
+eq(#only_plus.placements > 0, true, "+x alone fills mid-row")
+for _, p in ipairs(only_plus.placements) do eq(p.building_id, "plus", "+x alone id") end
+
+-- Lowest corner count wins at one end; a tie is random but deterministic.
+local TWO_ANY = {
+	a = {size = {x = 5, y = 3, z = 5}, entrance = {x = 2, y = 1, z = 0}, end_lot = "any"},
+	b = {size = {x = 5, y = 3, z = 5}, entrance = {x = 2, y = 1, z = 0}, end_lot = "any"},
+}
+for seed = 1, 6 do
+	local out = packer.pack{run = RUNS["-z"], block = block, entries = TWO_ANY, seed = seed,
+		corners = {lo = true}, corner_counts = {a = 3}}
+	eq(corner_of(out, "lo").building_id, "b", "lowest count wins seed " .. seed)
+	out = packer.pack{run = RUNS["-z"], block = block, entries = TWO_ANY, seed = seed,
+		corners = {lo = true}, corner_counts = {b = 2, a = 1}}
+	eq(corner_of(out, "lo").building_id, "a", "lowest count wins other way seed " .. seed)
+	out = packer.pack{run = RUNS["-z"], block = block, entries = TWO_ANY, seed = seed,
+		corners = {lo = true}, corner_counts = {a = 3}}
+	eq(corner_of(out, "lo").building_id, "b", "counts deterministic seed " .. seed)
+end
+
+-- Within the lowest count, a matching "+x" building is preferred at its end.
+local PLUS_AND_ANY = {plus = CORNER_POOL.plus, anyb = TWO_ANY.b}
+for seed = 1, 6 do
+	local out = packer.pack{run = RUNS["-z"], block = block, entries = PLUS_AND_ANY, seed = seed,
+		corners = {lo = true, hi = true}}
+	eq(corner_of(out, "hi").building_id, "plus", "matching +x preferred seed " .. seed)
+	eq(corner_of(out, "lo").building_id, "anyb", "wrong end takes the any building seed " .. seed)
+end
+
+-- Fallback: with no end_lot entry, both corners still take a plain building.
+local PLAIN_ONLY = {plain = CORNER_POOL.plain}
+for seed = 1, 6 do
+	local out = packer.pack{run = RUNS["+x"], block = block, entries = PLAIN_ONLY, seed = seed,
+		corners = {lo = true, hi = true}}
+	eq(corner_of(out, "lo") ~= nil and corner_of(out, "hi") ~= nil, true, "plain fallback corners seed " .. seed)
+	local out_count = 0
+	for _, p in ipairs(out.placements) do if p.corner then out_count = out_count + 1 end end
+	eq(out_count, 2, "plain fallback two corners seed " .. seed)
+end
+
+-- Same id at both ends of a run is avoided while another one fits.
+for seed = 1, 10 do
+	local out = packer.pack{run = RUNS["-z"], block = block, entries = TWO_ANY, seed = seed,
+		corners = {lo = true, hi = true}}
+	eq(corner_of(out, "lo").building_id ~= corner_of(out, "hi").building_id, true,
+		"no repeat across corners seed " .. seed)
+end
+
+-- An occupied end takes no corner pick: packing proceeds as before.
+local blocker = R(10, 10, 10, 14)
+for seed = 1, 4 do
+	local out = packer.pack{run = RUNS["-z"], block = block, entries = CORNER_POOL, seed = seed,
+		corners = {lo = true, hi = true}, occupied = {blocker}}
+	eq(corner_of(out, "lo"), nil, "occupied lo end has no corner seed " .. seed)
+	eq(corner_of(out, "hi") ~= nil, true, "free hi end still corner seed " .. seed)
+	for _, p in ipairs(out.placements) do eq(overlap(p.rect, blocker), false, "blocker clear seed " .. seed) end
+end
+
+-- Infill (width <= 3) never sits on a corner, even with corners passed.
+local CORNER_INFILL = {
+	tiny = WITH_TINY.tiny, big = {size = {x = 5, y = 3, z = 5}, entrance = {x = 2, y = 1, z = 0}, end_lot = "any"},
+}
+for seed = 1, 8 do
+	local out = packer.pack{run = wide_run, block = wide_block, entries = CORNER_INFILL, seed = seed,
+		corners = {lo = true, hi = true}}
+	for i, p in ipairs(out.placements) do
+		if p.building_id == "tiny" then
+			eq(p.corner == nil and p.rect.x1 > 10 and p.rect.x2 < 49, true,
+				"infill not at a corner seed " .. seed .. " #" .. i)
+		end
+	end
+end
+
+-- Determinism: same inputs, same corners and counts give the same result.
+for seed = 1, 6 do
+	local args = {run = RUNS["+z"], block = block, entries = PLUS_AND_ANY, seed = seed,
+		corners = {lo = true, hi = true}, corner_counts = {plus = 1}}
+	local a, b = packer.pack(args), packer.pack(args)
+	eq(sig_of(a), sig_of(b), "corner determinism seed " .. seed)
+	for i, p in ipairs(a.placements) do
+		eq(p.corner, b.placements[i].corner, "corner determinism flag " .. seed .. " #" .. i)
+	end
+end
+
 if standalone then
 	print(("%d checks, %d failures"):format(count, failures))
 	os.exit(failures == 0 and 0 or 1)

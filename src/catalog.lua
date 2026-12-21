@@ -8,6 +8,9 @@
 --            y is the door bottom height and defaults to 1).
 -- ground_offset = optional depth of the captured foundation below site ground.
 -- entrance.facing = optional file-local outward axis: -Z (default), -X, +Z, +X.
+-- end_lot = optional street-corner rule (ticket #127), set by hand below:
+--           "+x" = open or finished side on file +X, for the corner it faces;
+--           "any" = presentable on either corner; absent = plain.
 -- role = one of "house", "shop", "workshop", "tavern", "well", "cathedral",
 --        "castle", "city_hall", "chapel", "jail", or "landmark" (optional; required for
 --        hand-authored entries, omitted by the generated templates).
@@ -45,6 +48,20 @@ for id, entry in pairs(roman) do entries[id] = entry end
 -- are canonical template X/Z: the paved gate threshold (stone at y=5 on the
 -- -Z face, z=0) and the wall opening above it (air at z=3) are both x 22..27.
 entries.castle.gate_span = {x1 = 22, z1 = 0, x2 = 27, z2 = 0}
+
+-- Corner lots (ticket #127), set here rather than in the generated templates
+-- so re-exports keep them. "+x": open or finished side on file +X, placed on
+-- the street corner that side faces. "any": both side walls presentable, so it
+-- may stand on either corner. Absent: a plain building with no corner rules.
+local END_LOT = {
+	soup_shop = "+x", corner_house = "+x",
+	library = "any", weaver_house = "any", townhouses = "any",
+	office_building = "any", scribe = "any", banker_house = "any",
+	leather_worker = "any", armory = "any",
+}
+for id, v in pairs(END_LOT) do
+	if entries[id] then entries[id].end_lot = v end
+end
 
 for id, e in pairs(entries) do
 	e.id = id
@@ -118,6 +135,7 @@ function M.snapshot()
 				snap[id].gate_span = {x1 = e.gate_span.x1, z1 = e.gate_span.z1,
 					x2 = e.gate_span.x2, z2 = e.gate_span.z2}
 			end
+			if e.end_lot then snap[id].end_lot = e.end_lot end
 		end
 	end
 	return snap
