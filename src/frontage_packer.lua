@@ -41,6 +41,20 @@ local MOD = 2147483647
 local FILLER_MAX_WIDTH = 6
 M.FILLER_MAX_WIDTH = FILLER_MAX_WIDTH
 
+-- Infill only (ticket #519): an entry this narrow is kept only when it touches
+-- a placed building on both sides of the run, so it never ends a row or sits
+-- on a corner. Two of them never touch, so the post-pass needs one sweep.
+local INFILL_ONLY_MAX_WIDTH = 3
+M.INFILL_ONLY_MAX_WIDTH = INFILL_ONLY_MAX_WIDTH
+
+local function keep(list, pred)
+	local out = {}
+	for _, x in ipairs(list) do
+		if pred(x) then out[#out + 1] = x end
+	end
+	return out
+end
+
 local function new_rng(seed)
 	local s = seed % MOD
 	for _ = 1, 8 do s = (s * 48271 + 1013904223) % MOD end
@@ -137,19 +151,8 @@ function M.pack(args)
 	end
 
 	local rng = new_rng(seed)
-	local placements, unused = {}, {}
-	local placed_length = 0
-	local gap_start = nil
-
-	local function close_gap(upto)
-		if gap_start then
-			local rect = along_x
-				and {x1 = gap_start, x2 = upto, z1 = r.z1, z2 = r.z2}
-				or {x1 = r.x1, x2 = r.x2, z1 = gap_start, z2 = upto}
-			unused[#unused + 1] = {rect = rect, length = upto - gap_start + 1}
-			gap_start = nil
-		end
-	end
+	local picks = {}
+	local last = nil -- pick placed at the previous cursor, while the run is unbroken
 
 	local c = lo
 	while c <= hi do -- every pass advances c by at least one node
@@ -169,27 +172,66 @@ function M.pack(args)
 				end
 			end
 		end
+		-- Two infill-only entries never touch (see the post-pass below).
+		if last and last.w <= INFILL_ONLY_MAX_WIDTH then
+			local wide = function(x) return x.w > INFILL_ONLY_MAX_WIDTH end
+			cands, fillers = keep(cands, wide), keep(fillers, wide)
+		end
 		-- Fillers only when no non-filler fits here. With no fillers in the
 		-- pool this is the plain uniform pick over cands, as before.
 		if #cands == 0 then cands = fillers end
+		-- No identical neighbour (ticket #519) unless it is the only fit.
+		if last then
+			local other = keep(cands, function(x) return x.id ~= last.id end)
+			if #other > 0 then cands = other end
+		end
 		if #cands == 0 then
-			gap_start = gap_start or c
+			last = nil
 			c = c + 1
 		else
-			close_gap(c - 1)
 			local pick = cands[rng(#cands)]
-			local g = geometry.place(entries[pick.id], {x = pick.rect.x1, y = 0, z = pick.rect.z1}, rotation)
-			placements[#placements + 1] = {
-				building_id = pick.id, block = block.id, frontage = run.id,
-				rect = pick.rect, reserved_rect = pick.reserved_rect, rotation = rotation,
-				entrance = {x = g.entrance.x, z = g.entrance.z},
-			}
+			pick.touch_prev = last ~= nil
+			picks[#picks + 1] = pick
 			occupied[#occupied + 1] = pick.reserved_rect
-			placed_length = placed_length + pick.w
+			last = pick
 			c = c + pick.w
 		end
 	end
-	close_gap(hi)
+
+	-- Infill post-pass: an infill-only entry needs a touching building on both
+	-- sides, otherwise it is dropped and its space stays unused.
+	local kept = {}
+	for i, p in ipairs(picks) do
+		local nxt = picks[i + 1]
+		local infill_ok = p.touch_prev and nxt ~= nil and nxt.touch_prev
+		if p.w > INFILL_ONLY_MAX_WIDTH or infill_ok then kept[#kept + 1] = p end
+	end
+
+	local placements, unused = {}, {}
+	local placed_length = 0
+	local cur = lo
+	local function add_gap(upto)
+		if cur <= upto then
+			local rect = along_x
+				and {x1 = cur, x2 = upto, z1 = r.z1, z2 = r.z2}
+				or {x1 = r.x1, x2 = r.x2, z1 = cur, z2 = upto}
+			unused[#unused + 1] = {rect = rect, length = upto - cur + 1}
+		end
+	end
+	for _, pick in ipairs(kept) do
+		local g = geometry.place(entries[pick.id], {x = pick.rect.x1, y = 0, z = pick.rect.z1}, rotation)
+		placements[#placements + 1] = {
+			building_id = pick.id, block = block.id, frontage = run.id,
+			rect = pick.rect, reserved_rect = pick.reserved_rect, rotation = rotation,
+			entrance = {x = g.entrance.x, z = g.entrance.z},
+		}
+		local a1 = along_x and pick.rect.x1 or pick.rect.z1
+		local a2 = along_x and pick.rect.x2 or pick.rect.z2
+		add_gap(a1 - 1)
+		placed_length = placed_length + pick.w
+		cur = a2 + 1
+	end
+	add_gap(hi)
 
 	return {placements = placements, unused = unused, placed_length = placed_length}
 end
