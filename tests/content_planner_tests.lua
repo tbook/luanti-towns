@@ -361,3 +361,64 @@ do
 		eq(plus_mid * 4 <= plus_corner + plus_mid, true, ty .. " +x mid-row is rare")
 	end
 end
+
+-- Library repack (ticket #127 review): a run whose packer picks two libraries,
+-- one of them on a corner, keeps exactly one library and both corners filled.
+-- The wrapper records the runs where that happens, so the test checks the case
+-- was reached.
+do
+	local ENTRIES = {
+		library = {role = "shop", end_lot = "any", size = {x = 6, y = 5, z = 5}, entrance = {x = 2, y = 1, z = 0}},
+		a = {role = "house", end_lot = "any", size = {x = 6, y = 5, z = 5}, entrance = {x = 2, y = 1, z = 0}},
+		b = {role = "house", end_lot = "any", size = {x = 6, y = 5, z = 5}, entrance = {x = 2, y = 1, z = 0}},
+	}
+	local function end_filled(plan, result, run, which)
+		local rc = content.run_corners(run, pavement_rects(plan))
+		if not rc[which] then return true end
+		local along = run.facing.z ~= 0
+		local rr = run.rect
+		local want = which == "lo" and (along and rr.x1 or rr.z1) or (along and rr.x2 or rr.z2)
+		for _, b in ipairs(result.buildings) do
+			if b.frontage == run.id then
+				local r = b.rect
+				local got = which == "lo" and (along and r.x1 or r.z1) or (along and r.x2 or r.z2)
+				if got == want then return true end
+			end
+		end
+		return false
+	end
+	local reached = 0
+	for seed = 1, 60 do
+		local plan = square_fixture()
+		plan.seed = seed
+		local dup_run = nil
+		local wrapped = {pack = function(args)
+			local r = packer.pack(args)
+			local libs, corner_lib = 0, false
+			for _, p in ipairs(r.placements) do
+				if p.building_id == "library" then
+					libs = libs + 1
+					if p.corner then corner_lib = true end
+				end
+			end
+			if libs >= 2 and corner_lib and not args.no_corner then dup_run = args.run.id end
+			return r
+		end, reserved_rect = packer.reserved_rect}
+		local probe = dofile("src/content_planner.lua")(geometry, wrapped, jailmod.occupied_rects)
+		local r = probe.plan(plan, ENTRIES, {seed = seed})
+		if dup_run then
+			reached = reached + 1
+			local libs = 0
+			for _, b in ipairs(r.buildings) do
+				if b.building_id == "library" then libs = libs + 1 end
+			end
+			local run = plan.frontage[dup_run]
+			local lbl = "library repack seed " .. seed
+			eq(libs, 1, lbl .. " exactly one library")
+			eq(end_filled(plan, r, run, "lo"), true, lbl .. " lo corner filled")
+			eq(end_filled(plan, r, run, "hi"), true, lbl .. " hi corner filled")
+			eq(content.validate(plan, r, ENTRIES), true, lbl .. " validates")
+		end
+	end
+	eq(reached > 0, true, "library repack case reached")
+end

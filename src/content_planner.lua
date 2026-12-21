@@ -244,12 +244,13 @@ function M.plan(plan, entries, opts)
 			local block = plan.blocks[run.block]
 			local placed = 0
 			if have then
-				local function pack_with(run_entries)
+				local function pack_with(run_entries, no_corner)
 					return packer.pack{
 						run = {id = run.id, facing = run.facing, rect = run.rect},
 						block = block, entries = run_entries, occupied = occupied,
 						seed = seed * 31 + M.CONTENT_SALT + run.id * 104729,
 						corners = run_corners(run, paved), corner_counts = corner_counts,
+						no_corner = no_corner,
 					}
 				end
 				local res = pack_with(library_placed and no_library or pool)
@@ -257,9 +258,10 @@ function M.plan(plan, entries, opts)
 				for _, p in ipairs(res.placements) do
 					if p.building_id == "library" then libraries = libraries + 1 end
 				end
-				-- Two libraries in one run would lose a corner to the cap, so
-				-- pack this run again without it.
-				if libraries > 1 then res = pack_with(no_library) end
+				-- Two libraries in one run: the second would be dropped, possibly
+				-- from a corner. Pack the run again with the library barred from
+				-- corners, so the first one stays and every corner can be filled.
+				if libraries > 1 then res = pack_with(pool, {library = true}) end
 				for _, p in ipairs(res.placements) do
 					-- The catalog's library is ordinary shop content, but a town
 					-- should have at most one. Keep it in the existing frontage

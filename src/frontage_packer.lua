@@ -17,6 +17,8 @@
 --             corner (ticket #127). A corner gets a building flush against it.
 --   corner_counts optional {[id] = n}: corner uses per entry so far in the
 --             town; read only, lower counts are preferred (ticket #127)
+--   no_corner optional {[id] = true}: entries never picked for a corner (they
+--             may still fill mid-row) (ticket #127)
 --
 -- Returns {placements = {...}, unused = {...}, placed_length = n}
 --   placements  {building_id, block, frontage, rect, rotation, entrance,
@@ -213,7 +215,8 @@ function M.pack(args)
 			local e = entries[id]
 			local w = e.size.x
 			local at = side == "lo" and lo or hi - w + 1
-			local cand = at >= lo and candidate(at, id)
+			local barred = args.no_corner and args.no_corner[id]
+			local cand = not barred and at >= lo and candidate(at, id)
 			if cand and cand.w > INFILL_ONLY_MAX_WIDTH then
 				cand.plus = e.end_lot == "+x"
 				local t

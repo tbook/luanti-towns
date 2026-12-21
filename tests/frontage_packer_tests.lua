@@ -476,6 +476,94 @@ for seed = 1, 6 do
 	end
 end
 
+-- Review additions (ticket #127). Clearance: the reserve extends one node past
+-- the box along the run, so the block is wider than the run and both rects
+-- stay inside it.
+do
+	local CLR = {clr = {size = {x = 5, y = 3, z = 5}, entrance = {x = 2, y = 1, z = 0},
+		clearance = 1, end_lot = "any"}}
+	local cases = {
+		{run = RUNS["-z"], block = {id = 7, rect = R(8, 10, 31, 29)}},
+		{run = RUNS["-x"], block = {id = 7, rect = R(10, 8, 29, 31)}},
+	}
+	for ci, case in ipairs(cases) do
+		for seed = 1, 4 do
+			local out = packer.pack{run = case.run, block = case.block, entries = CLR, seed = seed,
+				corners = {lo = true, hi = true}}
+			local lo_p, hi_p = corner_of(out, "lo"), corner_of(out, "hi")
+			local lbl = "clearance case " .. ci .. " seed " .. seed
+			eq(lo_p ~= nil and hi_p ~= nil, true, lbl .. " both corners")
+			if lo_p and hi_p then
+				eq(lo_p.reserved_rect.x1 ~= nil and inside(lo_p.reserved_rect, case.block.rect), true, lbl .. " lo reserve in block")
+				eq(inside(hi_p.reserved_rect, case.block.rect), true, lbl .. " hi reserve in block")
+			end
+			for i, p in ipairs(out.placements) do
+				eq(inside(p.reserved_rect, case.block.rect), true, lbl .. " reserve in block #" .. i)
+				for j = 1, i - 1 do
+					eq(overlap(p.reserved_rect, out.placements[j].reserved_rect), false,
+						lbl .. " reserves disjoint " .. j .. "/" .. i)
+				end
+			end
+		end
+	end
+end
+
+-- Short runs: lo and hi compete for room, and a building exactly spans a run.
+do
+	local FIVE = {five = {size = {x = 5, y = 3, z = 5}, entrance = {x = 2, y = 1, z = 0}, end_lot = "any"}}
+	local SEVEN = {seven = {size = {x = 7, y = 3, z = 5}, entrance = {x = 2, y = 1, z = 0}, end_lot = "any"}}
+	-- Room for one 5-wide box: lo takes it, hi has nowhere to go.
+	local one = packer.pack{run = {id = 9, facing = {x = 0, z = -1}, rect = R(10, 10, 14, 10)},
+		block = block, entries = FIVE, seed = 1, corners = {lo = true, hi = true}}
+	eq(#one.placements, 1, "one-room run holds one box")
+	eq(one.placements[1] and one.placements[1].corner, "lo", "one-room run: lo takes the room")
+	-- Room for two: both corners, flush at each end, no overlap.
+	local two = packer.pack{run = {id = 9, facing = {x = 0, z = -1}, rect = R(10, 10, 19, 10)},
+		block = block, entries = FIVE, seed = 1, corners = {lo = true, hi = true}}
+	eq(#two.placements, 2, "two-room run holds two boxes")
+	eq(two.placements[1].rect.x1, 10, "two-room lo flush")
+	eq(two.placements[2].rect.x2, 19, "two-room hi flush")
+	eq(overlap(two.placements[1].rect, two.placements[2].rect), false, "two-room no overlap")
+	eq(two.placements[1].corner, "lo", "two-room lo corner")
+	eq(two.placements[2].corner, "hi", "two-room hi corner")
+	-- One building spanning the whole run is placed once and no duplicate corner.
+	for seed = 1, 4 do
+		local span = packer.pack{run = {id = 9, facing = {x = 0, z = -1}, rect = R(10, 10, 16, 10)},
+			block = block, entries = SEVEN, seed = seed, corners = {lo = true, hi = true}}
+		eq(#span.placements, 1, "spanning building placed once seed " .. seed)
+		eq(span.placements[1] and span.placements[1].building_id, "seven", "spanning id seed " .. seed)
+		eq(span.placements[1] and span.placements[1].rect.x2, 16, "spanning covers run seed " .. seed)
+	end
+end
+
+-- Fill against the hi corner (#519): across seeds, the box touching the hi
+-- corner building never repeats its id while another entry fits. Three 7-wide
+-- entries on a 21-node run: lo, one fill box, hi. The fill box's left neighbour
+-- is the lo building, so only the hi rule keeps it off the hi building's id.
+do
+	local THREE7 = {}
+	for _, id in ipairs({"a", "b", "c"}) do
+		THREE7[id] = {size = {x = 7, y = 3, z = 5}, entrance = {x = 2, y = 1, z = 0}, end_lot = "any"}
+	end
+	local long = {id = 9, facing = {x = 0, z = -1}, rect = R(10, 10, 30, 10)}
+	local long_block = {id = 7, rect = R(10, 10, 30, 29)}
+	local touching = 0
+	for seed = 1, 20 do
+		local out = packer.pack{run = long, block = long_block, entries = THREE7, seed = seed,
+			corners = {lo = true, hi = true}}
+		local hi_p = corner_of(out, "hi")
+		eq(hi_p ~= nil, true, "hi corner seed " .. seed)
+		eq(#out.placements, 3, "lo, fill, hi seed " .. seed)
+		for _, p in ipairs(out.placements) do
+			if hi_p and p ~= hi_p and p.rect.x2 + 1 == hi_p.rect.x1 then
+				touching = touching + 1
+				eq(p.building_id ~= hi_p.building_id, true, "no repeat at hi corner seed " .. seed)
+			end
+		end
+	end
+	eq(touching > 0, true, "hi-corner neighbours exercised")
+end
+
 if standalone then
 	print(("%d checks, %d failures"):format(count, failures))
 	os.exit(failures == 0 and 0 or 1)
