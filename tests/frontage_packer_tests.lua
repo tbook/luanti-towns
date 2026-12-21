@@ -226,6 +226,16 @@ for seed = 1, 6 do
 	eq(sig_of(out), "quad@10", "4-wide at run start seed " .. seed)
 end
 
+-- Ticket #519 (review): an infill-only entry is never a fallback at a run
+-- start or after a gap, so an 8-node run takes two 4-wide buildings, not one.
+local eight = {id = 9, facing = {x = 0, z = 1}, rect = R(10, 29, 17, 29)}
+local TINY_QUAD = {tiny = WITH_TINY.tiny, quad = QUAD}
+for seed = 1, 10 do
+	local out = packer.pack{run = eight, block = wide_block, entries = TINY_QUAD, seed = seed}
+	eq(sig_of(out), "quad@10,quad@14", "two quads in 8-run seed " .. seed)
+	eq(#out.unused, 0, "8-run fully covered seed " .. seed)
+end
+
 -- Ticket #519: no two touching placed buildings share an id while another
 -- candidate fits. Pool of two same-size entries on a long run.
 local TWIN = {

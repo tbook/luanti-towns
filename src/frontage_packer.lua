@@ -202,14 +202,13 @@ function M.pack(args)
 			end
 		end
 		if not pick then
-			-- Two infill-only entries never touch (see the post-pass below).
-			if last and last.w <= INFILL_ONLY_MAX_WIDTH then
-				local wide = function(x) return x.w > INFILL_ONLY_MAX_WIDTH end
-				cands, fillers = keep(cands, wide), keep(fillers, wide)
-			end
 			-- Fillers only when no non-filler fits here. With no fillers in the
-			-- pool this is the plain uniform pick over cands, as before.
-			if #cands == 0 then cands = fillers end
+			-- pool this is the plain uniform pick over cands, as before. Infill-only
+			-- entries are never a fallback (ticket #519): they are picked only by the
+			-- mid-row branch above, so a pick here is never dropped by the post-pass.
+			if #cands == 0 then
+				cands = keep(fillers, function(x) return x.w > INFILL_ONLY_MAX_WIDTH end)
+			end
 			-- No identical neighbour (ticket #519) unless it is the only fit.
 			if last then
 				local other = keep(cands, function(x) return x.id ~= last.id end)
