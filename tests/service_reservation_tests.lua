@@ -385,6 +385,28 @@ do
 	for seed = 1, 6 do
 		local a = csvc.reserve(with_cross(), {tavern = tav}, {seed = seed, targets = {tavern = 2}})
 		local b = svc.reserve(with_cross(), {tavern = tav}, {seed = seed, targets = {tavern = 2}})
+		eq(#a, #b, "tavern count unchanged " .. seed)
 		for i = 1, #a do eq(a[i].rect.x1, b[i].rect.x1, "tavern unchanged " .. seed .. "/" .. i) end
+		local ca = csvc.reserve(with_cross(), {chapel = tav}, {seed = seed, targets = {chapel = 1}})
+		local cb = svc.reserve(with_cross(), {chapel = tav}, {seed = seed, targets = {chapel = 1}})
+		eq(#ca, #cb, "chapel count unchanged " .. seed)
+		for i = 1, #ca do eq(ca[i].rect.x1, cb[i].rect.x1, "chapel unchanged " .. seed .. "/" .. i) end
+	end
+	-- Corner at the lo end (x = 0) and at both ends.
+	for seed = 1, 6 do
+		local lo = fixture()
+		lo.streets[2] = {kind = "cross", rect = {x1 = -4, z1 = -4, x2 = -1, z2 = 11}}
+		local one = csvc.reserve(lo, {well = well}, {seed = seed, targets = {well = 1}})
+		eq(one[1].rect.x1, 0, "single well takes the lo corner " .. seed)
+		local both = with_cross()
+		both.streets[3] = {kind = "cross", rect = {x1 = -4, z1 = -4, x2 = -1, z2 = 11}}
+		local two = csvc.reserve(both, {well = well}, {seed = seed, targets = {well = 2}})
+		eq(#two, 2, "two corner wells placed " .. seed)
+		local at_lo, at_hi = false, false
+		for _, p in ipairs(two) do
+			if p.rect.x1 == 0 then at_lo = true end
+			if p.rect.x2 == 99 then at_hi = true end
+		end
+		eq(at_lo and at_hi, true, "wells fill both corners " .. seed)
 	end
 end
