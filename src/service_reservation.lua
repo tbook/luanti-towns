@@ -34,11 +34,16 @@
 -- existing church and must be at least chapel_min_cathedral from it and
 -- chapel_min_between from every other chapel (hard filters).
 --
+-- Wells prefer street corners: with the optional run_corners and pavement
+-- factory arguments, wells are packed with run_corners(run, pavement(plan)) so
+-- the packer puts one flush on a corner run end, and the pick is narrowed to
+-- such corner candidates (placement.corner) when any fit; otherwise unchanged.
+--
 -- Returns placements (list in role order), shortages (list of
 -- {role, wanted, placed, reason} for unmet targets), counts
 -- ({[role] = {wanted, placed}}).
 
-return function(packer, occupied_rects)
+return function(packer, occupied_rects, run_corners, pavement)
 
 local M = {}
 
@@ -127,6 +132,8 @@ function M.reserve(plan, services, opts)
 						run = {id = run.id, facing = run.facing, rect = run.rect},
 						block = plan.blocks[run.block], entries = {[id] = pe},
 						seed = seed, occupied = occupied,
+						corners = role == "well" and run_corners and pavement
+							and run_corners(run, pavement(plan)) or nil,
 					}
 					local cands = run.square and square_cands or street_cands
 					for _, p in ipairs(res.placements) do cands[#cands + 1] = p end
@@ -169,6 +176,13 @@ function M.reserve(plan, services, opts)
 				end
 				local cands = #safe_street_cands > 0 and safe_street_cands
 					or (#square_cands > 0 and square_cands or street_cands)
+				if role == "well" then
+					local corner_cands = {}
+					for _, p in ipairs(cands) do
+						if p.corner then corner_cands[#corner_cands + 1] = p end
+					end
+					if #corner_cands > 0 then cands = corner_cands end
+				end
 				local refs = {}
 				for _, c in ipairs(chosen) do refs[#refs + 1] = c.entrance end
 				if role == "chapel" and cathedral then refs[#refs + 1] = cathedral end

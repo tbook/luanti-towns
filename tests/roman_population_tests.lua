@@ -204,13 +204,23 @@ local function check_population(plan, tag)
 	local total = #plan.content.buildings
 	eq(total >= 50, true, tag .. " at least 50 ordinary buildings (" .. total .. ")")
 	for _, name in ipairs(NEW_DISTRICTS) do
-		eq((counts[name] or 0) >= 1, true, tag .. " district " .. name .. " has buildings")
+		local served = false -- the small palace_east_edge block may hold only a corner well
+		for _, b in ipairs(plan.blocks) do
+			if b.name == name and name == "palace_east_edge" then
+				for _, s in ipairs(plan.reservations.services) do
+					if s.block == b.id then served = true end
+				end
+			end
+		end
+		eq((counts[name] or 0) >= 1 or served, true, tag .. " district " .. name .. " has buildings")
 	end
 	local service_blocks = {}
 	for _, s in ipairs(plan.reservations.services) do service_blocks[s.block] = true end
 	for _, b in ipairs(plan.blocks) do
-		-- A tavern can fill a bath-road block, leaving no ordinary building room.
-		eq((counts[b.name] or 0) >= 1 or (b.name:match("^west_bath_") ~= nil and service_blocks[b.id] == true), true,
+		-- A tavern can fill a bath-road block, and a corner well the small
+		-- palace_east_edge block, leaving no ordinary building room.
+		local small = b.name:match("^west_bath_") ~= nil or b.name == "palace_east_edge"
+		eq((counts[b.name] or 0) >= 1 or (small and service_blocks[b.id] == true), true,
 			tag .. " block " .. b.name .. " contains ordinary buildings or a service")
 	end
 	-- Every new district's door approaches are connected pavement.
