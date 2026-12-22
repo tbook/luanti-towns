@@ -1,7 +1,7 @@
 -- Survey a world copy: mark every (x,z) column that holds anything other than
--- natural flat-world ground. Writes issue527-survey.json into the world.
+-- natural flat-world ground. Writes workshop-survey.json into the world.
 local wp = core.get_worldpath()
-local conf = assert(core.parse_json(assert(io.open(wp .. '/issue527-survey-job.json')):read('*a')))
+local conf = assert(core.parse_json(assert(io.open(wp .. '/workshop-survey-job.json')):read('*a')))
 local natural = {
 	['air'] = true, ['ignore'] = true, ['mcl_core:dirt_with_grass'] = true, ['mcl_core:dirt'] = true,
 	['mcl_core:stone'] = true, ['mcl_core:bedrock'] = true, ['mcl_core:void'] = true, ['mcl_flowers:tallgrass'] = true,
@@ -40,7 +40,7 @@ core.register_on_mods_loaded(function() core.after(0, function()
 			end end
 			local out = {}
 			for i, r in ipairs(rows) do out[i] = table.concat(r) end
-			write_json(wp .. '/issue527-survey.json', {min = lo, max = hi, rows = out, other = other})
+			write_json(wp .. '/workshop-survey.json', {min = lo, max = hi, rows = out, other = other})
 			core.request_shutdown('survey done', false, 0)
 		end)
 	end)

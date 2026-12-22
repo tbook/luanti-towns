@@ -1,4 +1,4 @@
-"""Shared helpers for the Issue 527 workshop tooling."""
+"""Shared helpers for the workshop import tooling."""
 import hashlib
 import json
 from pathlib import Path

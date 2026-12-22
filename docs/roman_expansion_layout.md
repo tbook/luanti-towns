@@ -65,7 +65,7 @@ are the pre-#522 values (the planner had x -43..-39 at the time).
 **Amendment, 2026-12-20 (#527): odeon and publican's office on the forum.** Two
 buildings the owner built in World 5's forum are now fixed landmarks
 (`roman_odeon`, `roman_publican_office`, `schematics/templates`, captured with
-`tools/issue527_import/`, now canonical in TownsWorkshop at (400, 8, 500) and
+`tools/workshop_import/`, now canonical in TownsWorkshop at (400, 8, 500) and
 (420, 8, 500); see `tools/workshop_export/README.md`). The odeon (11 x 10 x 21, door at (5,2,1))
 stands on the forum's east edge, flush against the north side of decumanus_east:
 arm east, side +z, at 0, rotation 0, x 15..25, z 3..23, entrance (20, 4), approach

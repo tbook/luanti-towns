@@ -121,7 +121,7 @@ The Roman plan places it beside the western decumanus. Re-export it with
 
 The Roman odeon (`roman_odeon`) and publican's office (`roman_publican_office`,
 #527) are fixed landmarks. The owner built them in the forum of a generated Roman
-town in World 5; `tools/issue527_import/` staged copies into TownsWorkshop (odeon
+town in World 5; `tools/workshop_import/` staged copies into TownsWorkshop (odeon
 origin (400, 8, 500), office origin (420, 8, 500), open natural ground east of the
 palace) and the TownsWorkshop copies are the canonical source for re-export and
 `tools/reimport.py`. Odeon: box (400, 8, 500) through (410, 17, 520), 11 x 10 x 21,

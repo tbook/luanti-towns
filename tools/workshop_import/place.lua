@@ -1,4 +1,4 @@
--- Issue 527: place the captured Roman buildings into a disposable TownsWorkshop
+-- Place the captured buildings into a disposable TownsWorkshop
 -- copy and verify them. job.mode == 'place' places and verifies in memory;
 -- 'verify' re-reads the saved staged map and verifies again without changing it.
 local GROUND_Y = 8
@@ -20,7 +20,7 @@ end
 local function pstr(p) return core.pos_to_string(p) end
 
 local wp = core.get_worldpath()
-local job = read_json(wp .. '/issue527-job.json')
+local job = read_json(wp .. '/workshop-job.json')
 local mode = job.mode
 local report = {mode = mode, buildings = {}, failures = {}, unavailable = {}}
 local function fail(msg) report.failures[#report.failures + 1] = msg end
@@ -135,8 +135,8 @@ core.register_on_mods_loaded(function() core.after(0, function()
 		low.z = math.min(low.z, f.z1 - MARGIN); high.z = math.max(high.z, f.z2 + MARGIN)
 	end
 	if next(report.unavailable) then
-		write_json(wp .. '/issue527-' .. mode .. '.json', report)
-		core.request_shutdown('Issue 527 node mapping needed', false, 0); return
+		write_json(wp .. '/workshop-' .. mode .. '.json', report)
+		core.request_shutdown('workshop node mapping needed', false, 0); return
 	end
 	core.emerge_area(low, high, function(_, action, remaining)
 		assert(action ~= core.EMERGE_CANCELLED and action ~= core.EMERGE_ERRORED, 'Emerge failed')
@@ -156,7 +156,7 @@ core.register_on_mods_loaded(function() core.after(0, function()
 					end end end
 				end
 				if #report.failures > 0 then
-					write_json(wp .. '/issue527-place.json', report); core.request_shutdown('preflight failed', false, 0); return
+					write_json(wp .. '/workshop-place.json', report); core.request_shutdown('preflight failed', false, 0); return
 				end
 				report.outside_hash_before, report.outside_cells = region_hash(low, high)
 				for _, b in ipairs(job.buildings) do
@@ -180,7 +180,7 @@ core.register_on_mods_loaded(function() core.after(0, function()
 					fail('nodes outside the building volumes changed during placement')
 				end
 			else
-				local before = read_json(wp .. '/issue527-place.json')
+				local before = read_json(wp .. '/workshop-place.json')
 				report.outside_hash_before = before.outside_hash_before
 				report.outside_hash_after = region_hash(low, high)
 				if report.outside_hash_after ~= before.outside_hash_before then
@@ -192,8 +192,8 @@ core.register_on_mods_loaded(function() core.after(0, function()
 				report.buildings[#report.buildings + 1] = rb
 				verify_building(b, schems[b.id], rb)
 			end
-			write_json(wp .. '/issue527-' .. mode .. '.json', report)
-			core.request_shutdown('Issue 527 ' .. mode .. ' done', false, 0)
+			write_json(wp .. '/workshop-' .. mode .. '.json', report)
+			core.request_shutdown('workshop ' .. mode .. ' done', false, 0)
 		end)
 	end)
 end) end)
