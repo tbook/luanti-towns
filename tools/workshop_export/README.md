@@ -254,78 +254,32 @@ previously committed `.mts` files.
 
 ## Stock village templates (tavern, well, library, blacksmith)
 
-`tavern` (role `tavern`) and `well` (role `well`) are the stock VoxeLibre
-village buildings, not TownsWorkshop builds, so their source is a scratch
-world seeded from the installed game schematics:
+These four are the stock VoxeLibre village buildings. Their TownsWorkshop
+copies are the source now: edit them in TownsWorkshop and re-export them with
+`tools/reimport.py apply --ids tavern,well,library,blacksmith` like any other
+building. They were copied into the workshop by `tools/stock_village_import/`
+(from the repo's `schematics/templates/*.mts` and `.lua` sidecars, which were
+the earlier scratch-world exports). The original scratch-world seeder is kept in
+`stock_seed/` for provenance only.
 
-- Source files: `<game>/mods/MAPGEN/mcl_villages/schematics/tavern.mts`
-  (12 x 13 x 10, MTS v4) and `well.mts` (6 x 7 x 8, MTS v4), VoxeLibre
-  0.92.3 (`game.conf` release 38585) as installed at
-  `games/mineclone2`.
-- Licence: the `mcl_villages` README credits "Completely new schematics for
-  VoxeLibre: MysticTempest - CC-BY-SA 4.0" (mod code is GNU GPLv3,
-  (c) Rochambeau 2018, from "settlements"/"ruins" by BlockMen). The two
-  templates are verbatim copies of those schematics (the tavern with the
-  Living Villages furnishing below) and carry CC-BY-SA 4.0 with that
-  attribution.
-- Regenerate: create a scratch world with `mg_name = singlenode`, a
-  `world.mt` enabling `mcl_decor` and `living_villages` (as TownsWorkshop
-  does), copy `tools/workshop_export/stock_seed/` to
-  `<world>/worldmods/stock_seed/`, run the server once (it places both
-  schematics and shuts down), then:
-
-  ```sh
-  python3 tools/workshop_export/export.py --world <scratch world> \
-    --only tavern well --validate
-  ```
-
-  The seeder places the tavern at (100,7,100) and the well at (140,7,100)
-  and applies the Living Villages `tavern_schematic.lua` furnishing (two
-  fence-and-plate tables become four tables with eight chairs and four
-  plates). Keep the change list in `stock_seed/init.lua` equivalent to that
-  file.
-- Both entries use fixed capture boxes so the stock footprint and apron are
-  kept. The tavern keeps its dirt layer (stock y 0) as the template ground
-  row (`floor_y` and `ground_y` 7, `ground_offset` 0) with the floor on the
-  next row, so the floor stands one block above the street (#87): 12 x 13 x 10
-  as authored (door on the -X side, `rotation` 270), which is 10 x 13 x 12 in
-  the canonical -Z-front file, entrance y 2. The well keeps its dirt layer, because its standing apron is air at
-  stock y 1 over that dirt: 6 x 7 x 8, front already on -Z.
-
-`library` (role `shop`) and `blacksmith` (role `workshop`, #112) come from the
-same scratch world and the same seeder, which places them at (180,7,100) and
-(220,7,100) beside the tavern and well (regenerate with `--only library
-blacksmith`; the world needs a valid `[end_of_params]` line in `map_meta.txt`
-and a clean `worldmods/stock_seed` that is a copy of the directory, not nested).
-
-- Library: stock 12 x 9 x 12 with bookshelves but no jobsite: Living
-  Villages' `library_schematic.lua` replaces the wooden stair at stock (6,2,9)
-  with a `mcl_lectern:lectern` so a librarian can exist;
-  `stock_seed` does the same, and the stock cell is asserted before the edit.
-  Real door at stock (2,2,7) on the -X side (`rotation` 270) behind two stair
-  rows on the floor row; the second door at (10,2,5) is internal. Dirt row kept
-  (`ground_y` 7), box x 180..191, z 101..110 (the stock z 0 and z 11 rows are
-  empty): 10 x 8 x 12, entrance (3,2,2), `ground_offset` 0. It is 12 deep.
-- Blacksmith: stock 8 x 8 x 11, no Living Villages furnishing step (only
-  `mcl_villages` and the village job sites). Open-front smithy on the -X side
-  (`rotation` 270, `entrance_kind` opening at stock (2,2,7): the floor under
-  it is cobble, with the half-step stair outside at (1,1,7)); the only door,
-  (2,2,5), is internal to the back room. Four enclosed lava sources under a
-  chimney, anvil, blast furnace (`mcl_blast_furnace`), chest. Box x 221..227,
-  z 101..109: 9 x 7 x 7, entrance (2,2,1), `ground_offset` 0.
+- Workshop boxes (inclusive, world Y=8 is the ground datum, placed unrotated):
+  tavern (360,8,120)-(369,20,131), well (374,8,120)-(379,14,127), library
+  (384,8,120)-(393,15,131), blacksmith (398,8,120)-(406,14,126).
+- Each file's Y=0 row is the dirt ground row (`ground_y` 8, `ground_offset` 0)
+  with the floor on the row above, so the floor stands one block above the
+  street (#87). `rotation` is 0: the files are already in the -Z-front
+  orientation. Entrances: tavern door (364,10,123), library door (387,10,122),
+  well opening (376,9,120) and blacksmith opening (400,10,121) (`entrance_kind`
+  `opening`).
+- Exports fix stale wall variants. The stock files were not recomputed after
+  the Living Villages furnishing, so the first workshop export changed 4 wall
+  nodes in the tavern and 1 in the blacksmith; later exports are stable.
+- Attribution for the files is in `schematics/templates/NOTICE-stock-village.md`.
 
 A selective export (`--only`) keeps the manifest's top-level `world` and
-`snapshot_sha256` untouched, so exporting these two from a scratch world does
-not rewrite provenance; each building record carries its own snapshot hash.
-The top-level `snapshot_sha256` therefore only names the last full export;
-the per-building hashes are authoritative and legitimately differ between
-buildings (several `--only` runs, and the tavern/well come from a scratch
-world). `last_export_buildings` lists the buildings of the most recent
-`--only` run, so when one change re-exports buildings in several runs (as
-#87 did: weaver_house, chapel, corner_house and townhouses from TownsWorkshop,
-tavern from the stock scratch world) the list is set by hand to the union.
-Attribution for the two files is in
-`schematics/templates/NOTICE-stock-village.md`.
+`snapshot_sha256` untouched, and each building record carries its own snapshot
+hash, so exporting a few buildings does not rewrite provenance for the rest.
+`last_export_buildings` lists the buildings of the most recent `--only` run.
 
 ## tavern_2 (workshop tavern, #96)
 

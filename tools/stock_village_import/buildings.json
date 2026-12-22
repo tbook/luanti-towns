@@ -1,0 +1,6 @@
+[
+  {"id":"tavern","label":"Stock village tavern","origin":{"x":360,"y":8,"z":120}},
+  {"id":"well","label":"Stock village well","origin":{"x":374,"y":8,"z":120}},
+  {"id":"library","label":"Stock village library","origin":{"x":384,"y":8,"z":120}},
+  {"id":"blacksmith","label":"Stock village blacksmith","origin":{"x":398,"y":8,"z":120}}
+]

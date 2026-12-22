@@ -545,32 +545,32 @@
       "id": "tavern",
       "label": "Stock village tavern",
       "scan_min": {
-        "x": 96,
-        "y": 7,
-        "z": 96
+        "x": 359,
+        "y": 8,
+        "z": 119
       },
       "scan_max": {
-        "x": 116,
-        "y": 24,
-        "z": 114
+        "x": 370,
+        "y": 21,
+        "z": 132
       },
-      "floor_y": 7,
+      "floor_y": 8,
       "capture_min": {
-        "x": 100,
-        "y": 7,
-        "z": 100
+        "x": 360,
+        "y": 8,
+        "z": 120
       },
       "capture_max": {
-        "x": 111,
-        "y": 19,
-        "z": 109
+        "x": 369,
+        "y": 20,
+        "z": 131
       },
-      "ground_y": 7,
-      "rotation": 270,
+      "ground_y": 8,
+      "rotation": 0,
       "entrance": {
-        "x": 103,
-        "y": 9,
-        "z": 105
+        "x": 364,
+        "y": 10,
+        "z": 123
       },
       "role": "tavern"
     },
@@ -578,32 +578,32 @@
       "id": "well",
       "label": "Stock village well",
       "scan_min": {
-        "x": 136,
-        "y": 7,
-        "z": 96
+        "x": 373,
+        "y": 8,
+        "z": 119
       },
       "scan_max": {
-        "x": 150,
-        "y": 20,
-        "z": 112
+        "x": 380,
+        "y": 15,
+        "z": 128
       },
-      "floor_y": 7,
+      "floor_y": 8,
       "capture_min": {
-        "x": 140,
-        "y": 7,
-        "z": 100
+        "x": 374,
+        "y": 8,
+        "z": 120
       },
       "capture_max": {
-        "x": 145,
-        "y": 13,
-        "z": 107
+        "x": 379,
+        "y": 14,
+        "z": 127
       },
-      "ground_y": 7,
+      "ground_y": 8,
       "rotation": 0,
       "entrance": {
-        "x": 142,
-        "y": 8,
-        "z": 100
+        "x": 376,
+        "y": 9,
+        "z": 120
       },
       "entrance_kind": "opening",
       "role": "well"
@@ -680,32 +680,32 @@
       "id": "library",
       "label": "Stock village library",
       "scan_min": {
-        "x": 176,
-        "y": 7,
-        "z": 97
+        "x": 383,
+        "y": 8,
+        "z": 119
       },
       "scan_max": {
-        "x": 196,
-        "y": 20,
-        "z": 115
+        "x": 394,
+        "y": 16,
+        "z": 132
       },
-      "floor_y": 7,
+      "floor_y": 8,
       "capture_min": {
-        "x": 180,
-        "y": 7,
-        "z": 101
+        "x": 384,
+        "y": 8,
+        "z": 120
       },
       "capture_max": {
-        "x": 191,
-        "y": 14,
-        "z": 110
+        "x": 393,
+        "y": 15,
+        "z": 131
       },
-      "ground_y": 7,
-      "rotation": 270,
+      "ground_y": 8,
+      "rotation": 0,
       "entrance": {
-        "x": 182,
-        "y": 9,
-        "z": 107
+        "x": 387,
+        "y": 10,
+        "z": 122
       },
       "role": "shop"
     },
@@ -713,32 +713,32 @@
       "id": "blacksmith",
       "label": "Stock village blacksmith",
       "scan_min": {
-        "x": 216,
-        "y": 7,
-        "z": 97
+        "x": 397,
+        "y": 8,
+        "z": 119
       },
       "scan_max": {
-        "x": 232,
-        "y": 18,
-        "z": 113
+        "x": 407,
+        "y": 15,
+        "z": 127
       },
-      "floor_y": 7,
+      "floor_y": 8,
       "capture_min": {
-        "x": 221,
-        "y": 7,
-        "z": 101
+        "x": 398,
+        "y": 8,
+        "z": 120
       },
       "capture_max": {
-        "x": 227,
-        "y": 13,
-        "z": 109
+        "x": 406,
+        "y": 14,
+        "z": 126
       },
-      "ground_y": 7,
-      "rotation": 270,
+      "ground_y": 8,
+      "rotation": 0,
       "entrance": {
-        "x": 222,
-        "y": 9,
-        "z": 107
+        "x": 400,
+        "y": 10,
+        "z": 121
       },
       "entrance_kind": "opening",
       "role": "workshop"
