@@ -579,3 +579,36 @@ absent from `buildings.json`. Its manifest record carries `derived_from`, which
 `export.py` preserves on full and `--only` exports so the catalog keeps the
 entry. Generation places it only where the full postern's stair column does not
 fit; the exit `source` stays `wall_postern`.
+
+## Exporting into another mod
+
+The exporter can write a building into another mod's folder, so that mod
+keeps its own catalog and does not depend on Towns at runtime. Options:
+
+- `--buildings <json>`: building list (default `tools/workshop_export/buildings.json`).
+  Same schema as the Towns file.
+- `--output <dir>`: where `.mts`, `.lua`, `catalog.lua` and `manifest.json` go
+  (default `schematics/templates/`).
+- `--path-prefix <prefix>`: catalog `path` and `data_path` are this prefix plus
+  the file name, relative to the target mod (default `schematics/templates/`).
+- Any other key in a building's entry (for example `class` or `weight`) is copied
+  into its manifest record and its `catalog.lua` entry unchanged.
+
+Example: export one building from TownsWorkshop into the Roads mod. The
+buildings file is a JSON list you write for that mod (same schema as the Towns
+file); `water_trough` below is only a stand-in id from the Towns list:
+
+```sh
+python3 tools/workshop_export/export.py \
+  --world "$HOME/Library/Application Support/minetest/worlds/TownsWorkshop" \
+  --buildings path/to/roadside_buildings.json \
+  --output "$HOME/Library/Application Support/minetest/mods/roads/schematics/roadside" \
+  --path-prefix schematics/roadside/ \
+  --only water_trough
+```
+
+`--validate` is Towns-only: it loads Towns' own catalog and placer, so it is
+rejected unless `--output` and `--path-prefix` are the defaults. For another mod,
+leave it out. The engine round-trip checks still run on every export (each
+`.mts` is rotated back and compared with its source), and the target mod should
+test placement with its own helper.
