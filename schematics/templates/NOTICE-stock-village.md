@@ -23,5 +23,11 @@ covered by this notice too.
   with its full apron box. The blacksmith is unchanged apart from rotation
   and trimming.
 
+The four village templates (tavern, well, library, blacksmith) were copied into
+TownsWorkshop by `tools/stock_village_import/` and are now edited and re-exported
+there (the workshop copy is the source). Their first workshop export normalized
+stale wall variants (4 nodes in the tavern, 1 in the blacksmith); the licence is
+unchanged. farm and small_house are unchanged by this.
+
 See `tools/workshop_export/README.md` ("Stock village templates") for how the
 files are regenerated.
