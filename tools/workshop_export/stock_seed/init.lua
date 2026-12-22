@@ -1,9 +1,11 @@
 -- Disposable-world seeder for the stock VoxeLibre village tavern, well,
 -- library and blacksmith.
--- Not part of the mod: copy into <world>/worldmods/stock_seed/ of a scratch
--- singlenode world (see tools/workshop_export/README.md, "Stock village
--- templates"), run the server once, then point export.py at that world with
--- --only tavern well library blacksmith.
+-- Provenance only: this seeder produced the original stock files. It is not
+-- part of the mod and is not needed to re-export. The TownsWorkshop copies are
+-- the source now (see tools/workshop_export/README.md, "Stock village
+-- templates"). Regenerating from scratch would copy this into
+-- <world>/worldmods/stock_seed/ of a scratch singlenode world and run the server
+-- once; that path is kept for reference, not as the editing workflow.
 --
 -- The tavern gets the same furnishing Living Villages applies at village
 -- generation (living_villages/tavern_schematic.lua); the change list below is

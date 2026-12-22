@@ -128,6 +128,8 @@ class RegistryTests(unittest.TestCase):
         for i in reimport.EXCLUDED:
             self.assertNotIn(i, reg)
         self.assertEqual(reg['soup_shop']['kind'], 'template')
+        for i in ('tavern', 'well', 'library', 'blacksmith'):
+            self.assertEqual(reg[i]['kind'], 'template')
         self.assertEqual(reg['hippodrome']['kind'], 'roman')
         self.assertEqual(reg['shepherd_hut']['kind'], 'outskirts')
         self.assertTrue(reg['wall_tower']['clip'])

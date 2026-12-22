@@ -2,7 +2,10 @@
   "world": "/Users/tad/Library/Application Support/minetest/worlds/TownsWorkshop",
   "snapshot_sha256": "89004666a537699f5ee3f4ed3a22d51559b79c06e40e42c17f849ae2087ad3f8",
   "last_export_buildings": [
-    "gaboo_house"
+    "tavern",
+    "well",
+    "library",
+    "blacksmith"
   ],
   "buildings": [
     {
@@ -1390,35 +1393,37 @@
         "mcl_stairs:stair_wood_outer",
         "mcl_torches:torch",
         "mcl_walls:cobble_12",
-        "mcl_walls:cobble_6",
-        "mcl_walls:stonebrick_1",
+        "mcl_walls:cobble_9",
+        "mcl_walls:stonebrick_2",
         "mesecons_pressureplates:pressure_plate_wood_off",
         "xpanes:pane_natural_flat"
       ],
       "role": "tavern",
-      "rotation": 270,
+      "rotation": 0,
       "size": {
         "x": 10,
         "y": 13,
         "z": 12
       },
       "source_max": {
-        "x": 111,
-        "y": 19,
-        "z": 109
+        "x": 369,
+        "y": 20,
+        "z": 131
       },
       "source_min": {
-        "x": 100,
-        "y": 7,
-        "z": 100
+        "x": 360,
+        "y": 8,
+        "z": 120
       },
       "source_size": {
-        "x": 12,
+        "x": 10,
         "y": 13,
-        "z": 10
+        "z": 12
       },
       "verified_nodes": 1560,
-      "snapshot_sha256": "b62c1d04849dc8e808ff69f72ac186886ed0c9abe683b5411297ae8de829dd9e"
+      "wall_count": 4,
+      "wall_mismatches": 0,
+      "snapshot_sha256": "dc1f5d4ebf9c75c86c7bd122a338610c2368f29b7b3864773045ebfdfef4f75b"
     },
     {
       "entrance": {
@@ -1453,14 +1458,14 @@
         "z": 8
       },
       "source_max": {
-        "x": 145,
-        "y": 13,
-        "z": 107
+        "x": 379,
+        "y": 14,
+        "z": 127
       },
       "source_min": {
-        "x": 140,
-        "y": 7,
-        "z": 100
+        "x": 374,
+        "y": 8,
+        "z": 120
       },
       "source_size": {
         "x": 6,
@@ -1468,7 +1473,9 @@
         "z": 8
       },
       "verified_nodes": 336,
-      "snapshot_sha256": "c60054391558bb84f218840992fab79cf2795dd2670f52d24142f524c9640d12"
+      "wall_count": 12,
+      "wall_mismatches": 0,
+      "snapshot_sha256": "dc1f5d4ebf9c75c86c7bd122a338610c2368f29b7b3864773045ebfdfef4f75b"
     },
     {
       "entrance": {
@@ -1651,29 +1658,31 @@
         "mesecons_pressureplates:pressure_plate_wood_off"
       ],
       "role": "shop",
-      "rotation": 270,
+      "rotation": 0,
       "size": {
         "x": 10,
         "y": 8,
         "z": 12
       },
       "source_max": {
-        "x": 191,
-        "y": 14,
-        "z": 110
+        "x": 393,
+        "y": 15,
+        "z": 131
       },
       "source_min": {
-        "x": 180,
-        "y": 7,
-        "z": 101
+        "x": 384,
+        "y": 8,
+        "z": 120
       },
       "source_size": {
-        "x": 12,
+        "x": 10,
         "y": 8,
-        "z": 10
+        "z": 12
       },
       "verified_nodes": 960,
-      "snapshot_sha256": "8a96b86de525077e0da3b6d45c109b17efd234b3eb73641931106e6f28795c86"
+      "wall_count": 0,
+      "wall_mismatches": 0,
+      "snapshot_sha256": "dc1f5d4ebf9c75c86c7bd122a338610c2368f29b7b3864773045ebfdfef4f75b"
     },
     {
       "entrance": {
@@ -1710,36 +1719,38 @@
         "mcl_stairs:stair_wood_inner",
         "mcl_torches:torch_wall",
         "mcl_walls:stonebrick_0",
-        "mcl_walls:stonebrick_9",
+        "mcl_walls:stonebrick_3",
         "mesecons_pressureplates:pressure_plate_wood_off",
         "mesecons_walllever:wall_lever_on",
         "xpanes:bar_flat",
         "xpanes:pane_natural_flat"
       ],
       "role": "workshop",
-      "rotation": 270,
+      "rotation": 0,
       "size": {
         "x": 9,
         "y": 7,
         "z": 7
       },
       "source_max": {
-        "x": 227,
-        "y": 13,
-        "z": 109
+        "x": 406,
+        "y": 14,
+        "z": 126
       },
       "source_min": {
-        "x": 221,
-        "y": 7,
-        "z": 101
+        "x": 398,
+        "y": 8,
+        "z": 120
       },
       "source_size": {
-        "x": 7,
+        "x": 9,
         "y": 7,
-        "z": 9
+        "z": 7
       },
       "verified_nodes": 441,
-      "snapshot_sha256": "8a96b86de525077e0da3b6d45c109b17efd234b3eb73641931106e6f28795c86"
+      "wall_count": 3,
+      "wall_mismatches": 0,
+      "snapshot_sha256": "dc1f5d4ebf9c75c86c7bd122a338610c2368f29b7b3864773045ebfdfef4f75b"
     },
     {
       "entrance": {

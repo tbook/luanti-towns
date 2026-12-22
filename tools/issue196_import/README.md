@@ -10,7 +10,7 @@ python3 tools/issue196_import/export.py \
 The script takes a read-only SQLite snapshot and captures the current Workshop
 copies at their recorded bounds. A scratch-engine roundtrip checks every node
 name and `param2`. It refreshes the shepherd hut and demo house schematics; the
-four stock village assets remain their authored stock versions. Door state is
+four stock village templates (tavern, well, library, blacksmith) are no longer exported here; their TownsWorkshop copies are the source, see the "Stock village templates" section of tools/workshop_export/README.md. Door state is
 written to `.lua` sidecars and restored by the normal placement code. The
 source world is never modified.
 

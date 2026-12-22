@@ -55,11 +55,6 @@ EXCLUDED = {
     # Authored in code (tools/issue255_farm/build.py, #282); the workshop copy is the stale
     # fenced farm. issue196_import/export.py also refuses to write the farm files.
     'farm': 'authored in code (#282); the workshop copy is stale',
-    # Stock VoxeLibre village schematics seeded into a scratch world (workshop_export/README.md).
-    'tavern': 'stock village template, not a TownsWorkshop build',
-    'well': 'stock village template, not a TownsWorkshop build',
-    'library': 'stock village template, not a TownsWorkshop build',
-    'blacksmith': 'stock village template, not a TownsWorkshop build',
 }
 # Geometry-bearing record fields; a change in one of them moves test pins / catalogs.
 GEOMETRY_KEYS = ('size', 'entrance', 'entrance_kind', 'ground_offset', 'rotation')
