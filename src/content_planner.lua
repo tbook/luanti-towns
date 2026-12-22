@@ -123,6 +123,7 @@ local function run_corners(run, paved)
 	return {lo = on_pavement(r.x1, r.z1 - 1), hi = on_pavement(r.x1, r.z2 + 1)}
 end
 M.run_corners = run_corners
+M.pavement = pavement
 
 -- First node outside `rect` walking from `from` along `front`.
 local function first_outside(rect, from, front)

@@ -52,10 +52,11 @@ end
 local geometry = load_sibling("geometry.lua")
 local frontage_packer = load_sibling("frontage_packer.lua")(geometry)
 local jail_reservation = load_sibling("jail_reservation.lua")(frontage_packer)
-local service_reservation = load_sibling("service_reservation.lua")(
-	frontage_packer, jail_reservation.occupied_rects)
 local content_planner = load_sibling("content_planner.lua")(
 	geometry, frontage_packer, jail_reservation.occupied_rects)
+local service_reservation = load_sibling("service_reservation.lua")(
+	frontage_packer, jail_reservation.occupied_rects,
+	content_planner.run_corners, content_planner.pavement)
 local authored_plan = load_sibling("authored_plan.lua")
 local roman_planner = load_sibling("roman_planner.lua")
 local medieval_planner = load_sibling("medieval_planner.lua")

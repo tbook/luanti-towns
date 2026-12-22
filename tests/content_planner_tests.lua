@@ -422,3 +422,10 @@ do
 	end
 	eq(reached > 0, true, "library repack case reached")
 end
+
+-- pavement(plan) lists streets and square sites (used by well corner preference).
+do
+	local pv = content.pavement({streets = {{rect = {x1 = 0, z1 = 0, x2 = 1, z2 = 1}}},
+		sites = {m = {kind = "square", rect = {x1 = 5, z1 = 5, x2 = 6, z2 = 6}}, h = {rect = {x1 = 9, z1 = 9, x2 = 9, z2 = 9}}}})
+	eq(#pv, 2, "pavement lists streets and squares only")
+end

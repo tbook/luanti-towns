@@ -341,3 +341,50 @@ do
 	eq(plan.reservations.services, nil, "no services without profile entry")
 	eq(plan.reservations.service_counts, nil, "no counts without profile entry")
 end
+
+-- Wells prefer street corners (flush on a run end with pavement beyond it).
+do
+	local contentmod = dofile("src/content_planner.lua")(geometry, packer, jailmod.occupied_rects)
+	local csvc = dofile("src/service_reservation.lua")(packer, jailmod.occupied_rects,
+		contentmod.run_corners, contentmod.pavement)
+	local well = entry("well", 6, 8, 2)
+	local tav = entry("tavern", 10, 6)
+	local function with_cross()
+		local plan = fixture()
+		plan.streets[2] = {kind = "cross", rect = {x1 = 100, z1 = -4, x2 = 103, z2 = 11}}
+		return plan
+	end
+	local flush_hi = 0
+	for seed = 1, 12 do
+		local pl, sh = csvc.reserve(with_cross(), {well = well}, {seed = seed, targets = {well = 3}})
+		eq(#pl, 3, "corner wells placed " .. seed)
+		eq(#sh, 0, "corner wells no shortage " .. seed)
+		local hit = false
+		for _, p in ipairs(pl) do if p.rect.x2 == 99 then hit = true end end
+		eq(hit, true, "a well stands on the corner " .. seed)
+		local one = csvc.reserve(with_cross(), {well = well}, {seed = seed, targets = {well = 1}})
+		eq(one[1].rect.x2, 99, "single well takes the corner " .. seed)
+		-- deterministic
+		local again = csvc.reserve(with_cross(), {well = well}, {seed = seed, targets = {well = 1}})
+		eq(again[1].rect.x1, one[1].rect.x1, "corner well deterministic " .. seed)
+	end
+	-- A run without a corner keeps the old behaviour exactly.
+	for seed = 1, 6 do
+		local a = csvc.reserve(fixture(), {well = well}, {seed = seed, targets = {well = 3}})
+		local b = svc.reserve(fixture(), {well = well}, {seed = seed, targets = {well = 3}})
+		eq(#a, #b, "no-corner well count " .. seed)
+		for i = 1, #a do eq(a[i].rect.x1, b[i].rect.x1, "no-corner well same " .. seed .. "/" .. i) end
+	end
+	-- Fallback: the corner end is blocked, so wells are still placed elsewhere.
+	local pl, sh = csvc.reserve(with_cross(), {well = well},
+		{seed = 3, targets = {well = 3}, occupied = {{x1 = 88, z1 = 0, x2 = 99, z2 = 11}}})
+	eq(#pl, 3, "fallback wells placed")
+	eq(#sh, 0, "fallback no shortage")
+	for _, p in ipairs(pl) do eq(p.rect.x2 < 88, true, "fallback well off blocked corner") end
+	-- Taverns are unaffected by corners.
+	for seed = 1, 6 do
+		local a = csvc.reserve(with_cross(), {tavern = tav}, {seed = seed, targets = {tavern = 2}})
+		local b = svc.reserve(with_cross(), {tavern = tav}, {seed = seed, targets = {tavern = 2}})
+		for i = 1, #a do eq(a[i].rect.x1, b[i].rect.x1, "tavern unchanged " .. seed .. "/" .. i) end
+	end
+end
