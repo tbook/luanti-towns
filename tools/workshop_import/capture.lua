@@ -7,7 +7,7 @@ local function plain(v)
  local t={};for k,w in pairs(v) do if w~=nil then t[k]=plain(w) end end;return t
 end
 core.register_on_mods_loaded(function() core.after(0,function()
- local jobs=read_json(core.get_worldpath()..'/issue527.json')
+ local jobs=read_json(core.get_worldpath()..'/workshop.json')
  local low={x=31000,y=31000,z=31000};local high={x=-31000,y=-31000,z=-31000}
  for _,j in ipairs(jobs) do
   local margin=j.probe_margin or {}
@@ -77,10 +77,10 @@ core.register_on_mods_loaded(function() core.after(0,function()
     local list={};for n in pairs(names) do list[#list+1]=n end;table.sort(list)
     report[#report+1]={id=j.id,min=lo,max=hi,size=s.size,doors=doors,nodes=list,metadata=metadata,extension=extension}
    end
-   local f=assert(io.open(core.get_worldpath()..'/issue527-report.json','w'))
+   local f=assert(io.open(core.get_worldpath()..'/workshop-report.json','w'))
    local encoded=assert(core.write_json(report,true),'Could not encode capture report')
    f:write(encoded);f:close()
-   core.request_shutdown('Issue 527 capture complete',false,0)
+   core.request_shutdown('workshop capture complete',false,0)
   end)
  end)
 end) end)

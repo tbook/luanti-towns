@@ -24,10 +24,10 @@ def main():
         raise SystemExit('Scratch directory already exists: ' + str(args.scratch))
     copy_world(args.world, args.scratch)
     job = {'min': dict(zip('xyz', args.min)), 'max': dict(zip('xyz', args.max))}
-    (args.scratch / 'issue527-survey-job.json').write_text(json.dumps(job))
-    install_helper(args.scratch, 'issue527_survey', HERE / 'survey.lua')
+    (args.scratch / 'workshop-survey-job.json').write_text(json.dumps(job))
+    install_helper(args.scratch, 'workshop_survey', HERE / 'survey.lua')
     rc = run_server(args.scratch, args.port, args.engine)
-    report = args.scratch / 'issue527-survey.json'
+    report = args.scratch / 'workshop-survey.json'
     if rc or not report.exists():
         raise SystemExit('Survey failed; inspect ' + str(args.scratch / 'engine.log'))
     print(json.dumps(json.loads(report.read_text())['other'], indent=1, sort_keys=True))

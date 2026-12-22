@@ -3,7 +3,7 @@
 Copies the four stock VoxeLibre village buildings (tavern, well, library,
 blacksmith) from the repo's `schematics/templates/*.mts` and `.lua` sidecars into
 TownsWorkshop, so the workshop copies are the source for `tools/reimport.py`.
-Same staging-first flow as `tools/issue527_import`. Close the game first (every
+Same staging-first flow as `tools/workshop_import`. Close the game first (every
 script refuses an open world).
 
 ```sh

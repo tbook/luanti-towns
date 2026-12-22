@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Stage the Issue 527 buildings on a disposable copy of TownsWorkshop."""
+"""Stage the captured buildings on a disposable copy of TownsWorkshop."""
 import argparse
 import json
 from pathlib import Path
@@ -9,7 +9,7 @@ import sqlite3
 from common import ENGINE, HERE, WORLDS, copy_world, install_helper, integrity_ok, run_server, sha256, world_is_open
 
 BLOCK_SIZE = 16
-HELPER = 'issue527_import'
+HELPER = 'workshop_import'
 
 
 def read_blocks(path):
@@ -54,7 +54,7 @@ def main():
     (args.output / 'schems').mkdir()
     for j in jobs:
         record = captures[j['id']]
-        j['schematic'] = 'issue527_' + j['id'] + '.mts'
+        j['schematic'] = 'workshop_' + j['id'] + '.mts'
         j['capture_size'] = record['size']
         j['source_min'], j['source_max'] = record['min'], record['max']
         j['metadata'] = record.get('metadata') or []
@@ -62,11 +62,11 @@ def main():
         j['source_sha256'] = sha256(src)
         shutil.copy2(src, args.output / 'schems' / j['schematic'])
         sidecar = dict(record, source=j['source'], target_origin=j['origin'])
-        (args.output / 'schems' / ('issue527_' + j['id'] + '.json')).write_text(json.dumps(sidecar, indent=2) + '\n')
-    for mode, name in (('place', 'issue527-place.json'), ('verify', 'issue527-verify.json')):
+        (args.output / 'schems' / ('workshop_' + j['id'] + '.json')).write_text(json.dumps(sidecar, indent=2) + '\n')
+    for mode, name in (('place', 'workshop-place.json'), ('verify', 'workshop-verify.json')):
         if mode == 'verify':
             remove_helper(args.output)
-        (args.output / 'issue527-job.json').write_text(json.dumps({'mode': mode, 'buildings': jobs}))
+        (args.output / 'workshop-job.json').write_text(json.dumps({'mode': mode, 'buildings': jobs}))
         install_helper(args.output, HELPER, HERE / 'place.lua')
         rc = run_server(args.output, args.port, args.engine)
         report_path = args.output / name
@@ -82,8 +82,8 @@ def main():
     remove_helper(args.output)
     if not integrity_ok(args.output / 'map.sqlite'):
         raise SystemExit('Staged map database failed its integrity check')
-    place = json.loads((args.output / 'issue527-place.json').read_text())
-    verify = json.loads((args.output / 'issue527-verify.json').read_text())
+    place = json.loads((args.output / 'workshop-place.json').read_text())
+    verify = json.loads((args.output / 'workshop-verify.json').read_text())
 
     # Independent database-level check: which mapblocks differ from the source?
     src_blocks, new_blocks = read_blocks(world / 'map.sqlite'), read_blocks(args.output / 'map.sqlite')
@@ -118,12 +118,12 @@ def main():
                'outside_unchanged_place_pass': place['outside_hash_before'] == place['outside_hash_after'],
                'outside_unchanged_reloaded_pass': place['outside_hash_before'] == verify['outside_hash_after'],
                'database': db_check, 'source_map_sha256': source_sha, 'records': records}
-    (args.output / 'issue527-validation.json').write_text(json.dumps(summary, indent=2) + '\n')
+    (args.output / 'workshop-validation.json').write_text(json.dumps(summary, indent=2) + '\n')
     if is_open:
         (args.output / 'PROVISIONAL').write_text('Staged while the world was open in the game; do not apply. Re-run stage.py after closing it.\n')
 
-    lines = ['# Issue 527 odeon and publican office imported into TownsWorkshop', '',
-             'Captured from the saved World 5 map (the Roman forum). Regions use inclusive bounds, are placed unrotated, and keep the source terrain rows (no pad was added). These workshop copies are the canonical source for re-export (tools/workshop_export/buildings.json).', '',
+    lines = ['# Workshop import: ' + ', '.join(j['id'] for j in jobs) + ' into TownsWorkshop', '',
+             'Captured from the saved source worlds listed in the buildings JSON. Regions use inclusive bounds, are placed unrotated, and keep the source terrain rows (no pad was added). These workshop copies are the canonical source for re-export (tools/workshop_export/buildings.json).', '',
              '| Building | Source bounds (inclusive) | Workshop minimum | Workshop maximum | Teleport |',
              '| --- | --- | --- | --- | --- |']
     for j, r in zip(jobs, records):
@@ -132,8 +132,8 @@ def main():
         lines.append('| %s | (%d, %d, %d)-(%d, %d, %d) | (%d, %d, %d) | (%d, %d, %d) | (%d, 10, %d) |' % (
             j['id'], a['x'], a['y'], a['z'], b['x'], b['y'], b['z'], o['x'], o['y'], o['z'],
             o['x'] + s['x'] - 1, o['y'] + s['y'] - 1, o['z'] + s['z'] - 1, o['x'] + s['x'] // 2, o['z'] - 5))
-    lines += ['', 'Schematics are copied to `schems/issue527_*.mts` for WorldEdit. Verified %d non-air nodes (names and param2) and metadata restored on %d nodes by reloading the staged map; %d nodes were mapped to substitutes; no other existing node was changed.' % (summary['non_air_nodes'], summary['metadata_nodes'], summary['substituted_nodes'])]
-    (args.output / 'issue527-import.md').write_text('\n'.join(lines) + '\n')
+    lines += ['', 'Schematics are copied to `schems/workshop_*.mts` for WorldEdit. Verified %d non-air nodes (names and param2) and metadata restored on %d nodes by reloading the staged map; %d nodes were mapped to substitutes; no other existing node was changed.' % (summary['non_air_nodes'], summary['metadata_nodes'], summary['substituted_nodes'])]
+    (args.output / 'workshop-import.md').write_text('\n'.join(lines) + '\n')
     print(json.dumps({k: v for k, v in summary.items() if k != 'records'}, indent=2))
     print('Staged workshop:', args.output, '(PROVISIONAL)' if is_open else '')
 
