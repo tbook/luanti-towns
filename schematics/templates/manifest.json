@@ -583,7 +583,7 @@
       "verified_nodes": 1430,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "3e0ff148949b070270e0267aae9745c9684b98d3ac5faabb803ae03b763267da"
+      "snapshot_sha256": "d19c530875cfb190c7d5a9f46b302dfd22e44c0f5de991ebbd53f9456588d8a4"
     },
     {
       "entrance": {
@@ -2793,7 +2793,7 @@
   "runtime_validation": {
     "inventory_lists": 2976,
     "metadata_nodes": 5984,
-    "non_air_nodes": 599288,
+    "non_air_nodes": 599420,
     "placements": 204
   }
 }

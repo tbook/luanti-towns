@@ -167,7 +167,7 @@ eq(te.y, 2, "temple door sits on the platform row above the ground row")
 eq(catalog.get("temple").ground_offset, 0, "temple ground row is row 0")
 eq(temple.at(te.x, te.y, te.z), "mcl_doors:spruce_door_b_1", "temple entrance is the door")
 eq(temple.at(te.x - 1, te.y, te.z), "air", "temple outside the door is open")
-eq(temple.at(te.x - 1, 0, te.z), "mcl_core:dirt", "temple ground row is dirt outside the door")
+eq(temple.at(te.x - 1, 0, te.z), "mcl_core:stone_smooth", "temple ground row is stone-smooth paving outside the door")
 eq(temple.at(te.x, 1, te.z), "mcl_nether:quartz_smooth", "temple floor under the door is the platform")
 
 -- Malformed facing must be rejected before placement; explicit +X also works.
