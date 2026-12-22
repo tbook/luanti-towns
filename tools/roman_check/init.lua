@@ -14,8 +14,8 @@ local ground_samples = {
  roman_palace = {{x=0,y=0,z=0},"mcl_core:dirt_with_grass"},
  small_domus = {{x=0,y=1,z=0},'mcl_core:gravel'},
  arch = {{x=0,y=0,z=0},'mcl_core:dirt_with_grass'},
- -- Temple: the Y=0 terrain row is the datum (#134); the quartz platform starts at Y=1.
- temple = {{x=0,y=0,z=0},'mcl_core:dirt_with_grass'},
+ -- Temple: the Y=0 row (stone-smooth paving since the workshop repave) is the datum (#134); the quartz platform starts at Y=1.
+ temple = {{x=0,y=0,z=0},'mcl_core:stone_smooth'},
  domus = {{x=0,y=1,z=0},'mcl_core:dirt_with_grass'},
  theatre = {{x=0,y=3,z=0},'mcl_core:dirt_with_grass'},
  amphitheater = {{x=0,y=6,z=0},'mcl_core:dirt_with_grass'},
