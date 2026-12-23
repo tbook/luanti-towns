@@ -23,11 +23,13 @@
 -- ROW is the deepest ordinary building, so every building fits every row. The
 -- N-S principal street runs through all rows; each inner row on each side of
 -- it is cut into blocks by 4-wide N-S secondary streets at seeded positions,
--- independently of the other rows. The cathedral stands outside the north
--- edge facing south with its door on the principal's centre line (a parvis in
--- the north edge row in front of the facade), and the castle outside the west
--- edge with its gate on the E-W principal. The market is the inner-row cell
--- north-east of the crossing, with the city hall on its far edge.
+-- independently of the other rows. The north edge row gets one such street
+-- too, beside the parvis and clear of the cathedral's footprint, so the
+-- cathedral side has a wall opening (#539). The cathedral stands outside the
+-- north edge facing south with its door on the principal's centre line (a
+-- parvis in the north edge row in front of the facade), and the castle outside
+-- the west edge with its gate on the E-W principal. The market is the
+-- inner-row cell north-east of the crossing, with the city hall on its far edge.
 --
 -- Variation (all seeded, drawn before anything else): the market's quadrant
 -- (which corner of the principals' crossing it fills; the hall stands on its
@@ -227,14 +229,50 @@ local function build(center, seed, profile, rng, variant)
 		local x1 = market_west and market.x1 - hall_placed.size.x or market.x2 + 1
 		hall_rect = R(x1, z1, x1 + hall_placed.size.x - 1, z1 + hall_placed.size.z - 1)
 	end
+	-- Cathedral: outside the north edge, door on the principal's centre line.
+	local cathedral_placed = place(profile.cathedral, 0)
+	local door_x = Xp + 3
+	local cathedral_rect = R(door_x - cathedral_placed.entrance.x, Z2 + 1,
+		door_x - cathedral_placed.entrance.x + cathedral_placed.size.x - 1, Z2 + cathedral_placed.size.z)
+
+	-- The north edge row gets one N-S secondary street (#539) so the cathedral
+	-- side has a wall opening. The cathedral's rect hides the wall behind it,
+	-- so the street must stay clear of that span. A postern built beside the
+	-- street reaches up to GATE_REACH columns past it, and its end joins a wall
+	-- cell one column further out; that cell must not be under the cathedral.
+	-- The street also keeps min_block on each side within its block. Returns
+	-- the seeded start range in [ba, bb], or nil.
+	local GATE_REACH = 5
+	local function gate_start(ba, bb)
+		local lo, hi = ba + min_block, bb - min_block - S + 1
+		local left_hi = math.min(hi, cathedral_rect.x1 - S - GATE_REACH - 1)
+		if lo <= left_hi then return lo, left_hi end
+		local right_lo = math.max(lo, cathedral_rect.x2 + GATE_REACH + 2)
+		if right_lo <= hi then return right_lo, hi end
+	end
+
 	for _, band in ipairs(bands) do
 		if band.kind == "edge" then
 			if band == bands[1] then
 				block(R(X1, band.z1, Xp - 1, band.z2))
 				block(R(Xq, band.z1, X2, band.z2))
 			else -- the north edge row leaves room for the parvis
-				block(R(X1, band.z1, parvis.x1 - 1, band.z2))
-				block(R(parvis.x2 + 1, band.z1, X2, band.z2))
+				local sides = {{X1, parvis.x1 - 1}, {parvis.x2 + 1, X2}}
+				local gate, lo, hi
+				for _, side in ipairs(sides) do
+					lo, hi = gate_start(side[1], side[2])
+					if lo then gate = side; break end
+				end
+				for _, side in ipairs(sides) do
+					if side == gate then
+						local a = rng.int(lo, hi)
+						block(R(side[1], band.z1, a - 1, band.z2))
+						street("secondary", R(a, band.z1, a + S - 1, band.z2))
+						block(R(a + S, band.z1, side[2], band.z2))
+					else
+						block(R(side[1], band.z1, side[2], band.z2))
+					end
+				end
 			end
 		else
 			if band == market_band and market_west then
@@ -249,12 +287,6 @@ local function build(center, seed, profile, rng, variant)
 			end
 		end
 	end
-
-	-- Cathedral: outside the north edge, door on the principal's centre line.
-	local cathedral_placed = place(profile.cathedral, 0)
-	local door_x = Xp + 3
-	local cathedral_rect = R(door_x - cathedral_placed.entrance.x, Z2 + 1,
-		door_x - cathedral_placed.entrance.x + cathedral_placed.size.x - 1, Z2 + cathedral_placed.size.z)
 
 	-- Castle: outside the west (or east) edge facing the town, gate span on
 	-- the E-W principal (a catalog gate is exactly as wide as the street).

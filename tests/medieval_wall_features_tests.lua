@@ -820,7 +820,7 @@ do
 		local wall = walls.plan(plan, true)
 		local posts = walls.postern_candidates(wall, 0, catalog.entries.wall_postern)
 		local joins = 0
-		eq(#posts, 4, "real-planner seed " .. seed .. " finds four secondary crossings")
+		eq(#posts, 5, "real-planner seed " .. seed .. " finds five secondary crossings")
 		for _, postern in ipairs(posts) do
 			rotations[postern.rotation] = true
 			if features.gate_joins(postern, wall) then joins = joins + 1 end
@@ -837,7 +837,7 @@ do
 			eq(pair[1], low + 1, "real-planner postern centers its first door, seed " .. seed)
 			eq(pair[2], low + 2, "real-planner postern centers its second door, seed " .. seed)
 		end
-		eq(joins, 3, "real-planner seed " .. seed .. " retains three posterns with both wall joins")
+		eq(joins, 4, "real-planner seed " .. seed .. " retains four posterns with both wall joins")
 	end
 	for _, rotation in ipairs({0, 90, 180, 270}) do
 		eq(rotations[rotation], true, "real-planner postern covers wall turn " .. rotation)
