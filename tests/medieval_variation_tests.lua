@@ -5,6 +5,7 @@ local eq, fails, planner, catalog = ...
 local authored_plan = dofile("src/authored_plan.lua")
 local medieval = dofile("src/medieval_planner.lua")
 local A = dofile("tests/medieval_arrangement.lua")
+local walls = dofile("src/medieval_walls.lua")
 
 local FULL = os.getenv("TOWNS_TEST_FULL") == "1"
 local profile = assert(planner.landmark_profile(catalog.snapshot()))
@@ -32,6 +33,21 @@ for quadrant = 0, 3 do
 					eq(authored_plan.validate(plan, {min_block_depth = ROW}), true, label .. " validates")
 					local problems = A.problems(plan)
 					eq(table.concat(problems, "; "), "", label .. " rules")
+					-- Every wall side has a gate (#539): a gatehouse or postern
+					-- candidate faces each of the four directions.
+					local wall = walls.plan(plan, true)
+					local gates = {}
+					for _, c in ipairs(walls.gatehouse_candidates(wall, 0, catalog.entries.wall_gatehouse)) do
+						local k = c.direction.x .. ":" .. c.direction.z
+						gates[k] = (gates[k] or 0) + 1
+					end
+					for _, c in ipairs(walls.postern_candidates(wall, 0, catalog.entries.wall_postern)) do
+						local k = c.direction.x .. ":" .. c.direction.z
+						gates[k] = (gates[k] or 0) + 1
+					end
+					for _, d in ipairs({"1:0", "-1:0", "0:1", "0:-1"}) do
+						eq((gates[d] or 0) >= 1, true, label .. " has a gate facing " .. d)
+					end
 					keys[A.arrangement(plan)] = true
 				end
 			end
