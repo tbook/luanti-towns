@@ -368,6 +368,13 @@ eq(placement.classify("mcl_core:water_source", info), "water", "classify water")
 eq(placement.classify("mcl_core:leaves", info), "clear", "classify leaves")
 eq(placement.classify("mcl_flowers:poppy", info), "clear", "classify plant")
 
+-- Cocoa pods hang on jungle trunks: airspace, not ground (ticket #535).
+local cocoa_info = placement.node_info({["mcl_cocoas:cocoa_1"] = {walkable = true,
+	groups = {cocoa = 1, attached_node_facedir = 1, handy = 1, axey = 2}}}, "mcl_cocoas:cocoa_1")
+eq(cocoa_info.clearable, true, "cocoa pod clearable")
+eq(cocoa_info.vegetation, true, "cocoa pod vegetation")
+eq(placement.classify("mcl_cocoas:cocoa_1", function() return cocoa_info end), "clear", "classify cocoa pod")
+
 -- scan_column: skips air/vegetation, stops at ground, reports water/unknown.
 local function col(t, top) return function(y) return t[top - y + 1] or "solid" end end
 local h = placement.scan_column(col({"air", "clear", "air", "solid"}, 10), 10, 0)

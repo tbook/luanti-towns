@@ -22,10 +22,11 @@ function M.node_info(registered_nodes, name)
 	local vegetation = has_group("leaves") or has_group("plant") or has_group("vines")
 		or name == "mcl_core:vine"
 		or has_group("flower") or has_group("dead_bush") or has_group("mushroom") or has_group("sapling")
+		or has_group("cocoa")
 		or name:find("^mcl_core:snow_?%d*$") ~= nil
 	local clearable = def.buildable_to
 		or g.tree or g.leaves or g.plant or g.vines or g.flower or g.deco_block
-		or g.dead_bush or g.mushroom or g.sapling
+		or g.dead_bush or g.mushroom or g.sapling or g.cocoa
 		or name:find("^mcl_core:snow_?%d*$") ~= nil
 	-- Ice is treated like water (never ground): product decision, ticket #15.
 	local ice = (g.ice or g.slippery or g.frosted_ice) and true or false
