@@ -437,6 +437,13 @@ def read_manifest(repo, kind):
     return json.loads(path.read_text()) if path.exists() else {}
 
 
+def source_world_is_workshop(roman):
+    """True when a roman manifest's source_world names the workshop folder (#542).
+
+    Accepts the folder name ('TownsWorkshop') and older absolute paths ending in it."""
+    return Path(roman.get('source_world') or '').name == WORKSHOP.name
+
+
 def filter_status(lines):
     """Porcelain lines outside schematics/, ignoring Python bytecode noise (__pycache__, *.pyc)."""
     return {l for l in lines if 'schematics/' not in l and '__pycache__' not in l and not l.endswith('.pyc')}
@@ -537,7 +544,7 @@ def apply(ids, world, engine, repo=ROOT, validate=True, allow_clipped=False, mar
     # Provenance: the manifest must keep naming the real workshop, with the real map's hash.
     sha = sha256(world / 'map.sqlite')
     roman = read_manifest(repo, 'roman')
-    if world.resolve() == WORKSHOP.resolve() and roman and roman.get('source_world') != str(WORKSHOP.resolve()):
+    if world.resolve() == WORKSHOP.resolve() and roman and not source_world_is_workshop(roman):
         problems.append('roman manifest source_world is %s, not the real workshop' % roman.get('source_world'))
     for rec in roman.get('buildings', []) if roman else []:
         if rec['id'] in ids and rec.get('source_map_sha256') != sha:

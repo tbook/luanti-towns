@@ -89,6 +89,14 @@ class GateTests(unittest.TestCase):
         self.assertEqual(len(reimport.manifest_violations('template', before, rv, ['a'])), 1)
         self.assertEqual(reimport.manifest_violations('template', before, rv, ['a'], ('runtime_validation',)), [])
 
+    def test_source_world_is_workshop(self):
+        ok = reimport.source_world_is_workshop
+        self.assertTrue(ok({'source_world': 'TownsWorkshop'}))  # name form (#542)
+        self.assertTrue(ok({'source_world': '/Users/someone/worlds/TownsWorkshop'}))  # old absolute form
+        self.assertFalse(ok({'source_world': '/tmp/scratch'}))
+        self.assertFalse(ok({'source_world': ''}))
+        self.assertFalse(ok({}))
+
 
 class DerivedRecordTests(unittest.TestCase):
     """export.py must leave hand-derived manifest records (#479) untouched."""
