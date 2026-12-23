@@ -112,7 +112,7 @@ def main():
     output.mkdir(parents=True, exist_ok=True)
     manifest_path = output / 'manifest.json'
     kept = json.loads(manifest_path.read_text()) if args.only else None
-    manifest = {'source_world': str(source), 'snapshot_sha256': snapshot_sha,
+    manifest = {'source_world': source.name, 'snapshot_sha256': snapshot_sha,
                 'buildings': [], 'generator_catalog': False}
     for job in jobs:
         result = next(r for r in results if r['id'] == job['id'])
@@ -137,6 +137,7 @@ def main():
         kept['buildings'] = [fresh.get(b['id'], b) for b in kept['buildings']]
         kept['buildings'] += [b for b in manifest['buildings'] if b['id'] not in known]
         manifest = kept
+        manifest['source_world'] = Path(manifest['source_world']).name
     (output / 'manifest.json').write_text(json.dumps(manifest, indent=2) + '\n')
     print(json.dumps({'output': str(output),
                       ('record_snapshot_sha256' if args.only else 'snapshot_sha256'): snapshot_sha,
