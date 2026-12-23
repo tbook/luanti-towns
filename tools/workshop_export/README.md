@@ -276,8 +276,10 @@ the earlier scratch-world exports). The original scratch-world seeder is kept in
   nodes in the tavern and 1 in the blacksmith; later exports are stable.
 - Attribution for the files is in `schematics/templates/NOTICE-stock-village.md`.
 
-A selective export (`--only`) keeps the manifest's top-level `world` and
-`snapshot_sha256` untouched, and each building record carries its own snapshot
+A selective export (`--only`) keeps the manifest's top-level `world` (recorded
+as the world folder name, e.g. `TownsWorkshop`; older manifests may hold an
+absolute path, which is reduced to its final component) and `snapshot_sha256`
+untouched, and each building record carries its own snapshot
 hash, so exporting a few buildings does not rewrite provenance for the rest.
 `last_export_buildings` lists the buildings of the most recent `--only` run.
 

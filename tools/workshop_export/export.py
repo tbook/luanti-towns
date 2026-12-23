@@ -21,6 +21,11 @@ EXPORT_KEYS = {'id', 'label', 'scan_min', 'scan_max', 'floor_y', 'rotation', 'en
                'entrance_kind', 'clip_to_capture', 'excluded_resident_beds', 'entrance_facing'}
 
 
+def world_name(value):
+    # Manifests record the world folder name; older ones hold an absolute path.
+    return Path(value).name
+
+
 def lua(value):
     if isinstance(value, dict):
         return '{' + ','.join('[' + lua(k) + ']=' + lua(v) for k, v in value.items()) + '}'
@@ -110,12 +115,12 @@ def main():
     previous_path = output / 'manifest.json'
     previous = json.loads(previous_path.read_text()) if previous_path.exists() else {}
     records = seed_records(previous, args.only)
-    manifest = {'world': str(source), 'snapshot_sha256': snapshot_sha,
+    manifest = {'world': source.name, 'snapshot_sha256': snapshot_sha,
                 'last_export_buildings': [r['id'] for r in results], 'buildings': []}
     if args.only and previous.get('world'):
         # A selective export (possibly from a scratch world) must not rewrite
         # the top-level provenance; each building record keeps its own hash.
-        manifest['world'] = previous['world']
+        manifest['world'] = world_name(previous['world'])
         manifest['snapshot_sha256'] = previous['snapshot_sha256']
     for result in results:
         name = result['id']
