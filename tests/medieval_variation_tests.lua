@@ -6,6 +6,7 @@ local authored_plan = dofile("src/authored_plan.lua")
 local medieval = dofile("src/medieval_planner.lua")
 local A = dofile("tests/medieval_arrangement.lua")
 local walls = dofile("src/medieval_walls.lua")
+local features = dofile("src/medieval_wall_features.lua")
 
 local FULL = os.getenv("TOWNS_TEST_FULL") == "1"
 local profile = assert(planner.landmark_profile(catalog.snapshot()))
@@ -16,6 +17,20 @@ local function fixed_rng(seed)
 	-- only here for the market length and the block cuts.
 	local n = seed
 	return {int = function(a, b) n = (n * 1103515245 + 12345) % 2147483648; return a + n % (b - a + 1) end}
+end
+
+-- Gates per wall side that the real build keeps: the candidates of
+-- features.candidates (which drops a gate whose ends do not join the wall).
+local function gate_sides(plan)
+	local wall = walls.plan(plan, true)
+	local out = {}
+	for _, c in ipairs(features.candidates(wall, 0, catalog.entries, walls)) do
+		if c.asset:find("gate") or c.asset:find("postern") then
+			local k = c.direction.x .. ":" .. c.direction.z
+			out[k] = (out[k] or 0) + 1
+		end
+	end
+	return out
 end
 
 -- Every arrangement: 4 quadrants x 2 castle sides x 4 turns, on two seeds.
@@ -33,18 +48,9 @@ for quadrant = 0, 3 do
 					eq(authored_plan.validate(plan, {min_block_depth = ROW}), true, label .. " validates")
 					local problems = A.problems(plan)
 					eq(table.concat(problems, "; "), "", label .. " rules")
-					-- Every wall side has a gate (#539): a gatehouse or postern
-					-- candidate faces each of the four directions.
-					local wall = walls.plan(plan, true)
-					local gates = {}
-					for _, c in ipairs(walls.gatehouse_candidates(wall, 0, catalog.entries.wall_gatehouse)) do
-						local k = c.direction.x .. ":" .. c.direction.z
-						gates[k] = (gates[k] or 0) + 1
-					end
-					for _, c in ipairs(walls.postern_candidates(wall, 0, catalog.entries.wall_postern)) do
-						local k = c.direction.x .. ":" .. c.direction.z
-						gates[k] = (gates[k] or 0) + 1
-					end
+					-- Every wall side has a gate (#539) that survives the build's
+					-- own filter: a gatehouse or postern candidate whose ends join the wall.
+					local gates = gate_sides(plan)
 					for _, d in ipairs({"1:0", "-1:0", "0:1", "0:-1"}) do
 						eq((gates[d] or 0) >= 1, true, label .. " has a gate facing " .. d)
 					end
@@ -54,6 +60,26 @@ for quadrant = 0, 3 do
 		end
 	end
 end
+-- Real planner plans (planner.plan, not forced arrangements): every side keeps
+-- a gate that survives the build's filter (#539). Seeds 364-370 are a known
+-- case where the cathedral side's postern once failed its join; the full
+-- sweep covers seeds 1-400.
+do
+	local seeds = {364, 366, 368, 370}
+	if FULL then seeds = {} for seed = 1, 400 do seeds[#seeds + 1] = seed end end
+	for _, seed in ipairs(seeds) do
+		local plan = planner.plan({x = 0, z = 0}, seed, {landmarks = profile})
+		if plan then
+			local gates = gate_sides(plan)
+			for _, d in ipairs({"1:0", "-1:0", "0:1", "0:-1"}) do
+				eq((gates[d] or 0) >= 1, true, ("seed %d has a gate facing %s"):format(seed, d))
+			end
+		else
+			eq(false, true, ("seed %d plans"):format(seed))
+		end
+	end
+end
+
 local distinct = 0
 for _ in pairs(keys) do distinct = distinct + 1 end
 eq(distinct, 32, "32 distinct arrangements")

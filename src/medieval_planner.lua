@@ -237,13 +237,17 @@ local function build(center, seed, profile, rng, variant)
 
 	-- The north edge row gets one N-S secondary street (#539) so the cathedral
 	-- side has a wall opening. The cathedral's rect hides the wall behind it,
-	-- so the street starts outside that span; it keeps min_block on each side
-	-- within its block. Returns the seeded start range in [ba, bb], or nil.
+	-- so the street must stay clear of that span. A postern built beside the
+	-- street reaches up to GATE_REACH columns past it, and its end joins a wall
+	-- cell one column further out; that cell must not be under the cathedral.
+	-- The street also keeps min_block on each side within its block. Returns
+	-- the seeded start range in [ba, bb], or nil.
+	local GATE_REACH = 5
 	local function gate_start(ba, bb)
 		local lo, hi = ba + min_block, bb - min_block - S + 1
-		local left_hi = math.min(hi, cathedral_rect.x1 - S)
+		local left_hi = math.min(hi, cathedral_rect.x1 - S - GATE_REACH - 1)
 		if lo <= left_hi then return lo, left_hi end
-		local right_lo = math.max(lo, cathedral_rect.x2 + 1)
+		local right_lo = math.max(lo, cathedral_rect.x2 + GATE_REACH + 2)
 		if right_lo <= hi then return right_lo, hi end
 	end
 
