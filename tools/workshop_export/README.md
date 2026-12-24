@@ -547,36 +547,43 @@ posterns are rotation 0 (town side is canonical -X, as in `wall_postern`);
 gatehouses are rotation 270 (town side is -Z, as in `wall_gatehouse`).
 
 Each walled entry has a `wall` object in the catalog:
-- `axis`: the across-wall axis in the template (`x` or `z`).
+- `axis`: the across-wall axis in the template (`x` or `z`). The run is the
+  other axis.
 - `inner`, `middle`, `outer`: capture-local offsets across the wall along
-  `axis`, measured from the inward footprint edge (local 0).
+  `axis`, measured from the inward footprint edge (local 0). Index 0 is the
+  roof overhang ring where the top layer extends past the body, index 1 is the
+  body wall, and `inner` (2 on towers and gatehouses) is the curtain's inward
+  face. So the across-wall overhang is already described by `inner`.
 - `passages`: two-node openings through the middle row, along `passage_axis`.
-- `inset`: `{cw, ccw}`, the roof overhang ring's extra nodes on each side.
-  Tower and gatehouses are 1 and 1, where the top layer extends one node
-  beyond the body. Postern is 0 and 0. The ring is across the wall at the
-  roof, so the names cw/ccw are a label to confirm.
+- `inset`: `{cw, ccw}`, the number of run-end rows beyond the body wall, along
+  the run (the #547 contract). Tower: `cw` is the low-z end and `ccw` the
+  high-z end (town side -X, outward +X, clockwise tangent `{0,-1}`).
+  Gatehouses: `cw` is the high-x end and `ccw` the low-x end (town side -Z,
+  outward +Z, clockwise tangent `{1,0}`). Tower and both gatehouses are 1 and
+  1. The postern is 0 and 0.
 - `curtain_joins = "footprint_edge"`: the footprint edge is the wall.
+
+Rule: inset rows are rewritten by the generator below the roof ring. Their
+contents below the top layer are not contract-checked. Only the body rows and
+the roof layer of the end rows are checked (`check_inset`).
 
 The corner has no rows: its `wall` holds `diagonal` (outward, `{x=1, z=-1}`
 in workshop orientation) and `inset` 0 and 0, and nothing else. Its
 attachment is that diagonal direction alone.
 
 Canonical heights: foundation y=0, finished ground g at y=1, L2 floor g+4 at
-y=5, cap g+7 at y=8, walk g+8 at y=9. The checks in
-`tests/roman_wall_assets_tests.lua` cover the curtain, row roles, passages and
-roof ring from these. Re-export one asset with `--only roman_wall_tower`.
+y=5, cap g+7 at y=8, walk g+8 at y=9. The postern is checked along its full
+length: the middle row is open at g+1..g+3 across the passage and at g+5..g+6
+along the whole length (the gallery passes over it). The tower and gatehouse
+body walls may be solid at the gallery; the generator cuts the doorways.
+Re-export one asset with `--only roman_wall_tower`.
 
-The plain curtain is solid at g+5..g+6 in the middle row. The gallery is open
-there only at the tower and gate end rows and in some postern cells, so the
-check leaves the middle row free at g+5..g+6 and requires the faces to be wall.
-
-Known sample issues (#545), listed by cell in `KNOWN_SAMPLE_ISSUES_545` in the
-test file, which reports any that are already correct:
-- Postern: a stair remnant and open shaft in the middle row at z 203–205, a
-  g+4 band hole at z=205, and open middle cells at g+1..g+3 beside the passage.
-- Tower and gatehouse end rows: an open middle row from L1 up to g+4 (an L1
-  link, or a shaft). Whether these links belong in the template needs a
-  decision from the human.
+Known sample issues (#545), listed per cell in `KNOWN_SAMPLE_ISSUES_545` in
+`tests/roman_wall_assets_tests.lua`. The test reports any that are already
+correct:
+- Postern: the gallery row is plain curtain (solid) at runs 0–6, and a stair
+  remnant and open shaft sit beside the passage and in the middle row at
+  z 203–205, with a hole in the g+4 band at z=205 and in the cap at z 202–204.
 - Corner tower: wall stubs on one side only (the south run and a west stub,
   no north run). Its entrance is an interior node (312,9,189) because the
   sample has no doorway.
