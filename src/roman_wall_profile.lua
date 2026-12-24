@@ -38,18 +38,24 @@ local GALLERY_BOTTOM, GALLERY_TOP = 5, 6
 local CAP = M.WALK_STAND - 1
 local MERLON = M.WALK_STAND
 
-local MODULUS = 2147483647
+-- 2^26 - 5 is prime; squares stay below 2^52, exact in a double.
+local MODULUS = 67108859
 local function wrap(v) return v % 1048576 end
 
--- Deterministic position hash in [0, 2^31 - 2], different for every seed.
+-- Deterministic position hash in [0, MODULUS). Each coordinate is folded in
+-- and then squared, a nonlinear step, so neighbouring positions are
+-- effectively independent (a purely affine hash makes stripes).
+local function mix(h)
+	h = (h * h + 40503 * h + 12345) % MODULUS
+	h = (h * h + 9973) % MODULUS
+	return h
+end
 local function hash(seed, x, y, z)
-	local h = (wrap(seed) * 2654435 + 12345) % MODULUS
+	local h = mix((wrap(seed) * 2654435 + 12345) % MODULUS)
 	for _, v in ipairs({x, y, z}) do
-		h = (h + wrap(v) + 1) % MODULUS
-		h = (h * 48271) % MODULUS
-		h = (h * 16807 + 7919) % MODULUS
+		h = mix((h + wrap(v) * 7919 + 1) % MODULUS)
 	end
-	return (h * 48271) % MODULUS
+	return mix(h)
 end
 
 -- The sandstone at a position: mostly smooth2, some smooth, a little plain.
@@ -286,35 +292,58 @@ end
 -- the body wall row. Inset rows are rewritten with the curtain profile first.
 -- A postern ({min, max, direction, postern = true}) supplies only g+1..g+4
 -- (passage, doors, band). The generator owns g+5..g+8 over its whole
--- footprint length: all three rows are rewritten with the curtain column, so
--- the gallery runs on over it. Posterns get no doorways or stairwell.
+-- footprint: all three rows are rewritten with the curtain column, so the
+-- gallery runs on over it. The geometry comes from the footprint alone. The
+-- gallery is sealed solid at a footprint end whose neighbouring wall column is
+-- missing or omitted, so it never opens onto a void (a neighbouring feature
+-- footprint closes it itself). Posterns get no doorways or stairwell.
 local function rewrite_postern(ctx, p, seed)
 	local m = p.direction
 	if not (m and (m.x == 0 or m.z == 0)) then return end
 	local g = ctx.ground
-	for _, s in ipairs({1, -1}) do
-		local u = {x = s * m.z, z = s * (0 - m.x)}
-		local function cu(q) return q.x * u.x + q.z * u.z end
-		local function cm(q) return q.x * m.x + q.z * m.z end
-		local edge = math.max(cu(p.min), cu(p.max))
-		local length = edge - math.min(cu(p.min), cu(p.max)) + 1
-		local lo, hi = math.min(cm(p.min), cm(p.max)), math.max(cm(p.min), cm(p.max))
-		for _, c in ipairs(ctx.wall.cells) do
-			if c.depth == 1 and not c.corner and c.direction.x == m.x and c.direction.z == m.z
-					and cu(c) == edge + 1 and cm(c) >= lo and cm(c) <= hi then
-				for j = 1, length do
-					for r = -1, 1 do
-						local x, z = c.x - j * u.x + r * m.x, c.z - j * u.z + r * m.z
-						local nodes = {}
-						for _, nd in ipairs(M.column({x = x, z = z, direction = m, depth = r + 1}, g, g + 5, seed)) do
-							nodes[nd.y] = nd
-						end
-						for y = g + 5, g + M.WALK_STAND do
-							put(ctx, x, y, z, nodes[y] and nodes[y].name or "air", 0, true)
-						end
-					end
-				end
-				return
+	local function cm(q) return q.x * m.x + q.z * m.z end
+	local lo, hi = math.min(cm(p.min), cm(p.max)), math.max(cm(p.min), cm(p.max))
+	-- Middle row: the planned wall row inside the footprint's span, or the
+	-- centre of a three-deep footprint.
+	local mid
+	for _, c in ipairs(ctx.wall.cells) do
+		if c.depth == 1 and not c.corner and c.direction.x == m.x and c.direction.z == m.z
+				and cm(c) >= lo and cm(c) <= hi then
+			mid = cm(c)
+			break
+		end
+	end
+	if not mid and hi - lo == 2 then mid = lo + 1 end
+	if not mid then return end
+	-- Tangent range of the footprint.
+	local axis_x = m.x == 0
+	local first = axis_x and p.min.x or p.min.z
+	local last = axis_x and p.max.x or p.max.z
+	local function pos(a, r)
+		local n = (mid + r) * (m.x ~= 0 and m.x or m.z)
+		if axis_x then return a, n end
+		return n, a
+	end
+	local function end_open(a, step)
+		local x, z = pos(a + step, 0)
+		if ctx.features[key(x, z)] then return true end
+		local c = ctx.cells[key(x, z)]
+		return c ~= nil and c.depth == 1 and built(ctx, c)
+	end
+	local seal_first = not end_open(first, -1)
+	local seal_last = not end_open(last, 1)
+	for a = first, last do
+		for r = -1, 1 do
+			local x, z = pos(a, r)
+			local nodes = {}
+			for _, nd in ipairs(M.column({x = x, z = z, direction = m, depth = r + 1}, g, g + 5, seed)) do
+				nodes[nd.y] = nd
+			end
+			local sealed = r == 0 and ((a == first and seal_first) or (a == last and seal_last))
+			for y = g + 5, g + M.WALK_STAND do
+				local name = nodes[y] and nodes[y].name or "air"
+				if sealed and y <= g + GALLERY_TOP then name = M.mottle(seed, x, y, z) end
+				put(ctx, x, y, z, name, 0, true)
 			end
 		end
 	end
@@ -394,13 +423,21 @@ end
 -- corner = {direction}, tower = true, inset = {cw, ccw}}), on their own. `written` maps
 -- voxel keys to the wall's non-air changes; returns new changes and edits
 -- written changes in place.
+--
+-- WRITE ORDER: doorways, inset rows and postern roofs are forced writes into a
+-- feature's own volume. They skip protection (the feature was inspected with
+-- its template) and they overwrite whatever the template put there, so the
+-- wall changes returned by inspect for a wall with `placed_features` must be
+-- applied AFTER the feature templates are placed; applied before, the
+-- template would erase them.
 function M.carve(wall, placements, ground, written, protected)
 	local ctx = context(wall, ground, written, protected)
 	carve_towers(ctx, placements, wall.seed or 0)
 	return ctx.out
 end
 
--- All the passes that look past a single column, in order: fill partial
+-- All the passes that look past a single column (see the write-order note on
+-- carve: apply the result after the feature templates), in order: fill partial
 -- stations, seal gallery ends, stairwells and doorways, torches.
 function M.finish(wall, ground, written, protected, placements)
 	local ctx = context(wall, ground, written, protected)
