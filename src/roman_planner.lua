@@ -187,6 +187,39 @@ local function add_blocks(layout, plan, row_depth, dx, dz)
 	if not ok then layout_error(why) end
 end
 
+-- Walled variant (issue #546): the layout with its `walled_variant` section
+-- applied. That section replaces whole arms and patches blocks by name; every
+-- other field is shared. The input layout is not modified. A layout without a
+-- section is returned unchanged.
+function M.walled_layout(layout)
+	local v = layout.walled_variant
+	if not v then return layout end
+	local out = {}
+	for k, val in pairs(layout) do out[k] = val end
+	out.walled_variant = nil
+	out.walled = true
+	out.arms = {}
+	for name, spec in pairs(layout.arms) do out.arms[name] = (v.arms or {})[name] or spec end
+	out.blocks = {}
+	for i, spec in ipairs(layout.blocks or {}) do
+		local patch = (v.block_patches or {})[spec.name]
+		local copy = {}
+		for k, val in pairs(spec) do copy[k] = val end
+		for k, val in pairs(patch or {}) do copy[k] = val end
+		out.blocks[i] = copy
+	end
+	for _, spec in ipairs(v.blocks or {}) do out.blocks[#out.blocks + 1] = spec end
+	return out
+end
+
+-- Roman towns are walled about half the time, chosen from the seed before
+-- planning because it changes the layout. `force` (true or false) overrides.
+-- A separate multiplicative hash leaves every other seed-derived choice alone.
+function M.selected_walled(seed, force)
+	if force ~= nil then return force end
+	return ((seed + 1073741824) * 69621 % 2147483647) % 100 < 50
+end
+
 function M.build(layout, center, seed, row_depth)
 	local W, h = layout.street_width, math.floor(layout.forum_size / 2)
 	if W % 2 ~= 0 or layout.forum_size % 2 ~= 0 then
@@ -237,64 +270,68 @@ function M.build(layout, center, seed, row_depth)
 				rect = translate(arm_rect(layout, arm, 0, spec.length - 2, -half + inset, half - 1 - inset), dx, dz),
 			}
 		end
-		-- The arch's (or terminal landmark's) opening is mid-street, so the box is
-		-- centred on the street.
-		local toward = {-ARMS[arm].x, -ARMS[arm].z}
-		local t = spec.terminal
-		local id, rotation = layout.arch_id, spec.arch_rotation
-		local depth = 0
-		if t then
-			-- Terminal landmark (issue #351): an optional paved forecourt square,
-			-- then the landmark, instead of an arch.
-			id, rotation = t.id, t.rotation
-			depth = t.forecourt and t.forecourt.depth or 0
-		end
-		local sx, sz = footprint(id, rotation)
-		local along, across = sz, sx
-		if not vertical then along, across = sx, sz end
-		if across % 2 ~= 0 then layout_error("landmark width must be even to centre on the street") end
-		local l1, l2 = -math.floor(across / 2), math.floor(across / 2) - 1
-		if t then
-			if t.forecourt then
-				local fr = translate(arm_rect(layout, arm, spec.length, spec.length + depth - 1, l1, l2), dx, dz)
-				-- Approach: the street-side node just left of the axis.
-				local ax, az = dx - 1, ARMS[arm].z > 0 and fr.z1 or fr.z2
-				if not vertical then ax, az = ARMS[arm].x > 0 and fr.x1 or fr.x2, dz - 1 end
-				add({
-					name = t.forecourt.name, kind = "square", rect = fr,
-					size = {x = fr.x2 - fr.x1 + 1, z = fr.z2 - fr.z1 + 1},
-					material = layout.forum_material, approach = {pos = {x = ax, z = az}},
-				})
+		-- A gate arm (walled variant, issue #546) simply ends at the boundary: the
+		-- street is the whole arm, with no arch, terminal landmark or exit stub.
+		if not spec.gate_end then
+			-- The arch's (or terminal landmark's) opening is mid-street, so the box is
+			-- centred on the street.
+			local toward = {-ARMS[arm].x, -ARMS[arm].z}
+			local t = spec.terminal
+			local id, rotation = layout.arch_id, spec.arch_rotation
+			local depth = 0
+			if t then
+				-- Terminal landmark (issue #351): an optional paved forecourt square,
+				-- then the landmark, instead of an arch.
+				id, rotation = t.id, t.rotation
+				depth = t.forecourt and t.forecourt.depth or 0
 			end
-			local rect = translate(arm_rect(layout, arm, spec.length + depth,
-				spec.length + depth + along - 1, l1, l2), dx, dz)
-			add(landmark(t.name, t.id, t.rotation, rect, toward, {arm = arm, terminal = true}))
-			-- Compound: the box grown by the margin on the three sides away from the forum.
-			local m, d = layout.margin, ARMS[arm]
-			local c = {x1 = rect.x1 - m, z1 = rect.z1 - m, x2 = rect.x2 + m, z2 = rect.z2 + m}
-			if d.z > 0 then c.z1 = rect.z1 elseif d.z < 0 then c.z2 = rect.z2
-			elseif d.x > 0 then c.x1 = rect.x1 else c.x2 = rect.x2 end
-			compounds[#compounds + 1] = c
-		else
-			local rect = translate(arm_rect(layout, arm, spec.length, spec.length + along - 1, l1, l2), dx, dz)
-			-- The arch's through-passage is the four middle street columns; it is
-			-- not pavement but joins the street to its exit (issue #385).
-			local d = ARMS[arm]
-			local pass = {x1 = rect.x1, x2 = rect.x2, z1 = rect.z1, z2 = rect.z2}
-			if d.x ~= 0 then pass.z1, pass.z2 = dz - half + 1, dz + half - 2
-			else pass.x1, pass.x2 = dx - half + 1, dx + half - 2 end
-			add(landmark(spec.arch, layout.arch_id, spec.arch_rotation, rect, toward, {arm = arm, passage = pass}))
-			-- Exit: the street continues from the arch's outer face to the main
-			-- rectangle's edge over the passage columns.
-			local main = layout.main_rect and translate(layout.main_rect, dx, dz)
-			if main then
-				local ex = {x1 = pass.x1, x2 = pass.x2, z1 = pass.z1, z2 = pass.z2}
-				if d.x ~= 0 then
-					if d.x > 0 then ex.x1, ex.x2 = rect.x2 + 1, main.x2 else ex.x1, ex.x2 = main.x1, rect.x1 - 1 end
-				else
-					if d.z > 0 then ex.z1, ex.z2 = rect.z2 + 1, main.z2 else ex.z1, ex.z2 = main.z1, rect.z1 - 1 end
+			local sx, sz = footprint(id, rotation)
+			local along, across = sz, sx
+			if not vertical then along, across = sx, sz end
+			if across % 2 ~= 0 then layout_error("landmark width must be even to centre on the street") end
+			local l1, l2 = -math.floor(across / 2), math.floor(across / 2) - 1
+			if t then
+				if t.forecourt then
+					local fr = translate(arm_rect(layout, arm, spec.length, spec.length + depth - 1, l1, l2), dx, dz)
+					-- Approach: the street-side node just left of the axis.
+					local ax, az = dx - 1, ARMS[arm].z > 0 and fr.z1 or fr.z2
+					if not vertical then ax, az = ARMS[arm].x > 0 and fr.x1 or fr.x2, dz - 1 end
+					add({
+						name = t.forecourt.name, kind = "square", rect = fr,
+						size = {x = fr.x2 - fr.x1 + 1, z = fr.z2 - fr.z1 + 1},
+						material = layout.forum_material, approach = {pos = {x = ax, z = az}},
+					})
 				end
-				arch_exits[#arch_exits + 1] = {arm = arm, rect = ex, name = spec.street .. "_exit"}
+				local rect = translate(arm_rect(layout, arm, spec.length + depth,
+					spec.length + depth + along - 1, l1, l2), dx, dz)
+				add(landmark(t.name, t.id, t.rotation, rect, toward, {arm = arm, terminal = true}))
+				-- Compound: the box grown by the margin on the three sides away from the forum.
+				local m, d = layout.margin, ARMS[arm]
+				local c = {x1 = rect.x1 - m, z1 = rect.z1 - m, x2 = rect.x2 + m, z2 = rect.z2 + m}
+				if d.z > 0 then c.z1 = rect.z1 elseif d.z < 0 then c.z2 = rect.z2
+				elseif d.x > 0 then c.x1 = rect.x1 else c.x2 = rect.x2 end
+				compounds[#compounds + 1] = c
+			else
+				local rect = translate(arm_rect(layout, arm, spec.length, spec.length + along - 1, l1, l2), dx, dz)
+				-- The arch's through-passage is the four middle street columns; it is
+				-- not pavement but joins the street to its exit (issue #385).
+				local d = ARMS[arm]
+				local pass = {x1 = rect.x1, x2 = rect.x2, z1 = rect.z1, z2 = rect.z2}
+				if d.x ~= 0 then pass.z1, pass.z2 = dz - half + 1, dz + half - 2
+				else pass.x1, pass.x2 = dx - half + 1, dx + half - 2 end
+				add(landmark(spec.arch, layout.arch_id, spec.arch_rotation, rect, toward, {arm = arm, passage = pass}))
+				-- Exit: the street continues from the arch's outer face to the main
+				-- rectangle's edge over the passage columns.
+				local main = layout.main_rect and translate(layout.main_rect, dx, dz)
+				if main then
+					local ex = {x1 = pass.x1, x2 = pass.x2, z1 = pass.z1, z2 = pass.z2}
+					if d.x ~= 0 then
+						if d.x > 0 then ex.x1, ex.x2 = rect.x2 + 1, main.x2 else ex.x1, ex.x2 = main.x1, rect.x1 - 1 end
+					else
+						if d.z > 0 then ex.z1, ex.z2 = rect.z2 + 1, main.z2 else ex.z1, ex.z2 = main.z1, rect.z1 - 1 end
+					end
+					arch_exits[#arch_exits + 1] = {arm = arm, rect = ex, name = spec.street .. "_exit"}
+				end
 			end
 		end
 	end
@@ -399,6 +436,7 @@ function M.build(layout, center, seed, row_depth)
 		boundary = {rects = rects},
 		sites = sites, site_order = order,
 		streets = streets, blocks = {}, frontage = {},
+		walled = layout.walled == true or nil,
 	}
 	add_blocks(layout, plan, row_depth, dx, dz)
 	-- Colonnade (issue #342): nodes drawn by rule after the buildings; the
@@ -417,8 +455,11 @@ end
 -- Inputs are already checked by planner.plan. Returns plan or nil, reason, detail.
 -- row_depth is the shared catalog row depth (planner.row_depth over
 -- content_profile()); blocks are built that deep and validated against it.
-function M.plan(center, seed, layout, row_depth)
-	local ok, plan = pcall(M.build, layout or M.layout, center, seed, row_depth)
+-- walled (issue #546) selects the layout's walled variant.
+function M.plan(center, seed, layout, row_depth, walled)
+	layout = layout or M.layout
+	if walled then layout = M.walled_layout(layout) end
+	local ok, plan = pcall(M.build, layout, center, seed, row_depth)
 	if not ok then
 		local why = tostring(plan)
 		return nil, why, {code = "invalid_layout", last = why}

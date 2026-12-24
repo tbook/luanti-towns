@@ -196,4 +196,28 @@ return {
 		-- #522: ordinary buildings in the strip between the hippodrome and ring_west.
 		{name = "hippodrome_east", ring = "west", side = "outer", from = 39, to = 65},
 	},
+
+	-- Walled variant (issue #546): about half of Roman towns are walled and omit
+	-- the temple of Jupiter and the palace, so the boundary is just main_rect.
+	-- roman_planner.walled_layout applies this section: `arms` replace whole arms
+	-- (gate_end = the street runs to the boundary, 6 wide, with no arch, terminal
+	-- or exit stub, where the gate will go), `block_patches` override fields of
+	-- the named blocks above, and `blocks` are appended. The east and west arms,
+	-- the ring streets and every landmark are unchanged.
+	walled_variant = {
+		arms = {
+			-- Street z 15..85 (main_rect z2 = 85).
+			north = {street = "cardo_north", length = 71, profile = "lane", gate_end = true},
+			-- Street z -16..-88 (main_rect z1 = -88).
+			south = {street = "cardo_south", length = 73, profile = "lane", gate_end = true},
+		},
+		block_patches = {
+			-- The cardo's end is flanked by ordinary blocks where the forecourt
+			-- and palace were: these run flush to the street edge (x = 3 / x = -4).
+			outer_north_east = {from = 3},
+			outer_north_west_east = {to = -4},
+			palace_east_edge = {from = 3},
+			south_west_outer = {to = -4},
+		},
+	},
 }

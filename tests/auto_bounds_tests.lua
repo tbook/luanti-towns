@@ -299,6 +299,22 @@ for _, seed in ipairs({20260101, 7, -123456}) do
 	if re then
 		eq(has_stage(re, "outside_roads"), true, "roman has outside road stages")
 		eq(re.stages.walls == nil, true, "roman has no wall stage")
+		eq(re.stages.roman_walls == nil, r.walled == nil, "only a walled roman town has the roman_walls stage")
+	end
+	-- Walled Roman family (#546): both layouts, forced.
+	for _, forced in ipairs({true, false}) do
+		local f = planner.plan({x = 0, z = 0}, seed, {town_type = "roman", force_walls = forced})
+		f.center = {x = 0, z = 0}
+		local fe = select(1, env.plan_envelope(state_for(f, nil, nil)))
+		check_envelope("roman walls=" .. tostring(forced) .. " " .. seed, fe)
+		if fe then
+			eq(fe.stages.roman_walls ~= nil, forced, "roman_walls stage iff walled (" .. seed .. ")")
+			if forced then
+				local w, b = fe.stages.roman_walls.box, f.bounds
+				eq(w.min.x < b.x1 and w.max.x > b.x2 and w.min.z < b.z1 and w.max.z > b.z2, true,
+					"roman_walls stage surrounds the town")
+			end
+		end
 	end
 end
 
