@@ -478,6 +478,7 @@ run_group("tests/wall_rotation_tests.lua", eq, dofile("src/schematic.lua"))
 run_group("tests/armchair_rotation_tests.lua", eq, dofile("src/schematic.lua"))
 run_group("tests/medieval_walls_tests.lua", eq, dofile("src/planner.lua"), catalog)
 run_group("tests/medieval_walls_golden_tests.lua", eq)
+run_group("tests/roman_walls_tests.lua", eq)
 -- Outside-road exits shared by Roman and medieval towns (#357).
 run_group("tests/town_roads_tests.lua", eq, dofile("src/planner.lua"), catalog)
 run_group("tests/town_exits_tests.lua", eq)

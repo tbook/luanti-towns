@@ -251,7 +251,8 @@ function M.gate_joins(candidate, wall)
 end
 
 function M.remaining_wall(wall, placed_footprints)
-	local remaining = {cells = {}, openings = {}, feature_footprints = placed_footprints}
+	local remaining = {cells = {}, openings = {}, feature_footprints = placed_footprints,
+		style = wall.style, seed = wall.seed}
 	for _, cell in ipairs(wall.cells) do
 		local covered = false
 		for _, rect in ipairs(placed_footprints) do
