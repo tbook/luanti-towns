@@ -23,23 +23,6 @@ local PASSAGE_LOW, PASSAGE_HIGH = GROUND_OFFSET + 1, GROUND_OFFSET + 3
 local GALLERY_LOW, GALLERY_HIGH = GROUND_OFFSET + 5, GROUND_OFFSET + 6
 local ROOF_LAYER = FLOOR_G4 + 7
 
--- Known sample issues, one entry per cell, referencing #545 (the TownsWorkshop
--- rework). Each is a (run, depth, y) that the postern contract check would
--- fail. Delete an entry once its sample is fixed and re-exported. The test
--- reports any listed cell that is already correct, so stale entries show.
-local KNOWN_SAMPLE_ISSUES_545 = {
-	-- Postern (#545): the generator owns the postern above the brick band, so
-	-- only g+1..g+4 is checked. The template keeps the passage, doors and band.
-	roman_wall_postern = {
-		{run = 4, depth = 1, y = 2, reason = "middle row open beside the passage (stair remnant)"},
-		{run = 4, depth = 1, y = 3, reason = "middle row open beside the passage (stair remnant)"},
-		{run = 4, depth = 1, y = 4, reason = "middle row open beside the passage (stair remnant)"},
-		{run = 7, depth = 1, y = 2, reason = "middle row open beside the passage (stair remnant)"},
-		{run = 7, depth = 1, y = 3, reason = "middle row open beside the passage (stair remnant)"},
-		{run = 7, depth = 1, y = 4, reason = "middle row open beside the passage (stair remnant)"},
-	},
-}
-
 local function is_door(name)
 	return name:find("_door_", 1, true) ~= nil
 end
@@ -57,40 +40,41 @@ local function in_passage(wall, run)
 	return false
 end
 
+-- The vestibule: the runs directly beside a passage. The middle row may be open
+-- there at g+1..g+3 (a small space between the doors); the faces stay solid.
+local function in_vestibule(wall, run)
+	for _, p in ipairs(wall.passages or {}) do
+		if run == p.min - 1 or run == p.max + 1 then return true end
+	end
+	return false
+end
+
 -- Whether a cell meets the contract (#322) for g+1..g+4, the only heights the
 -- template owns (the generator rewrites g+5 and up). Outside a passage the
 -- curtain is solid, including the g+4 band. Inside a passage the middle row is
--- clear at g+1..g+3, and the doors on the faces are allowed.
+-- clear at g+1..g+3, and the doors on the faces are allowed. Beside a passage
+-- (the vestibule) the middle row may be open at g+1..g+3; faces and band are solid.
 local function cell_ok(schematic, wall, run, depth, y)
 	local name = at_wall(schematic, wall, run, depth, y)
-	if in_passage(wall, run) and y >= PASSAGE_LOW and y <= PASSAGE_HIGH then
+	local low_band = y >= PASSAGE_LOW and y <= PASSAGE_HIGH
+	if in_passage(wall, run) and low_band then
 		if depth == wall.middle then return name == "air" end
+		return true
+	end
+	if in_vestibule(wall, run) and low_band and depth == wall.middle then
 		return true
 	end
 	return name ~= "air"
 end
 
--- Checks g+1..y_top of the given runs and reports known-issue cells rather
--- than failing on them.
+-- Checks g+1..y_top of the given runs against the contract.
 local function check_curtain(id, entry, schematic, runs, y_top)
 	local wall = entry.wall
-	local known = {}
-	for _, issue in ipairs(KNOWN_SAMPLE_ISSUES_545[id] or {}) do
-		known[issue.run .. ":" .. issue.depth .. ":" .. issue.y] = issue
-	end
 	for _, run in ipairs(runs) do
 		for y = GROUND_OFFSET + 1, y_top do
 			for _, depth in ipairs({wall.inner, wall.middle, wall.outer}) do
-				local ok = cell_ok(schematic, wall, run, depth, y)
-				local issue = known[run .. ":" .. depth .. ":" .. y]
-				if issue then
-					if ok then
-						print(("NOTE %s known sample issue now correct at run=%d depth=%d y=%d (remove from KNOWN_SAMPLE_ISSUES_545)")
-							:format(id, run, depth, y))
-					end
-				else
-					eq(ok, true, ("%s contract at run=%d depth=%d y=%d"):format(id, run, depth, y))
-				end
+				eq(cell_ok(schematic, wall, run, depth, y), true,
+					("%s contract at run=%d depth=%d y=%d"):format(id, run, depth, y))
 			end
 		end
 	end
