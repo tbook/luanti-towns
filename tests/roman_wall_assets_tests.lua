@@ -28,34 +28,15 @@ local ROOF_LAYER = FLOOR_G4 + 7
 -- fail. Delete an entry once its sample is fixed and re-exported. The test
 -- reports any listed cell that is already correct, so stale entries show.
 local KNOWN_SAMPLE_ISSUES_545 = {
-	-- Postern (#545 says the stair is no longer needed). The gallery must pass
-	-- through the middle row along the full length (PM decision), but the
-	-- sample is plain curtain there, and a stair and open shaft are left behind.
+	-- Postern (#545): the generator owns the postern above the brick band, so
+	-- only g+1..g+4 is checked. The template keeps the passage, doors and band.
 	roman_wall_postern = {
-		{run = 0, depth = 1, y = 6, reason = "gallery cell solid (plain curtain)"},
-		{run = 0, depth = 1, y = 7, reason = "gallery cell solid (plain curtain)"},
-		{run = 1, depth = 1, y = 6, reason = "gallery cell solid (plain curtain)"},
-		{run = 1, depth = 1, y = 7, reason = "gallery cell solid (plain curtain)"},
-		{run = 2, depth = 1, y = 6, reason = "gallery cell solid (plain curtain)"},
-		{run = 2, depth = 1, y = 7, reason = "gallery cell solid (plain curtain)"},
-		{run = 3, depth = 1, y = 6, reason = "gallery cell solid (plain curtain)"},
-		{run = 3, depth = 1, y = 7, reason = "gallery cell solid (plain curtain)"},
 		{run = 4, depth = 1, y = 2, reason = "middle row open beside the passage (stair remnant)"},
 		{run = 4, depth = 1, y = 3, reason = "middle row open beside the passage (stair remnant)"},
 		{run = 4, depth = 1, y = 4, reason = "middle row open beside the passage (stair remnant)"},
-		{run = 4, depth = 1, y = 6, reason = "gallery cell solid (plain curtain)"},
-		{run = 4, depth = 1, y = 7, reason = "gallery cell solid (plain curtain)"},
-		{run = 5, depth = 1, y = 6, reason = "passage gallery cell solid"},
-		{run = 5, depth = 1, y = 7, reason = "passage gallery cell solid"},
-		{run = 6, depth = 1, y = 6, reason = "passage gallery cell solid"},
-		{run = 6, depth = 1, y = 7, reason = "passage gallery cell is a stair"},
-		{run = 6, depth = 1, y = 8, reason = "cap hole over the passage (stair shaft)"},
 		{run = 7, depth = 1, y = 2, reason = "middle row open beside the passage (stair remnant)"},
 		{run = 7, depth = 1, y = 3, reason = "middle row open beside the passage (stair remnant)"},
 		{run = 7, depth = 1, y = 4, reason = "middle row open beside the passage (stair remnant)"},
-		{run = 7, depth = 1, y = 6, reason = "stair in the gallery row (stair remnant)"},
-		{run = 7, depth = 1, y = 8, reason = "cap hole (stair shaft)"},
-		{run = 8, depth = 1, y = 8, reason = "cap hole (stair shaft)"},
 		{run = 9, depth = 1, y = 5, reason = "g+4 band hole (stair shaft)"},
 	},
 }
@@ -77,40 +58,31 @@ local function in_passage(wall, run)
 	return false
 end
 
--- Whether a cell meets the contract (#322). The faces (inner and outer rows) are
--- wall from g+1 to the cap. The middle row is open at g+1..g+3 across a passage
--- and at g+5..g+6 when `open_gallery` is set. The walk over the middle row is
--- open at g+8. Outer merlons at g+8 are allowed.
-local function cell_ok(schematic, wall, run, depth, y, open_gallery)
+-- Whether a cell meets the contract (#322) for g+1..g+4, the only heights the
+-- template owns (the generator rewrites g+5 and up). Outside a passage the
+-- curtain is solid, including the g+4 band. Inside a passage the middle row is
+-- clear at g+1..g+3, and the doors on the faces are allowed.
+local function cell_ok(schematic, wall, run, depth, y)
 	local name = at_wall(schematic, wall, run, depth, y)
-	if y == WALK_G8 then
-		return depth ~= wall.middle or name == "air"
-	end
-	if depth == wall.middle then
-		if in_passage(wall, run) and y >= PASSAGE_LOW and y <= PASSAGE_HIGH then
-			return name == "air"
-		end
-		if open_gallery and y >= GALLERY_LOW and y <= GALLERY_HIGH then
-			return name == "air"
-		end
-		if y >= GALLERY_LOW and y <= GALLERY_HIGH then
-			return true
-		end
+	if in_passage(wall, run) and y >= PASSAGE_LOW and y <= PASSAGE_HIGH then
+		if depth == wall.middle then return name == "air" end
+		return true
 	end
 	return name ~= "air"
 end
 
--- Checks the given runs and reports known-issue cells rather than failing on them.
-local function check_curtain(id, entry, schematic, runs, open_gallery)
+-- Checks g+1..y_top of the given runs and reports known-issue cells rather
+-- than failing on them.
+local function check_curtain(id, entry, schematic, runs, y_top)
 	local wall = entry.wall
 	local known = {}
 	for _, issue in ipairs(KNOWN_SAMPLE_ISSUES_545[id] or {}) do
 		known[issue.run .. ":" .. issue.depth .. ":" .. issue.y] = issue
 	end
 	for _, run in ipairs(runs) do
-		for y = GROUND_OFFSET + 1, WALK_G8 do
+		for y = GROUND_OFFSET + 1, y_top do
 			for _, depth in ipairs({wall.inner, wall.middle, wall.outer}) do
-				local ok = cell_ok(schematic, wall, run, depth, y, open_gallery)
+				local ok = cell_ok(schematic, wall, run, depth, y)
 				local issue = known[run .. ":" .. depth .. ":" .. y]
 				if issue then
 					if ok then
@@ -249,8 +221,8 @@ do
 	end
 end
 
--- Postern: a two-wide passage through the wall with doors on its faces. The
--- whole length is checked: the gallery passes over it at g+5..g+6 (PM).
+-- Postern: a two-wide passage through the wall with doors on its faces. Only
+-- g+1..g+4 is checked along its whole length; the generator owns g+5 and up.
 do
 	local id = "roman_wall_postern"
 	local entry = lookup(id)
@@ -259,8 +231,7 @@ do
 		local schematic = read_mts("schematics/templates/" .. id .. ".mts")
 		check_common(id, entry, schematic)
 		check_passages(id, entry, schematic)
-		check_curtain(id, entry, schematic, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, true)
-		check_row_roles(id, entry, schematic, 8)
+		check_curtain(id, entry, schematic, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}, FLOOR_G4)
 		check_inset(id, entry, schematic)
 	end
 end

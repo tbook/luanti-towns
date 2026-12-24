@@ -567,23 +567,27 @@ Rule: inset rows are rewritten by the generator below the roof ring. Their
 contents below the top layer are not contract-checked. Only the body rows and
 the roof layer of the end rows are checked (`check_inset`).
 
+Rule: the generator owns the postern above the brick band. It rewrites rows
+g+5 to g+8 along the postern's full length with the normal curtain profile,
+gallery included. The template supplies only g+1..g+4: the passage, the doors
+and the band. The contract check covers g+1..g+4 only.
+
 The corner has no rows: its `wall` holds `diagonal` (outward, `{x=1, z=-1}`
 in workshop orientation) and `inset` 0 and 0, and nothing else. Its
 attachment is that diagonal direction alone.
 
 Canonical heights: foundation y=0, finished ground g at y=1, L2 floor g+4 at
-y=5, cap g+7 at y=8, walk g+8 at y=9. The postern is checked along its full
-length: the middle row is open at g+1..g+3 across the passage and at g+5..g+6
-along the whole length (the gallery passes over it). The tower and gatehouse
-body walls may be solid at the gallery; the generator cuts the doorways.
-Re-export one asset with `--only roman_wall_tower`.
+y=5, cap g+7 at y=8, walk g+8 at y=9. The postern check covers g+1..g+4 along
+its full length: the curtain is solid outside the passage, the middle row is
+clear at g+1..g+3 across it, and the band is solid at g+4. The tower and
+gatehouse body walls may be solid at the gallery; the generator cuts the
+doorways. Re-export one asset with `--only roman_wall_tower`.
 
 Known sample issues (#545), listed per cell in `KNOWN_SAMPLE_ISSUES_545` in
 `tests/roman_wall_assets_tests.lua`. The test reports any that are already
 correct:
-- Postern: the gallery row is plain curtain (solid) at runs 0–6, and a stair
-  remnant and open shaft sit beside the passage and in the middle row at
-  z 203–205, with a hole in the g+4 band at z=205 and in the cap at z 202–204.
+- Postern: the middle row is open at g+1..g+3 beside the passage at z 200 and
+  203 (a stair remnant), and the g+4 band has a hole at z=205 (a stair shaft).
 - Corner tower: wall stubs on one side only (the south run and a west stub,
   no north run). Its entrance is an interior node (312,9,189) because the
   sample has no doorway.
