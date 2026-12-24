@@ -178,7 +178,7 @@ do
 	eq(profile.mottle(1, -5, -7, -9) ~= nil, true, "negative coordinates are fine")
 end
 
--- Clearance: the outer row keeps the apron, the inner row clears one node.
+-- Clearance: the outer row keeps the apron, the inner row clears the two-node strip.
 do
 	local tall = function(x, y, z)
 		if y <= G then return "mcl_core:stone" end

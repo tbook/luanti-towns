@@ -189,15 +189,28 @@ local function exit_candidate(spec, kind, plan, wall, entries, ground, frames, w
 	if kind == "postern" then c.postern = true else c.tower = true end
 	local first = openings[1]
 	c.street, c.kind, c.material, c.street_rect = street.id, first.kind, first.material, first.street_rect
-	-- The outside road continues past the footprint in the narrowed crossing.
-	c.outside_approach = {}
+	-- The outside road continues past the footprint: the narrowed crossing,
+	-- widened to cover every passage column from the first to the last.
+	local s0 = g.sigma > 0 and c.s_lo or c.s_hi
+	local lo, hi
 	for _, columns in ipairs(walls.bare_crossings(openings)) do
 		for _, o in ipairs(columns) do
-			c.outside_approach[#c.outside_approach + 1] = {
-				x = o.x + f.n.x * g.d_hi, z = o.z + f.n.z * g.d_hi,
-				direction = {x = f.n.x, z = f.n.z}, material = o.material, pave_surface = true}
+			local s = o.x * f.t.x + o.z * f.t.z
+			lo, hi = math.min(lo or s, s), math.max(hi or s, s)
 		end
 		break
+	end
+	for _, p in ipairs(g.w.passages or {}) do
+		for _, idx in ipairs({p.min, p.max}) do
+			local s = s0 + g.sigma * idx
+			lo, hi = math.min(lo or s, s), math.max(hi or s, s)
+		end
+	end
+	c.outside_approach = {}
+	for s = lo or 0, hi or -1 do
+		local x, z = to_world(f, s, g.d_hi + 1)
+		c.outside_approach[#c.outside_approach + 1] = {x = x, z = z,
+			direction = {x = f.n.x, z = f.n.z}, material = first.material, pave_surface = true}
 	end
 	-- Reserve the footprint, the first road nodes and one column either side.
 	local r = {x1 = c.min.x, z1 = c.min.z, x2 = c.max.x, z2 = c.max.z}
@@ -216,7 +229,6 @@ local function exit_candidate(spec, kind, plan, wall, entries, ground, frames, w
 	-- farther out (a postern): pave it across each passage with the street's
 	-- material, so no natural gap lies before a door.
 	c.strip = {}
-	local s0 = g.sigma > 0 and c.s_lo or c.s_hi
 	for _, p in ipairs(g.w.passages or {}) do
 		for idx = p.min, p.max do
 			for dist = 1, g.d_lo - 1 do
@@ -320,6 +332,7 @@ function M.candidates(plan, wall, ground, entries, walls, log)
 				local count = math.max(0, round((c_last - c_first) / spacing) - 1)
 				for m = 1, count do
 					local ideal = round(c_first + (c_last - c_first) * m / (count + 1))
+					local placed = false
 					for _, slide in ipairs(M.slides()) do
 						local c = place_run(layout.tower, tower_geo, f, ideal + slide - half, ground)
 						c.tower = true
@@ -327,8 +340,12 @@ function M.candidates(plan, wall, ground, entries, walls, log)
 						if fits(c.s_lo, c.s_hi, b) then
 							towers[#towers + 1] = c
 							list[#list + 1] = {lo = c.s_lo, hi = c.s_hi, stair = true, b = b}
+							placed = true
 							break
 						end
+					end
+					if not placed then
+						log(("towns: %s on the %s side left out: no room near s=%d"):format(layout.tower, f.name, ideal))
 					end
 				end
 			end

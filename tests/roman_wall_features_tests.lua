@@ -73,7 +73,7 @@ do
 end
 
 -- Orientation, read from the catalog: the passage and the wall rows of every
--- gate and postern land on the exit and on distances 2..4 of the boundary.
+-- gate and postern land on the exit and on distances 3..5 of the boundary.
 local function exit_columns(street_id, d)
 	local lo, hi
 	for _, o in ipairs(wall.openings) do
@@ -374,7 +374,33 @@ do
 			if c.side == "north" then
 				eq(c.min.x + 7, -3, "the wide gate's first passage starts at the cardo's west edge")
 				eq(c.min.x + 12, 2, "and its last passage ends at the cardo's east edge")
+				local covered = {}
+				for _, a in ipairs(c.outside_approach) do covered[a.x] = true end
+				for _, idx in ipairs({7, 8, 11, 12}) do
+					eq(covered[c.min.x + idx], true, "the approach covers passage column " .. idx)
+				end
 			end
+		end
+	end
+end
+
+-- Every gate's and postern's approach covers its whole passage span.
+for _, c in ipairs(list) do
+	local w = catalog.entries[c.asset].wall
+	if c.street and w.passages then
+		local lo, hi
+		for _, a in ipairs(c.outside_approach) do
+			local s = c.direction.x ~= 0 and a.z or a.x
+			lo, hi = math.min(lo or s, s), math.max(hi or s, s)
+		end
+		local f_lo = c.direction.x ~= 0 and c.min.z or c.min.x
+		-- Run index to world is monotonic along the footprint; check both ends of the span.
+		local first, last = w.passages[1].min, w.passages[#w.passages].max
+		local ends = {first, last}
+		for _, idx in ipairs(ends) do
+			local pos_low, pos_high = f_lo + idx, (c.direction.x ~= 0 and c.max.z or c.max.x) - idx
+			eq((pos_low >= lo and pos_low <= hi) or (pos_high >= lo and pos_high <= hi), true,
+				c.asset .. " approach covers a passage end")
 		end
 	end
 end

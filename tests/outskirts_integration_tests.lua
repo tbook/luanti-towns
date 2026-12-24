@@ -587,7 +587,7 @@ do
 end
 
 -- A walled Roman town (#549) goes through the same writer: it passes the
--- margin check (the Roman apron reaches 9, past PROTECT_MARGIN), builds no
+-- margin check (the Roman apron reaches 10, past PROTECT_MARGIN), builds no
 -- medieval feature candidates, places its listed features, counts its own wall
 -- nodes and keeps outskirts off the apron bands.
 do
@@ -609,7 +609,7 @@ do
 	for _, node in ipairs(walls.STYLES.roman.nodes) do defs[node] = {walkable = true} end
 	core.read_schematic = function(path)
 		for id, entry in pairs(catalog.entries) do
-			if path:find(id .. ".mts", 1, true) then return {size = entry.size} end
+			if path:sub(-#id - 5) == "/" .. id .. ".mts" then return {size = entry.size} end
 		end
 		return {size = {x = 1, y = 1, z = 1}}
 	end
@@ -667,6 +667,17 @@ do
 		eq(covered(p[1], p[2]), true, ("apron band node (%d,%d) is reserved from outskirts"):format(p[1], p[2]))
 	end
 	eq(covered(b.x1 - margin, 0) and covered(b.x1 - margin, 20), false, "nodes inside the margin are not duplicated into the bands")
+
+	-- A listed asset that fails validation is left out, not fatal.
+	local real_validate = towns.schematic.validate
+	towns.schematic.validate = function(entry) return entry ~= catalog.entries.roman_wall_postern end
+	placed_ids = {}
+	local bad_summary, bad_message
+	towns.populated.build(roman_result, function(s, m) bad_summary, bad_message = s, m end)
+	eq(bad_summary ~= nil, true, "a bad Roman asset does not fail the town: " .. tostring(bad_message))
+	eq(placed_ids.roman_wall_postern, nil, "the invalid postern is left out")
+	eq(placed_ids.roman_wall_gatehouse_double, 2, "the other features are still placed")
+	towns.schematic.validate = real_validate
 
 	-- A Roman wall that exceeded a style-blind margin is refused only when it
 	-- really does: shrink the allowed bounds under the wall reach.

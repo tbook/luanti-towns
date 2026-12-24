@@ -26,9 +26,10 @@ local function profile()
 end
 
 -- Use the same asset validation before population and again before placement.
-local function valid_wall_entries()
+local MEDIEVAL_WALL_ASSETS = {"wall_gatehouse", "wall_postern", "wall_postern_nostairs", "wall_tower", "wall_tower_inline", "wall_tower_inline_alt"}
+local function valid_wall_entries(ids)
  local valid_entries = {}
- for _, id in ipairs({"wall_gatehouse", "wall_postern", "wall_postern_nostairs", "wall_tower", "wall_tower_inline", "wall_tower_inline_alt"}) do
+ for _, id in ipairs(ids or MEDIEVAL_WALL_ASSETS) do
   local entry = towns.catalog.entries[id]
   local ok, valid = pcall(function()
    local sc = assert(core.read_schematic(towns.modpath .. "/" .. entry.path, {}))
@@ -422,8 +423,14 @@ local function build_urban(result, automatic_context, done, publication)
 		local candidates
 		if result.wall.style == "roman" then
 			-- Listed placements (roman_civic_plan.lua), not the medieval search.
+			-- A listed asset that fails validation is left out like a missing one.
+			local layout = result.plan.wall_layout or {}
+			local ids = {layout.corner, layout.tower}
+			for _, list in ipairs({layout.gates or {}, layout.posterns or {}}) do
+				for _, spec in ipairs(list) do ids[#ids + 1] = spec.asset end
+			end
 			candidates = towns.roman_wall_features.candidates(result.plan, result.wall, result.ground_y,
-				towns.catalog.entries, walls, function(message) core.log("warning", message) end)
+				valid_wall_entries(ids), walls, function(message) core.log("warning", message) end)
 		else
 			candidates = features.candidates(result.wall, result.ground_y, valid_entries, walls,
 				function(candidate) core.log("warning", "towns: " .. candidate.asset

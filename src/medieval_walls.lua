@@ -480,7 +480,7 @@ M.STYLES = {
 local function envelope_top(wall) return M.STYLES[wall.style or "medieval"].envelope_top end
 
 -- The farthest node beyond the town rectangle that a wall of this style
--- writes: its outer row plus the five-node apron (6 medieval, 9 Roman).
+-- writes: its outer row plus the five-node apron (6 medieval, 10 Roman).
 function M.outer_reach(style_name)
 	local style = M.STYLES[style_name or "medieval"]
 	return style.inner_offset + style.thickness - 1 + M.CLEARANCE

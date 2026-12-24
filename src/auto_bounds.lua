@@ -263,7 +263,7 @@ function M.default_config()
 		ramp_max = roads.APPROACH_LENGTH,   -- ramp or gate pier reach (#511)
 		approach_side = roads.PIER_SIDE,   -- pier water margin beside a road
 		wall_line_offset = 1,            -- the boundary wall sits one node beyond the town (generate_command)
-		wall_outer_offset = 5,           -- a Roman wall's outer row: rows at 3, 4, 5 beyond the town (medieval_walls.STYLES.roman)
+		wall_outer_offset = walls.STYLES.roman.inner_offset + walls.STYLES.roman.thickness - 1,  -- a Roman wall's outer row (5)
 		wall_clearance = walls.CLEARANCE,
 		wall_clearance_top = walls.CLEARANCE_TOP,
 		wall_depth = walls.DEPTH,
