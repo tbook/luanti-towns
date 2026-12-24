@@ -14,6 +14,8 @@ end
 -- Outside-road and ramp helpers moved to town_roads.lua (#357); the old names
 -- stay here as aliases so existing callers are unchanged.
 local roads = sibling("town_roads.lua")
+-- Roman-only wall geometry (#547); pure functions over plain tables.
+local roman = sibling("roman_wall_profile.lua")
 M.DEPTH = roads.DEPTH
 M.RAMP_FULL, M.RAMP_SLAB, M.RAMP_STAIR = roads.RAMP_FULL, roads.RAMP_SLAB, roads.RAMP_STAIR
 M.RAMP_MAX, M.RAMP_MIN = roads.RAMP_MAX, roads.RAMP_MIN
@@ -50,6 +52,14 @@ local function key(x, z) return x .. ":" .. z end
 -- index, or the Chebyshev ring for a corner square.
 local function clearance_positions(c)
 	local out, extent = {}, M.CLEARANCE
+	-- Roman rows (#547): only the outer row keeps the apron; the inner row
+	-- clears the one-node strip between it and the town; the middle row is
+	-- just itself.
+	if c.depth == 0 then
+		return {{x = c.x, z = c.z, k = 0}, {x = c.x - c.direction.x, z = c.z - c.direction.z, k = 1}}
+	elseif c.depth == 1 then
+		return {{x = c.x, z = c.z, k = 0}}
+	end
 	if c.corner then
 		for x = 0, extent do for z = 0, extent do out[#out + 1] = {
 			x = c.x + (c.direction.x < 0 and -x or x),
@@ -71,7 +81,47 @@ local function inside(rects, x, z)
 	return false
 end
 
+-- Chebyshev dilation of a rectangle list by n nodes.
+local function grow(rects, n)
+	local out = {}
+	for i, r in ipairs(rects) do out[i] = {x1 = r.x1 - n, z1 = r.z1 - n, x2 = r.x2 + n, z2 = r.z2 + n} end
+	return out
+end
+
+-- Add the wall cells around `rects` to `cells`: each exposed unit edge
+-- contributes its adjacent exterior node. A cell carries `depth` (the wall row,
+-- 0 innermost) when the caller passes one.
+local function ring(rects, cells, road, depth)
+	for _, r in ipairs(rects) do
+		for x = r.x1, r.x2 do
+			for z = r.z1, r.z2 do
+				for _, d in ipairs(directions) do
+					local ox, oz = x + d.x, z + d.z
+					if not inside(rects, ox, oz) and not road[key(ox, oz) .. ":" .. d.x .. ":" .. d.z] then
+						local k = key(ox, oz)
+						cells[k] = cells[k] or {x = ox, z = oz, direction = d, depth = depth}
+					end
+				end
+				-- Convex vertices need the diagonal cell to join the two
+				-- exterior edge lines into a continuous corner.
+				for _, dx in ipairs({-1, 1}) do
+					for _, dz in ipairs({-1, 1}) do
+						if not inside(rects, x + dx, z) and not inside(rects, x, z + dz)
+								and not inside(rects, x + dx, z + dz) then
+							local k = key(x + dx, z + dz)
+							cells[k] = cells[k] or {x = x + dx, z = z + dz,
+								direction = {x = dx, z = dz}, corner = true, depth = depth}
+						end
+					end
+				end
+			end
+		end
+	end
+end
+
 function M.selected(plan, force)
+	-- A Roman town is walled only when its layout says so (plan.walled, #546).
+	if plan.town_type == "roman" then return plan.walled == true and force ~= false end
 	if plan.town_type ~= "medieval" then return false end
 	if force ~= nil then return force end
 	-- A separate multiplicative hash leaves the planner's random stream intact.
@@ -84,6 +134,8 @@ end
 function M.plan(plan, force)
 	if not M.selected(plan, force) then return nil end
 	local rects, cells = plan.boundary.rects, {}
+	local style_name = plan.town_type == "roman" and "roman" or "medieval"
+	local style = M.STYLES[style_name]
 	local openings = roads.exits(plan)
 	-- Wall is left out only where the outside road runs (the narrowed crossing
 	-- columns); the outer columns of a wider street opening keep their wall.
@@ -92,30 +144,14 @@ function M.plan(plan, force)
 	for _, columns in ipairs(roads.crossings(openings)) do
 		for _, o in ipairs(columns) do road[key(o.x, o.z) .. ":" .. o.direction.x .. ":" .. o.direction.z] = true end
 	end
-	for _, r in ipairs(rects) do
-		for x = r.x1, r.x2 do
-			for z = r.z1, r.z2 do
-				for _, d in ipairs(directions) do
-					local ox, oz = x + d.x, z + d.z
-					if not inside(rects, ox, oz) and not road[key(ox, oz) .. ":" .. d.x .. ":" .. d.z] then
-						local k = key(ox, oz)
-						cells[k] = cells[k] or {x = ox, z = oz, direction = d}
-					end
-				end
-				-- Convex vertices need the diagonal cell to join the two
-				-- exterior edge lines into a continuous corner.
-				for _, dx in ipairs({-1, 1}) do
-					for _, dz in ipairs({-1, 1}) do
-						if not inside(rects, x + dx, z) and not inside(rects, x, z + dz)
-								and not inside(rects, x + dx, z + dz) then
-							local k = key(x + dx, z + dz)
-							cells[k] = cells[k] or {x = x + dx, z = z + dz,
-								direction = {x = dx, z = dz}, corner = true}
-						end
-					end
-				end
-			end
+	if style_name == "roman" then
+		-- One ring per wall row, each on the boundary grown so the rows sit at
+		-- distances inner_offset .. inner_offset + thickness - 1 from the town.
+		for depth = 0, style.thickness - 1 do
+			ring(grow(rects, style.inner_offset - 1 + depth), cells, road, depth)
 		end
+	else
+		ring(rects, cells, road)
 	end
 	for _, columns in ipairs(roads.crossings(openings)) do
 		for _, gap in ipairs(columns) do
@@ -156,7 +192,8 @@ function M.plan(plan, force)
 		return ka < kb
 	end)
 	-- The seed lets feature candidates make their own deterministic choices.
-	return {cells = list, runs = runs, corners = corners, openings = gaps, seed = plan.seed}
+	return {cells = list, runs = runs, corners = corners, openings = gaps, seed = plan.seed,
+		style = style_name == "roman" and "roman" or nil}
 end
 
 -- Return world placement candidates for the authored primary-road gatehouse.
@@ -424,6 +461,18 @@ M.ENVELOPE_TOP = 5
 M.BRICK = "mcl_core:stonebrick"
 M.STAIR = "mcl_stairs:stair_stonebrick"
 
+-- Wall styles (#547). `wall.style` names one; a wall without it is medieval.
+-- inner_offset: distance of the innermost row from the town rectangle;
+-- thickness: rows; envelope_top: highest node the wall writes, above ground;
+-- nodes: every node name the style writes; foundation: the fill below ground.
+M.STYLES = {
+	medieval = {inner_offset = 1, thickness = 1, envelope_top = M.ENVELOPE_TOP,
+		nodes = {M.BRICK, M.STAIR}, foundation = M.BRICK},
+	roman = {inner_offset = 2, thickness = 3, envelope_top = roman.ENVELOPE_TOP,
+		nodes = roman.NODES, foundation = roman.FOUNDATION},
+}
+local function envelope_top(wall) return M.STYLES[wall.style or "medieval"].envelope_top end
+
 -- Chebyshev distance from (x,z) to the footprint rectangle r (0 inside it).
 local function rect_distance(r, x, z)
  local dx = x < r.min.x and r.min.x - x or x > r.max.x and x - r.max.x or 0
@@ -483,11 +532,12 @@ end
 
 function M.reserve(wall, ground, protected)
 	assert(type(protected) == "function", "protection API unavailable")
+	local top = envelope_top(wall)
 	for _, c in ipairs(wall.cells) do
 		-- Preserve the existing conservative reservation for the core and all
 		-- possible foundation writes.
 		if not c.protected then
-			for y = ground - M.DEPTH, ground + M.ENVELOPE_TOP do
+			for y = ground - M.DEPTH, ground + top do
 				if protected({x = c.x, y = y, z = c.z}) then
 					c.protected = {x = c.x, y = y, z = c.z}
 					break
@@ -508,7 +558,7 @@ function M.reserve(wall, ground, protected)
 	for _, c in ipairs(wall.openings) do
 		for distance = 0, 3 do
 			local x, z = c.x + c.direction.x * distance, c.z + c.direction.z * distance
-			for y = ground - M.DEPTH, ground + M.ENVELOPE_TOP do
+			for y = ground - M.DEPTH, ground + top do
 				if protected({x = x, y = y, z = z}) then
 					if c.protected ~= true then
 						c.protected = c.protected or {}
@@ -558,6 +608,8 @@ end
 -- Inspect after smoothing. Build the clearance overlay first, then place only
 -- supported wall columns and their optional overhangs.
 function M.inspect(wall, ground, region, node_info, protected)
+	local top = envelope_top(wall)
+	local is_roman = wall.style == "roman"
 	local changes, omissions, emitted_clear = {}, {}, {}
 	local occupied, feature_cells, road_cells, cleared = {}, {}, {}, {}
 	for _, c in ipairs(wall.cells) do occupied[key(c.x, c.z)] = true end
@@ -591,7 +643,7 @@ function M.inspect(wall, ground, region, node_info, protected)
 		local is_protected = c.protected ~= nil and c.protected ~= false
 		local protected_pos
 		if not is_protected then
-			for y = ground - M.DEPTH, ground + M.ENVELOPE_TOP do
+			for y = ground - M.DEPTH, ground + top do
 				local pos = {x = c.x, y = y, z = c.z}
 				if protected(pos) then is_protected, protected_pos = true, pos; break end
 			end
@@ -608,7 +660,7 @@ function M.inspect(wall, ground, region, node_info, protected)
 				local info = node_info(have)
 				if have ~= "air" and have ~= "ignore" and not (info and info.liquid)
 					and (not info or not info.walkable or info.vegetation or y > ground)
-					and (y <= ground + M.ENVELOPE_TOP or not protected({x = c.x, y = y, z = c.z})) then
+					and (y <= ground + top or not protected({x = c.x, y = y, z = c.z})) then
 					to_clear[#to_clear + 1] = {x = c.x, y = y, z = c.z}
 					cleared[voxel_key(c.x, y, c.z)] = true
 				end
@@ -750,10 +802,16 @@ function M.inspect(wall, ground, region, node_info, protected)
 		end
 		if base or floating then
 			local bottom = base and (base + 1) or (ground - M.DEPTH + 1)
-			for y = bottom, ground + 4 do add(c.x, y, c.z, M.BRICK) end
+			if is_roman then
+				for _, n in ipairs(roman.column(c, ground, bottom, wall.seed or 0)) do
+					add(n.x, n.y, n.z, n.name, n.param2)
+				end
+			else
+				for y = bottom, ground + 4 do add(c.x, y, c.z, M.BRICK) end
+			end
 			local d = c.direction
 			local px, pz = c.x + d.x, c.z + d.z
-			if not why and not c.corner and not occupied[key(px, pz)] then
+			if not is_roman and not why and not c.corner and not occupied[key(px, pz)] then
 				-- A roof or protected node in the optional overhang must not
 				-- prevent the supported wall itself from being built.
 				local core = candidate
@@ -880,6 +938,21 @@ function M.inspect(wall, ground, region, node_info, protected)
 			end
 			if why then omission(x, z, "approach: " .. why, blocker)
 			else for _, change in ipairs(proposed) do changes[#changes + 1] = change end end
+		end
+	end
+	if is_roman then
+		-- Everything that depends on neighbouring columns: gallery fills and
+		-- seals, stairwells and doorways, torches.
+		local written = {}
+		for _, c in ipairs(changes) do
+			if c.name ~= "air" then written[voxel_key(c.x, c.y, c.z)] = c end
+		end
+		local towers = {}
+		for _, f in ipairs(wall.placed_features or {}) do
+			if f.tower or f.postern then towers[#towers + 1] = f end
+		end
+		for _, change in ipairs(roman.finish(wall, ground, written, protected, towers)) do
+			changes[#changes + 1] = change
 		end
 	end
 	local wall_written = {}

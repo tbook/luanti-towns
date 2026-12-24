@@ -965,7 +965,7 @@ local function build(result, done, automatic_context)
 					if ok and feature.outside_approach then
 						local joins = feature_api.gate_join_cells(feature, wall)
 						if not joins then return nil, "missing adjoining wall columns", r end
-						local _, join_omissions = walls.inspect({cells = joins, openings = {}},
+						local _, join_omissions = walls.inspect({cells = joins, openings = {}, style = wall.style, seed = wall.seed},
 							result.ground_y, r, env.node_info, function(pos) return protection_check(automatic_context, pos) end)
 						for _, omission in ipairs(join_omissions) do
 							if not omission.reason:match("^decoration: ") then
