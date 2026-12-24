@@ -587,12 +587,10 @@ Known sample issues (#545), listed per cell in `KNOWN_SAMPLE_ISSUES_545` in
 `tests/roman_wall_assets_tests.lua`. The test reports any that are already
 correct:
 - Postern: the middle row is open at g+1..g+3 beside the passage at z 200 and
-  203 (a stair remnant), and the g+4 band has a hole at z=205 (a stair shaft).
+  203 (a stair remnant). The g+4 band hole (#545) is fixed.
 - Corner tower: wall stubs on one side only (the south run and a west stub,
   no north run). Its entrance is an interior node (312,9,189) because the
   sample has no doorway.
-- Double gatehouse: the pier between the passages is one node wide (z 263),
-  not two.
 
 ## Exporting into another mod
 

@@ -37,7 +37,6 @@ local KNOWN_SAMPLE_ISSUES_545 = {
 		{run = 7, depth = 1, y = 2, reason = "middle row open beside the passage (stair remnant)"},
 		{run = 7, depth = 1, y = 3, reason = "middle row open beside the passage (stair remnant)"},
 		{run = 7, depth = 1, y = 4, reason = "middle row open beside the passage (stair remnant)"},
-		{run = 9, depth = 1, y = 5, reason = "g+4 band hole (stair shaft)"},
 	},
 }
 
@@ -259,6 +258,16 @@ do
 		local schematic = read_mts("schematics/templates/" .. id .. ".mts")
 		check_common(id, entry, schematic)
 		check_passages(id, entry, schematic)
+		-- Two 2-wide passages with a 2-wide solid pier between them (#545).
+		local passages = entry.wall.passages
+		eq(#passages, 2, id .. " has two passages")
+		eq(passages[2].min - passages[1].max - 1, 2, id .. " pier between passages is two nodes wide")
+		for run = passages[1].max + 1, passages[2].min - 1 do
+			for y = PASSAGE_LOW, FLOOR_G4 do
+				eq(at_wall(schematic, entry.wall, run, entry.wall.middle, y) ~= "air", true,
+					("%s pier is solid at run=%d y=%d"):format(id, run, y))
+			end
+		end
 		check_row_roles(id, entry, schematic, entry.size.x - 1)
 		check_inset(id, entry, schematic)
 	end
