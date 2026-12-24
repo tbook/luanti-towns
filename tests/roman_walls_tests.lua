@@ -107,9 +107,9 @@ do
 			mid[c.x .. ":" .. c.z] = true
 			count = count + 1
 			start = start or c
-			eq(name_at(grid, c.x, G + 5, c.z) ~= "air" and name_at(grid, c.x, G + 5, c.z) ~= profile.TORCH, false,
-				"gallery cell is open")
-			eq(name_at(grid, c.x, G + 6, c.z), "air", "gallery headroom")
+			eq(name_at(grid, c.x, G + 5, c.z), "air", "gallery cell is open")
+			local head = name_at(grid, c.x, G + 6, c.z)
+			eq(head == "air" or head == profile.TORCH, true, "gallery headroom")
 			eq(name_at(grid, c.x, G + 4, c.z), profile.BRICK, "gallery floor")
 		end
 	end
@@ -129,8 +129,9 @@ do
 	for _, c in ipairs(changes) do
 		if c.name == profile.TORCH then
 			torches = torches + 1
-			eq(c.y, G + 5, "torch on the gallery floor")
-			eq(c.param2, 1, "torch stands on the floor")
+			eq(c.y, G + 6, "torch at g+6")
+			local want = c.z == -3 and 5 or c.z == 18 and 4 or c.x == -3 and 3 or 2
+			eq(c.param2, want, "torch is mounted on the outer wall")
 			eq((c.x == -3 or c.x == 22) and c.z % 8 or c.x % 8, 0, "torch spacing")
 		end
 	end
@@ -228,7 +229,7 @@ do
 	end
 	eq(cell_at(w, 8, -3) ~= nil, true, "wall resumes beside the crossing")
 	local g2 = build(w)
-	eq(name_at(g2, 8, G + 5, -3) ~= "air" and name_at(g2, 8, G + 5, -3) ~= profile.TORCH, true, "gallery end is sealed at g+5")
+	eq(name_at(g2, 8, G + 5, -3) ~= "air", true, "gallery end is sealed at g+5")
 	eq(SANDSTONE[name_at(g2, 8, G + 6, -3)], true, "gallery end is sealed at g+6")
 	eq(SANDSTONE[name_at(g2, 11, G + 6, -3)], true, "the far end is sealed too")
 	eq(name_at(g2, 7, G + 6, -3), "air", "the gallery stays open up to the seal")
@@ -257,7 +258,8 @@ do
 	for _, c in pairs(g2) do eq(c.name ~= profile.STAIR, true, "no stairs without a tower") end
 end
 
--- Stairwells and doorways.
+-- Stairwells and doorways. The tower body wall is 1 thick; `inset` rows lie
+-- beyond it along the wall at each end and are rewritten with the curtain.
 local function tower_wall(placement, omit, footprint)
 	local w = features.remaining_wall(walls.plan(roman_plan()), {footprint})
 	w.placed_features = {placement}
@@ -266,31 +268,37 @@ end
 local function air_set(grid, x, z, from, to)
 	for y = G + from, G + to do eq(name_at(grid, x, y, z), "air", ("air at %d,%d,%d"):format(x, y - G, z)) end
 end
-do
-	-- Tower on the south wall; its clockwise face looks toward -x (k=1 at x=7).
-	local fp = {x1 = 8, x2 = 12, z1 = -6, z2 = -1}
-	local tower = {min = {x = 8, y = G, z = -6}, max = {x = 12, y = G + 10, z = -1},
-		direction = {x = 0, z = -1}, tower = true}
-	local w, g2, _, om = tower_wall(tower, nil, fp)
-	eq(#om, 0, "no omissions beside the tower")
-	local function at(k, h) return name_at(g2, 8 - k, G + h, -3) end
-	local function stair(k, h) eq(at(k, h), profile.STAIR, ("stair at k=%d h=%d"):format(k, h))
-		eq(g2[vk(8 - k, G + h, -3)].param2, 3, "stairs face up the run (-x)") end
+local FP = {x1 = 8, x2 = 12, z1 = -6, z2 = -1}
+local function south_tower(n)
+	return {min = {x = 8, y = G, z = -6}, max = {x = 12, y = G + 10, z = -1},
+		direction = {x = 0, z = -1}, tower = true, inset = {cw = n, ccw = n}}
+end
+for n = 0, 1 do
+	-- Tower on the south wall; its clockwise run looks toward -x. The body
+	-- wall row is x = 8 + n, station k=1 is x = 7 + n.
+	local label = " (inset " .. n .. ")"
+	local w, g2, _, om = tower_wall(south_tower(n), nil, FP)
+	eq(#om, 0, "no omissions beside the tower" .. label)
+	local function X(k) return 8 + n - k end
+	local function at(k, h) return name_at(g2, X(k), G + h, -3) end
+	local function stair(k, h)
+		eq(at(k, h), profile.STAIR, ("stair at k=%d h=%d%s"):format(k, h, label))
+		eq(g2[vk(X(k), G + h, -3)].param2, 3, "stairs face up the run (-x)")
+	end
 	-- Lower tunnel: flat k=1..4, then climbing to the gallery at k=8.
-	for k = 1, 4 do air_set(g2, 8 - k, -3, 1, 2) end
+	for k = 1, 4 do air_set(g2, X(k), -3, 1, 2) end
 	stair(5, 1); stair(6, 2); stair(7, 3); stair(8, 4)
-	air_set(g2, 3, -3, 2, 3); air_set(g2, 2, -3, 3, 4); air_set(g2, 1, -3, 4, 5); air_set(g2, 0, -3, 5, 6)
+	air_set(g2, X(5), -3, 2, 3); air_set(g2, X(6), -3, 3, 4); air_set(g2, X(7), -3, 4, 5); air_set(g2, X(8), -3, 5, 5)
 	-- Upper stair: gallery floor, then climbing over k=3..5 to the walk.
-	air_set(g2, 7, -3, 5, 6); air_set(g2, 6, -3, 5, 6)
+	air_set(g2, X(1), -3, 5, 6); air_set(g2, X(2), -3, 5, 6)
 	stair(3, 5); stair(4, 6); stair(5, 7)
-	air_set(g2, 5, -3, 6, 7); air_set(g2, 4, -3, 7, 8); air_set(g2, 3, -3, 8, 9)
+	air_set(g2, X(3), -3, 6, 7); air_set(g2, X(4), -3, 7, 8); air_set(g2, X(5), -3, 8, 9)
 	-- Cap opening over k=3..4 only; the walk stays solid at k=1..2 and beyond k=5.
-	eq(at(1, 7) ~= "air" and at(2, 7) ~= "air", true, "the walk stays solid beside the tower")
+	eq(at(1, 7) ~= "air" and at(2, 7) ~= "air", true, "the walk stays solid beside the tower" .. label)
 	eq(at(3, 7), "air", "cap opened at k=3"); eq(at(4, 7), "air", "cap opened at k=4")
 	eq(at(6, 7) ~= "air" and at(7, 7) ~= "air" and at(8, 7) ~= "air", true, "the walk continues past the stair")
-	-- Fill under the upper stair, and solid separation between the two paths.
-	eq(SANDSTONE[at(4, 5)], true, "fill under the upper stair"); eq(SANDSTONE[at(5, 5)] and SANDSTONE[at(5, 6)], true,
-		"gallery filled under the stair top")
+	eq(SANDSTONE[at(4, 5)], true, "fill under the upper stair")
+	eq(SANDSTONE[at(5, 5)] and SANDSTONE[at(5, 6)], true, "gallery filled under the stair top")
 	local lower_top = {2, 2, 2, 2, 3}
 	local upper_bottom = {5, 5, 6, 7, 8}
 	for k = 1, 5 do
@@ -300,44 +308,46 @@ do
 		end
 		eq(solid >= 2 and solid == upper_bottom[k] - lower_top[k] - 1, true, "solid separation at k=" .. k)
 	end
-	-- Rows beside the stairwell stay closed and its end meets the open gallery.
 	for k = 1, 8 do
 		for _, z in ipairs({-2, -4}) do
-			eq(name_at(g2, 8 - k, G + 2, z) ~= "air" and name_at(g2, 8 - k, G + 5, z) ~= "air", true,
-				"walls stay closed beside the stairwell")
+			eq(name_at(g2, X(k), G + 2, z) ~= "air" and name_at(g2, X(k), G + 5, z) ~= "air", true,
+				"walls stay closed beside the stairwell" .. label)
 		end
 	end
-	eq(name_at(g2, -1, G + 5, -3), "air", "the gallery continues past the stairwell")
-	-- Doorways: L1 and L2 on the clockwise side, L2 on the other side.
-	air_set(g2, 8, -3, 1, 2); air_set(g2, 8, -3, 5, 6); air_set(g2, 12, -3, 5, 6)
-	eq(name_at(g2, 12, G + 1, -3), "air", "no L1 doorway on the counter-clockwise side")
-	eq(g2[vk(12, G + 1, -3)], nil, "and nothing is written there")
+	eq(name_at(g2, X(9), G + 5, -3), "air", "the gallery continues past the stairwell")
+	-- Doorways in the body wall row: L1 and L2 clockwise, L2 counter-clockwise.
+	air_set(g2, 8 + n, -3, 1, 2); air_set(g2, 8 + n, -3, 5, 6); air_set(g2, 12 - n, -3, 5, 6)
+	eq(g2[vk(12 - n, G + 1, -3)], nil, "no L1 doorway on the counter-clockwise side" .. label)
+	-- Inset rows hold the curtain profile, with the gallery open through them.
+	for i = 1, n do
+		local xs = {8 + n - i, 12 - n + i}
+		for _, x in ipairs(xs) do
+			eq(name_at(g2, x, G + 4, -3), profile.BRICK, "inset row band" .. label)
+			eq(name_at(g2, x, G + 7, -2), profile.PLAIN, "inset row cap" .. label)
+			eq(name_at(g2, x, G + 7, -4), profile.PLAIN, "inset row cap, outer" .. label)
+			eq(name_at(g2, x, G + 5, -3), "air", "inset row gallery" .. label)
+			eq(name_at(g2, x, G + 6, -3), "air", "inset row gallery headroom" .. label)
+			eq(g2[vk(x, G + 8, -2)] ~= nil and g2[vk(x, G + 8, -2)].name == "air", true,
+				"inset rows are rewritten up to the walk" .. label)
+		end
+	end
 	for x2 = 0, 7 do eq(name_at(g2, x2, G + 8, -3), "air", "nothing above the walk") end
-end
-
--- A deeper tower wall gets a deeper doorway.
-do
-	local fp = {x1 = 8, x2 = 12, z1 = -6, z2 = -1}
-	local tower = {min = {x = 8, y = G, z = -6}, max = {x = 12, y = G + 10, z = -1},
-		direction = {x = 0, z = -1}, tower = true, inset = 2}
-	local _, g2 = tower_wall(tower, nil, fp)
-	air_set(g2, 8, -3, 5, 6); air_set(g2, 9, -3, 5, 6); air_set(g2, 11, -3, 5, 6); air_set(g2, 12, -3, 5, 6)
+	-- The ccw gallery is open from the far side up to its body wall row.
+	air_set(g2, 13, -3, 5, 6)
 end
 
 -- Omission fallback: a missing column anywhere in the 24 keeps the gallery.
 do
-	local fp = {x1 = 8, x2 = 12, z1 = -6, z2 = -1}
-	local tower = {min = {x = 8, y = G, z = -6}, max = {x = 12, y = G + 10, z = -1},
-		direction = {x = 0, z = -1}, tower = true}
-	for _, spot in ipairs({{2, -4}, {7, -2}, {0, -3}}) do
+	local fp = FP
+	local tower = south_tower(1)
+	for _, spot in ipairs({{2, -4}, {7, -2}, {1, -3}}) do
 		local _, g2, _, om = tower_wall(tower, function(pos)
 			return pos.x == spot[1] and pos.z == spot[2] and pos.y == G + 3 end, fp)
 		eq(#om, 1, "the column is omitted")
 		for _, c in pairs(g2) do eq(c.name ~= profile.STAIR, true, "no stairs when a column is missing") end
-		eq(name_at(g2, 8, G + 1, -3), "air", "no L1 doorway without the stairwell")
-		eq(g2[vk(8, G + 1, -3)], nil, "and no change at all there")
-		eq(name_at(g2, 3, G + 1, -3) ~= "air", true, "no tunnel is cut")
-		eq(g2[vk(8, G + 5, -3)] ~= nil and g2[vk(8, G + 5, -3)].name == "air" or spot[1] == 7, true,
+		eq(g2[vk(9, G + 1, -3)], nil, "no L1 doorway without the stairwell")
+		eq(name_at(g2, 4, G + 1, -3) ~= "air", true, "no tunnel is cut")
+		eq(g2[vk(9, G + 5, -3)] ~= nil and g2[vk(9, G + 5, -3)].name == "air" or spot[1] == 7, true,
 			"the L2 doorway stays where the gallery is open")
 	end
 	-- A stairwell that would run into a postern footprint is skipped.
@@ -357,7 +367,7 @@ end
 do
 	local fp = {x1 = -6, x2 = -1, z1 = -6, z2 = -1}
 	local tower = {min = {x = -6, y = G, z = -6}, max = {x = -1, y = G + 10, z = -1},
-		corner = {direction = {x = -1, z = -1}}, tower = true}
+		corner = {direction = {x = -1, z = -1}}, tower = true, inset = {cw = 0, ccw = 0}}
 	local w = features.remaining_wall(walls.plan(roman_plan()), {fp})
 	w.placed_features = {tower}
 	local g2 = build(w)

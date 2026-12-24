@@ -18,7 +18,7 @@ M.SMOOTH = "mcl_core:sandstonesmooth"
 M.SMOOTH2 = "mcl_core:sandstonesmooth2"
 M.BRICK = "mcl_core:brick_block"
 M.STAIR = "mcl_stairs:stair_brick_block"
-M.TORCH = "mcl_torches:torch"
+M.TORCH = "mcl_torches:torch_wall"
 M.NODES = {M.FOUNDATION, M.PLAIN, M.SMOOTH, M.SMOOTH2, M.BRICK, M.STAIR, M.TORCH}
 
 -- Mottling weights, from the TownsWorkshop sample. Tune in #550.
@@ -29,6 +29,8 @@ M.MERLON_PATTERN = {1, 1, 0}
 -- gallery floor is one lower), and the walk on the cap.
 M.L1_STAND, M.L2_STAND, M.WALK_STAND = 1, 5, 8
 M.TORCH_SPACING = 8
+-- Wallmounted param2 of a torch fixed to the wall on the given outer normal.
+local TORCH_PARAM2 = {["1:0"] = 2, ["-1:0"] = 3, ["0:1"] = 4, ["0:-1"] = 5}
 
 local PLINTH = 1
 local BAND = 4
@@ -115,7 +117,7 @@ local function key(x, z) return x .. ":" .. z end
 -- `out`.
 local function context(wall, ground, written, protected)
 	local ctx = {wall = wall, ground = ground, written = written, protected = protected,
-		out = {}, filled = {}, cells = {}, features = {}, roads = {}}
+		out = {}, filled = {}, cells = {}, features = {}, roads = {}, inset = {}}
 	for _, c in ipairs(wall.cells) do
 		if c.depth then ctx.cells[key(c.x, c.z)] = c end
 	end
@@ -144,7 +146,8 @@ local function put(ctx, x, y, z, name, param2, force)
 		return true
 	end
 	if name == "air" and not force then return true end
-	if ctx.protected({x = x, y = y, z = z}) then return false end
+	-- `force` marks a feature's own volume, which was inspected with the feature.
+	if not force and ctx.protected({x = x, y = y, z = z}) then return false end
 	local change = {x = x, y = y, z = z, name = name, param2 = param2 or 0}
 	ctx.out[#ctx.out + 1] = change
 	if name ~= "air" then ctx.written[k] = change end
@@ -218,7 +221,8 @@ local function stairwell_fits(ctx, mid, t, seed)
 			local c = ctx.cells[key(x + r * ctx.m.x, z + r * ctx.m.z)]
 			if not (c and c.depth == r + 1 and not c.corner and c.direction.x == ctx.m.x
 					and c.direction.z == ctx.m.z and built(ctx, c))
-					or ctx.features[key(c.x, c.z)] or ctx.roads[key(c.x, c.z)] then
+					or (ctx.features[key(c.x, c.z)] and not ctx.inset[key(c.x, c.z)])
+					or ctx.roads[key(c.x, c.z)] then
 				return nil
 			end
 		end
@@ -243,14 +247,42 @@ local function stairwell_fits(ctx, mid, t, seed)
 	return plan
 end
 
-local function doorway(ctx, c1, u, depth, bottom)
-	for j = 1, depth do
-		local x, z = c1.x - j * u.x, c1.z - j * u.z
-		for y = ctx.ground + bottom, ctx.ground + bottom + 1 do put(ctx, x, y, z, "air", 0, true) end
+local function doorway(ctx, x, z, bottom)
+	for y = ctx.ground + bottom, ctx.ground + bottom + 1 do put(ctx, x, y, z, "air", 0, true) end
+end
+
+-- The generator owns a feature's inset rows below its roof ring: rewrite the
+-- three wall rows there with the curtain profile (gallery included), whatever
+-- the template left. Rows are cu = edge - j for j = 0 .. n-1 along u.
+local function rewrite_inset(ctx, c0, u, m, n, seed)
+	local g = ctx.ground
+	for j = 1, n do
+		for r = -1, 1 do
+			local x, z = c0.x - j * u.x + r * m.x, c0.z - j * u.z + r * m.z
+			local cell = {x = x, z = z, direction = m, depth = r + 1}
+			local nodes = {}
+			for _, nd in ipairs(M.column(cell, g, g + 1, seed)) do nodes[nd.y] = nd end
+			for y = g + 1, g + M.WALK_STAND do
+				local nd = nodes[y]
+				put(ctx, x, y, z, nd and nd.name or "air", 0, true)
+			end
+			ctx.cells[key(x, z)] = cell
+			ctx.inset[key(x, z)] = true
+		end
 	end
 end
 
 -- Step 3: stairwells and doorways for tower placements.
+--
+-- Placement contract (#549): {min, max, direction or corner = {direction},
+-- tower = true for towers and gates, inset = {cw = n, ccw = n}}. `inset` is
+-- the number of footprint rows, measured along the wall run at each end,
+-- beyond the tower's body wall (1 thick); default 0. With t the clockwise
+-- tangent and e the footprint's last row along t, the body wall row is
+-- b = e - inset.cw * t. Doorways are cut in b (middle row only), stairwell
+-- station k = 1 is b + t, so stations 1 .. inset fall inside the footprint.
+-- The counter-clockwise side is the same with inset.ccw: its L2 doorway is in
+-- the body wall row. Inset rows are rewritten with the curtain profile first.
 local function carve_towers(ctx, placements, seed)
 	for _, p in ipairs(placements or {}) do
 		if p.tower and p.min and p.max then
@@ -262,32 +294,38 @@ local function carve_towers(ctx, placements, seed)
 				local function cm(q) return q.x * m.x + q.z * m.z end
 				local edge = math.max(cu(p.min), cu(p.max))
 				local lo, hi = math.min(cm(p.min), cm(p.max)), math.max(cm(p.min), cm(p.max))
-				local c1
+				-- c0: the first real middle cell beyond the footprint.
+				local c0
 				for _, c in ipairs(ctx.wall.cells) do
 					if c.depth == 1 and not c.corner and c.direction.x == m.x and c.direction.z == m.z
 							and cu(c) == edge + 1 and cm(c) >= lo and cm(c) <= hi then
-						c1 = c
+						c0 = c
 						break
 					end
 				end
-				if c1 and built(ctx, c1) then
-					local thick = p.inset or 1
+				if c0 and built(ctx, c0) then
+					local n = (p.inset and (run.s == 1 and p.inset.cw or p.inset.ccw)) or 0
 					local g = ctx.ground
-					local open = not ctx.filled[key(c1.x, c1.z)]
-						and not ctx.written[vk(c1.x, g + GALLERY_BOTTOM, c1.z)]
-					if open then doorway(ctx, c1, u, thick, M.L2_STAND) end
-					if run.s == 1 then
-						ctx.m = m
-						local plan = stairwell_fits(ctx, c1, t, seed)
-						if plan then
-							local p2 = FACEDIR[t.x .. ":" .. t.z]
-							for _, v in ipairs(plan) do
-								local x, y, z, op = v[1], v[2], v[3], v[4]
-								if op == "s" then put(ctx, x, y, z, M.STAIR, p2)
-								elseif op == "f" then put(ctx, x, y, z, M.mottle(seed, x, y, z))
-								else put(ctx, x, y, z, "air", 0) end
+					local open = not ctx.filled[key(c0.x, c0.z)]
+						and not ctx.written[vk(c0.x, g + GALLERY_BOTTOM, c0.z)]
+					rewrite_inset(ctx, c0, u, m, n, seed)
+					if open then
+						local bx, bz = c0.x - (n + 1) * u.x, c0.z - (n + 1) * u.z
+						doorway(ctx, bx, bz, M.L2_STAND)
+						if run.s == 1 then
+							ctx.m = m
+							local mid = {x = c0.x - n * u.x, z = c0.z - n * u.z}
+							local plan = stairwell_fits(ctx, mid, t, seed)
+							if plan then
+								local p2 = FACEDIR[t.x .. ":" .. t.z]
+								for _, v in ipairs(plan) do
+									local x, y, z, op = v[1], v[2], v[3], v[4]
+									if op == "s" then put(ctx, x, y, z, M.STAIR, p2)
+									elseif op == "f" then put(ctx, x, y, z, M.mottle(seed, x, y, z))
+									else put(ctx, x, y, z, "air", 0) end
+								end
+								doorway(ctx, bx, bz, M.L1_STAND)
 							end
-							doorway(ctx, c1, u, thick, M.L1_STAND)
 						end
 					end
 				end
@@ -296,23 +334,25 @@ local function carve_towers(ctx, placements, seed)
 	end
 end
 
--- Step 4: a torch on the gallery floor every TORCH_SPACING along straight runs.
+-- Step 4: a wall torch at g+6 in the middle row every TORCH_SPACING along
+-- straight runs, fixed to the outer row.
 local function torches(ctx)
 	local g = ctx.ground
 	for _, c in ipairs(ctx.wall.cells) do
 		if c.depth == 1 and not c.corner and built(ctx, c) then
-			local along = c.direction.x ~= 0 and c.z or c.x
-			local floor = ctx.written[vk(c.x, g + BAND, c.z)]
-			if along % M.TORCH_SPACING == 0 and floor and floor.name == M.BRICK
-					and not ctx.written[vk(c.x, g + GALLERY_BOTTOM, c.z)] then
-				put(ctx, c.x, g + GALLERY_BOTTOM, c.z, M.TORCH, 1)
+			local d = c.direction
+			local along = d.x ~= 0 and c.z or c.x
+			local outer = ctx.cells[key(c.x + d.x, c.z + d.z)]
+			if along % M.TORCH_SPACING == 0 and built(ctx, outer)
+					and not ctx.written[vk(c.x, g + GALLERY_TOP, c.z)] then
+				put(ctx, c.x, g + GALLERY_TOP, c.z, M.TORCH, TORCH_PARAM2[d.x .. ":" .. d.z])
 			end
 		end
 	end
 end
 
 -- Stairwells and doorways for tower placements ({min, max, direction or
--- corner = {direction}, tower = true, inset}), on their own. `written` maps
+-- corner = {direction}, tower = true, inset = {cw, ccw}}), on their own. `written` maps
 -- voxel keys to the wall's non-air changes; returns new changes and edits
 -- written changes in place.
 function M.carve(wall, placements, ground, written, protected)
