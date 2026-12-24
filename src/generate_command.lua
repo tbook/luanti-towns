@@ -1020,12 +1020,19 @@ local function build(result, done, automatic_context)
 				else
 					-- Read overwritten cathedral/castle nodes before the tower writes them.
 					local overwritten = feature_api.overwritten_nodes(feature, feature_region, detail)
+					local strip_changes = {}
 					local foundation_ok, foundation_error = pcall(function()
 						for _, p in ipairs(feature_clearance or {}) do feature_region.set(p.x, p.y, p.z, p.name, p.param2) end
 						for _, p in ipairs(detail) do feature_region.set(p.x, p.y, p.z, style.foundation, 0) end
 						for _, c in ipairs(approach_changes or {}) do feature_region.set(c.x, c.y, c.z, c.name, c.param2) end
+						-- Roman strip between the street end and a postern door.
+						if feature.strip and #feature.strip > 0 then
+							strip_changes = towns.roman_wall_features.strip_changes(feature, result.ground_y,
+								feature_region, env.node_info, function(pos) return protection_check(automatic_context, pos) end)
+							for _, c in ipairs(strip_changes) do feature_region.set(c.x, c.y, c.z, c.name, c.param2) end
+						end
 						if #detail > 0 or (feature_clearance and #feature_clearance > 0)
-								or (approach_changes and #approach_changes > 0) then feature_region.commit() end
+								or (approach_changes and #approach_changes > 0) or #strip_changes > 0 then feature_region.commit() end
 					end)
 					if not foundation_ok then
 						return fail_writer("tower foundation failed: " .. tostring(foundation_error), nil,
@@ -1035,6 +1042,7 @@ local function build(result, done, automatic_context)
 						local metadata_ok, metadata_err = pcall(walls.clear_metadata, core, feature_clearance)
 						if not metadata_ok then warning(summary, "wall feature clearance metadata cleanup failed: " .. tostring(metadata_err)) end
 					end
+					if #strip_changes > 0 then pcall(walls.clear_metadata, core, strip_changes) end
 					if approach_changes and #approach_changes > 0 then
 						local road_metadata_ok, road_metadata_err = pcall(walls.clear_metadata, core, approach_changes)
 						if not road_metadata_ok then warning(summary, "wall approach metadata cleanup failed: " .. tostring(road_metadata_err)) end

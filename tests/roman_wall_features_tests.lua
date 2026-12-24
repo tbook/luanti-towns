@@ -11,6 +11,7 @@ local roman = dofile("src/roman_wall_features.lua")
 local profile = dofile("src/roman_wall_profile.lua")
 
 local G = 10
+local BASE = walls.STYLES.roman.inner_offset -- distance of the inner wall row (3)
 local SEED = 5
 local function vk(x, y, z) return x .. ":" .. y .. ":" .. z end
 local function node_info(name)
@@ -109,7 +110,7 @@ for _, c in ipairs(list) do
 			elseif c.rotation == 270 then x, z = size.z - 1 - lz, lx end
 			return c.min.x + x, c.min.z + z
 		end
-		for _, row in ipairs({{w.inner, 2}, {w.middle, 3}, {w.outer, 4}}) do
+		for _, row in ipairs({{w.inner, BASE}, {w.middle, BASE + 1}, {w.outer, BASE + 2}}) do
 			local x, z = world(0, row[1])
 			eq(edge_distance(c, x, z), row[2], c.asset .. " wall row " .. row[1] .. " sits at distance " .. row[2])
 		end
@@ -175,16 +176,38 @@ for _, c in ipairs(selected) do
 	eq(ok, true, ("%s at (%d,%d) inspects on flat ground: %s"):format(c.asset, c.min.x, c.min.z, tostring(detail)))
 end
 
--- Ordinary building blocks reach the boundary's first two rows in a few places.
--- Towers, corners and posterns keep clear of every block; only a gate's wide
--- footprint may touch one (a building standing there rejects the gate at
--- placement and the exit is graded instead).
+-- With the wall rows at distances 3..5 no footprint reaches the town's edge
+-- rows except a corner tower's innermost row, so nothing overlaps a block, a
+-- site or (apart from its own exit street) a street.
 for _, c in ipairs(list) do
 	for _, b in ipairs(plan.blocks) do
-		if overlap(rect_of(c), b.rect) then
-			eq(c.asset:find("gatehouse", 1, true) ~= nil, true,
-				c.asset .. " at (" .. c.min.x .. "," .. c.min.z .. ") overlaps block " .. b.name)
+		eq(overlap(rect_of(c), b.rect), false, c.asset .. " at (" .. c.min.x .. "," .. c.min.z .. ") clear of block " .. b.name)
+	end
+	for _, st in ipairs(plan.streets) do
+		if st.id ~= c.street then
+			eq(overlap(rect_of(c), st.rect), false, c.asset .. " at (" .. c.min.x .. "," .. c.min.z .. ") clear of street " .. st.name)
 		end
+	end
+	-- Inside the town rectangle only the corner towers' inner edge row.
+	local inside = overlap(rect_of(c), R) and not (c.corner ~= nil)
+	eq(inside, false, c.asset .. " at (" .. c.min.x .. "," .. c.min.z .. ") stays outside the town")
+end
+
+-- The strip before a postern door is paved across the passage.
+for _, c in ipairs(list) do
+	if c.postern then
+		eq(#c.strip, 2 * (BASE - 1), "postern strip: passage width times strip depth")
+		for _, p in ipairs(c.strip) do
+			local d = edge_distance(c, p.x, p.z)
+			eq(d >= 1 and d <= BASE - 1, true, "strip cell lies between the street end and the postern")
+			eq(p.material, "mcl_core:gravel", "strip uses the street material")
+		end
+		local changes = roman.strip_changes(c, G, {get = flat}, node_info, never)
+		local paved = 0
+		for _, ch in ipairs(changes) do if ch.y == G and ch.name == "mcl_core:gravel" then paved = paved + 1 end end
+		eq(paved, #c.strip, "every strip cell is paved at ground level")
+	elseif c.tower then
+		eq(c.strip == nil or #c.strip == 0, true, "gates and towers need no strip")
 	end
 end
 
@@ -206,7 +229,7 @@ local function stairwell(c)
 	local edge = m.x > 0 and R.x2 or m.x < 0 and -R.x1 or m.z > 0 and R.z2 or -R.z1
 	local cells = {}
 	for k = 1, profile.STAIRWELL_LENGTH do
-		for dist = 2, 4 do
+		for dist = BASE, BASE + 2 do
 			local s = b + k
 			local x = m.x * (edge + dist) + t.x * s
 			local z = m.z * (edge + dist) + t.z * s
@@ -265,8 +288,8 @@ do
 	-- Gallery over a postern is rewritten, not left to the template.
 	for _, c in ipairs(selected) do
 		if c.postern then
-			local mx = c.direction.x ~= 0 and (c.direction.x > 0 and R.x2 + 3 or R.x1 - 3) or nil
-			local mz = c.direction.z ~= 0 and (c.direction.z > 0 and R.z2 + 3 or R.z1 - 3) or nil
+			local mx = c.direction.x ~= 0 and (c.direction.x > 0 and R.x2 + BASE + 1 or R.x1 - BASE - 1) or nil
+			local mz = c.direction.z ~= 0 and (c.direction.z > 0 and R.z2 + BASE + 1 or R.z1 - BASE - 1) or nil
 			local x = mx or math.floor((c.min.x + c.max.x) / 2)
 			local z = mz or math.floor((c.min.z + c.max.z) / 2)
 			eq(grid[vk(x, G + 7, z)] ~= nil, true, "the cap runs over the postern")
@@ -315,9 +338,9 @@ do
 	local d = tower.direction
 	local edge = d.x > 0 and R.x2 or d.x < 0 and -R.x1 or d.z > 0 and R.z2 or -R.z1
 	for s = tower.min[d.x ~= 0 and "z" or "x"], tower.max[d.x ~= 0 and "z" or "x"] do
-		local mx = d.x ~= 0 and d.x * (edge + 3) or s
-		local mz = d.x ~= 0 and s or d.z * (edge + 3)
-		local sx, sz = d.x ~= 0 and d.x * (edge + 4) or s, d.x ~= 0 and s or d.z * (edge + 4)
+		local mx = d.x ~= 0 and d.x * (edge + BASE + 1) or s
+		local mz = d.x ~= 0 and s or d.z * (edge + BASE + 1)
+		local sx, sz = d.x ~= 0 and d.x * (edge + BASE + 2) or s, d.x ~= 0 and s or d.z * (edge + BASE + 2)
 		eq(grid[vk(mx, G + 5, mz)], nil, "gallery stays open where the tower would stand")
 		eq(grid[vk(sx, G + 7, sz)] ~= nil, true, "plain curtain stands where the tower would")
 	end
@@ -325,6 +348,33 @@ end
 
 -- Style rules the wiring depends on.
 eq(walls.outer_reach("medieval"), 6, "medieval wall reach is the placement margin")
-eq(walls.outer_reach("roman"), 9, "Roman wall reach is the outer row plus the apron")
+eq(walls.outer_reach("roman"), 10, "Roman wall reach is the outer row plus the apron")
 eq(walls.selected(plan), true, "a walled Roman plan selects walls")
 eq(walls.selected(plan, false), false, "walls=off removes them")
+
+-- The double gatehouse with a two-node pier (20 long, passages 7..8 and 11..12)
+-- fills the six-node cardo exactly, and nothing else needs to change.
+do
+	local entries = {}
+	for k, v in pairs(catalog.entries) do entries[k] = v end
+	local wide = {}
+	for k, v in pairs(catalog.entries.roman_wall_gatehouse_double) do wide[k] = v end
+	wide.size = {x = 20, y = wide.size.y, z = wide.size.z}
+	wide.wall = {}
+	for k, v in pairs(catalog.entries.roman_wall_gatehouse_double.wall) do wide.wall[k] = v end
+	wide.wall.passages = {{min = 7, max = 8}, {min = 11, max = 12}}
+	entries.roman_wall_gatehouse_double = wide
+	local wl = roman.candidates(plan, wall, G, entries, walls)
+	eq(#wl >= #list - 2, true, "the wider gate keeps the other features")
+	for _, c in ipairs(wl) do
+		if c.asset == "roman_wall_gatehouse_double" then
+			eq(c.max.x - c.min.x + 1, 20, "the wide gate is 20 long")
+			-- Passages 7..8 and 11..12 span 6 nodes: on the north gate (clockwise
+			-- toward +x) index 7 is at x = min.x + 7 and index 12 at min.x + 12.
+			if c.side == "north" then
+				eq(c.min.x + 7, -3, "the wide gate's first passage starts at the cardo's west edge")
+				eq(c.min.x + 12, 2, "and its last passage ends at the cardo's east edge")
+			end
+		end
+	end
+end

@@ -169,13 +169,13 @@ eq(failed_why:find("unloaded", 1, true) ~= nil, true, "the query reason is repor
 env = assert(ab.new(providers()))
 eq(env.stage_reach.urban_build, 8, "urban build reach is the cut/fill margin")
 eq(env.stage_reach.city_margins, 48 + S, "city margins reach is radius+tree margin plus slack")
-eq(env.stage_reach.walls, 4 + 5, "walls reach is the Roman outer row (4) plus clearance, the widest style")
+eq(env.stage_reach.walls, 5 + 5, "walls reach is the Roman outer row (5) plus clearance, the widest style")
 -- Approach reach is the gate pier reach (18) plus its 3-node water margin (#511).
 eq(env.stage_reach.wall_approaches, 1 + 6 + 18 + 3, "wall approaches: wall line + 6 + approach 18 + side 3")
 eq(env.stage_reach.outside_roads, 1 + 18 + 3, "outside roads: wall line + approach 18 + side 3")
 eq(env.stage_reach.wall_features, 1 + 16 + 2 + 18 + 3, "features: wall line + largest feature + door + approach + side")
--- The widest Roman feature stands at distances 0..7 (the 8-deep gatehouse); its road starts at 8.
-eq(env.stage_reach.roman_walls, 8 + 18 + 3, "Roman walls: farthest feature road start + approach + side")
+-- The widest Roman feature stands at distances 0..7 (the 8-deep gatehouse); its road starts at 9.
+eq(env.stage_reach.roman_walls, 9 + 18 + 3, "Roman walls: farthest feature road start + approach + side")
 eq(env.outskirts_reach.x_neg, 10 + S, "outskirts terrain reach on -x")
 eq(env.outskirts_reach.y_max, 60 + S, "outskirts terrain reach upward")
 eq(env.outskirts_reach.y_min, -60 - S, "outskirts terrain reach downward")
@@ -321,13 +321,13 @@ for _, seed in ipairs({20260101, 7, -123456}) do
 			eq(fe.stages.roman_walls, nil, "the provisional roman_walls stage is gone")
 			eq(fe.stages.walls ~= nil, forced, "wall stage iff walled (" .. seed .. ")")
 			if forced then
-				-- The real wall: three rows out to 4 plus the 5-node apron (9), and a
+				-- The real wall: three rows out to 5 plus the 5-node apron (10), and a
 				-- gate or postern's footprint, apron and outside road beyond it.
 				local w, b = fe.stages.walls.box, f.bounds
-				eq(w.min.x, b.x1 - 9, "wall stage reaches the apron on -x")
-				eq(w.max.x, b.x2 + 9, "wall stage reaches the apron on +x")
-				eq(w.min.z, b.z1 - 9, "wall stage reaches the apron on -z")
-				eq(w.max.z, b.z2 + 9, "wall stage reaches the apron on +z")
+				eq(w.min.x, b.x1 - 10, "wall stage reaches the apron on -x")
+				eq(w.max.x, b.x2 + 10, "wall stage reaches the apron on +x")
+				eq(w.min.z, b.z1 - 10, "wall stage reaches the apron on -z")
+				eq(w.max.z, b.z2 + 10, "wall stage reaches the apron on +z")
 				local feature_stages = 0
 				for name, stage in pairs(fe.stages) do
 					if name:match("^wall_features") then feature_stages = feature_stages + 1 end

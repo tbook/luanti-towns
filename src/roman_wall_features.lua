@@ -13,7 +13,7 @@
 -- Frames. Each side of the boundary rectangle has an outward normal n and the
 -- clockwise tangent t = {n.z, -n.x} (the right-hand side facing the wall from
 -- inside). `s` is the position along t and `d` the distance beyond the town
--- rectangle (0 is its edge row), so the wall rows are d = 2 .. 4. Assets are
+-- rectangle (0 is its edge row), so the wall rows are d = 3 .. 5. Assets are
 -- exported with their own outward normal (+x for towers and posterns, +z for
 -- gatehouses, `diagonal` for the corner); rotating that onto the side's normal
 -- gives the rotation, and the clockwise end of a run is the end toward +s.
@@ -212,6 +212,19 @@ local function exit_candidate(spec, kind, plan, wall, entries, ground, frames, w
 	c.reserve_rect = r
 	-- The exits themselves lie one node outside a postern's footprint (the first
 	-- strip beyond the town); the wall inspector must see them as covered too.
+	-- Strip between the street's end (distance 0) and a footprint that starts
+	-- farther out (a postern): pave it across each passage with the street's
+	-- material, so no natural gap lies before a door.
+	c.strip = {}
+	local s0 = g.sigma > 0 and c.s_lo or c.s_hi
+	for _, p in ipairs(g.w.passages or {}) do
+		for idx = p.min, p.max do
+			for dist = 1, g.d_lo - 1 do
+				local x, z = to_world(f, s0 + g.sigma * idx, dist)
+				c.strip[#c.strip + 1] = {x = x, z = z, material = first.material}
+			end
+		end
+	end
 	c.mask_rects = {}
 	for _, o in ipairs(openings) do c.mask_rects[#c.mask_rects + 1] = {x1 = o.x, z1 = o.z, x2 = o.x, z2 = o.z} end
 	return c, f, g
@@ -235,7 +248,7 @@ function M.candidates(plan, wall, ground, entries, walls, log)
 	-- Per side: the fixed footprints along s, with the stairwell each carries.
 	local items = {north = {}, east = {}, south = {}, west = {}}
 	local function add_item(f, c, lo, hi, stair)
-		local item = {lo = lo, hi = hi, stair = stair}
+		local item = {lo = lo, hi = hi, stair = stair, anchor = c.postern ~= true}
 		if stair then item.b = hi - (c.inset and c.inset.cw or 0) end
 		table.insert(items[f.name], item)
 	end
@@ -280,39 +293,40 @@ function M.candidates(plan, wall, ground, entries, walls, log)
 
 	-- Inline towers, fitted between the fixed features of each side.
 	local tower_geo = asset_geometry(entries[layout.tower], style)
-	local blockers = {}
-	for _, s in ipairs(plan.streets or {}) do blockers[#blockers + 1] = s.rect end
-	for _, s in pairs(plan.sites or {}) do if s.rect then blockers[#blockers + 1] = s.rect end end
-	for _, b in ipairs(plan.blocks or {}) do blockers[#blockers + 1] = b.rect end
 	local spacing = layout.tower_spacing or 36
 	if tower_geo then
 		for _, f in ipairs(frames) do
 			local list = items[f.name]
 			table.sort(list, function(a, b) return a.lo < b.lo end)
+			local anchors = {}
+			for _, item in ipairs(list) do if item.anchor then anchors[#anchors + 1] = item end end
 			local half = math.floor((tower_geo.run - 1) / 2)
-			for i = 1, #list - 1 do
-				local first, last = list[i], list[i + 1]
+			-- A tower may stand where it overlaps nothing on its side, and where
+			-- no stairwell (its own or a neighbour's) runs into another feature.
+			local function fits(lo, hi, b)
+				for _, o in ipairs(list) do
+					if lo <= o.hi + M.GAP and o.lo <= hi + M.GAP then return false end
+					if o.hi < lo then
+						if o.stair and lo < o.b + M.STAIRWELL_LENGTH + 1 + M.GAP then return false end
+					elseif o.lo < b + M.STAIRWELL_LENGTH + 1 + M.GAP then
+						return false
+					end
+				end
+				return true
+			end
+			for i = 1, #anchors - 1 do
+				local first, last = anchors[i], anchors[i + 1]
 				local c_first, c_last = (first.lo + first.hi) / 2, (last.lo + last.hi) / 2
 				local count = math.max(0, round((c_last - c_first) / spacing) - 1)
-				local prev = first
 				for m = 1, count do
 					local ideal = round(c_first + (c_last - c_first) * m / (count + 1))
-					local floor_s = (prev.stair and prev.b + M.STAIRWELL_LENGTH or prev.hi) + 1 + M.GAP
 					for _, slide in ipairs(M.slides()) do
 						local c = place_run(layout.tower, tower_geo, f, ideal + slide - half, ground)
 						c.tower = true
 						local b = c.s_hi - c.inset.cw
-						local free = c.s_lo >= floor_s
-							and last.lo >= b + M.STAIRWELL_LENGTH + 1 + M.GAP
-						if free then
-							local fp = {x1 = c.min.x, z1 = c.min.z, x2 = c.max.x, z2 = c.max.z}
-							for _, r in ipairs(blockers) do
-								if overlap(fp, r) then free = false; break end
-							end
-						end
-						if free then
+						if fits(c.s_lo, c.s_hi, b) then
 							towers[#towers + 1] = c
-							prev = {lo = c.s_lo, hi = c.s_hi, stair = true, b = b}
+							list[#list + 1] = {lo = c.s_lo, hi = c.s_hi, stair = true, b = b}
 							break
 						end
 					end
@@ -328,6 +342,33 @@ function M.candidates(plan, wall, ground, entries, walls, log)
 		for _, c in ipairs(list) do out[#out + 1] = c end
 	end
 	for _, c in ipairs(out) do c.s_lo, c.s_hi = nil, nil end
+	return out
+end
+
+-- Pave changes for a feature's strip, on the finished ground. A node that is
+-- protected is left alone; anything standing on the strip is cleared.
+function M.strip_changes(feature, ground, region, node_info, protected)
+	local out = {}
+	for _, p in ipairs(feature.strip or {}) do
+		if not protected({x = p.x, y = ground, z = p.z}) and p.material then
+			local below = ground - 1
+			while below > ground - 8 do
+				local name = region.get(p.x, below, p.z)
+				local info = node_info(name)
+				if name ~= "air" and name ~= "ignore" and not (info and not info.walkable) then break end
+				if name == "ignore" or protected({x = p.x, y = below, z = p.z}) then break end
+				out[#out + 1] = {x = p.x, y = below, z = p.z, name = p.material, param2 = 0}
+				below = below - 1
+			end
+			out[#out + 1] = {x = p.x, y = ground, z = p.z, name = p.material, param2 = 0}
+			for y = ground + 1, ground + 2 do
+				local name = region.get(p.x, y, p.z)
+				if name ~= "air" and name ~= "ignore" and not protected({x = p.x, y = y, z = p.z}) then
+					out[#out + 1] = {x = p.x, y = y, z = p.z, name = "air", param2 = 0, clearance = true}
+				end
+			end
+		end
+	end
 	return out
 end
 
