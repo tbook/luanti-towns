@@ -536,6 +536,31 @@ absent from `buildings.json`. Its manifest record carries `derived_from`, which
 entry. Generation places it only where the full postern's stair column does not
 fit; the exit `source` stays `wall_postern`.
 
+## Roman wall assets (#548)
+
+Five Roman wall samples from TownsWorkshop (`roman_wall_corner`,
+`roman_wall_tower`, `roman_wall_postern`, `roman_wall_gatehouse`,
+`roman_wall_gatehouse_double`). Each capture is the feature's footprint
+(`clip_to_capture`); the generator builds the curtain up to that edge, so no
+wall stubs outside the footprint are captured. The rotation keeps the medieval
+convention of the same kind of asset: towers and posterns are rotation 0
+(town side is canonical -X); gatehouses are rotation 270 (town side is -Z, as in
+`wall_gatehouse`). Each entry's `wall` object records the inner, middle and
+outer row indices along `axis`, and the passages (`passages`, two nodes wide,
+along `passage_axis`). Canonical heights: foundation y=0, finished ground g at
+y=1, L2 floor g+4 at y=5, cap g+7 at y=8, walk g+8 at y=9. Re-export one with
+`--only roman_wall_tower` and check it with `lua5.1 tests/run.lua`
+(`tests/roman_wall_assets_tests.lua`).
+
+Sample problems found while exporting, for TownsWorkshop (not fixed here):
+- The corner tower has wall stubs on one side only (the south run and a
+  west stub; no north run). The capture excludes the stub, so the export is
+  footprint-only. Its entrance is an interior node (312,9,189), since the
+  sample has no doorway.
+- The postern still has its stair: a stair and open shaft in the middle row
+  at z 203–205 (g+4 to g+7), with a hole in the g+4 band at z 205.
+- The double gatehouse's pier is one node wide (z 263), not two.
+
 ## Exporting into another mod
 
 The exporter can write a building into another mod's folder, so that mod
