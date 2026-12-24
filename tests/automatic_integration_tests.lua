@@ -32,8 +32,9 @@ local function fixture(mode)
 	local lock = {acquire = function() if locked then return nil end; locked = {}; return locked end,
 		release = function(t) if t == locked then locked = nil end end}
 	f.locked = function() return locked ~= nil end
-	local env = {plan_envelope = function()
-		if mode == "envelope" then return nil, "bad envelope", "envelope_failed" end
+	local env = {plan_envelope = function(st)
+		f.state = st
+		if mode == "envelope" or mode == "roman_walled" then return nil, "bad envelope", "envelope_failed" end
 		return {read = box, write = box, chunks = mode == "cap" and 257 or 1,
 		snapshot_voxels = 512000, stages = {urban = {kind = "write", box = box}}} end}
 	local search = {WET_DEFAULTS = {}, AUTOMATIC_DEFAULTS = {max_range = 20, max_water_depth = 10,
@@ -50,13 +51,15 @@ local function fixture(mode)
 				{rejections = {too_deep_water = 1}, examples = {too_deep_water = "water at (12,20) deeper than 10 nodes"}}) end
 			io.emerge(box.min, box.max, function(ok)
 				if not ok then return done(nil, "failed") end
-				done({plan = {}, ground_y = 64, build_bounds = box})
+				done({plan = mode == "roman_walled" and f.roman_plan or {}, ground_y = 64, build_bounds = box})
 			end)
 		end}
 	local towns = {modpath = ".", auto_environment = env, auto_village_guard = guard,
 		auto_records = {is_enabled = function() return true end, lookup = function() end,
 			begin = function() f.begins = f.begins + 1 end}, generation_lock = lock,
-		catalog = {entries = {}}, site_search = search}
+		catalog = {entries = mode == "roman_walled" and real_dofile("src/catalog.lua").entries or {}},
+		medieval_walls = real_dofile("src/medieval_walls.lua"),
+		roman_wall_features = real_dofile("src/roman_wall_features.lua"), site_search = search}
 	local bounds = {PLAN_EXTENT = {x1 = 0, z1 = 0, x2 = 0, z2 = 0}, CHUNK_ORIGIN = -32, CHUNKSIZE = 80,
 		CAPS = {MAX_REQUEST_CHUNKS = 256, MAX_SNAPSHOT_VOXELS = 256 * 512000}}
 	local env_lua = setmetatable({dofile = function(path)
@@ -130,6 +133,22 @@ for _, mode in ipairs({"missing_center", "inspection", "envelope", "cap", "fresh
 	local after = 0
 	for _, r in ipairs(f.reports) do if r.id == "A" then after = after + 1 end end
 	eq(after, 1, mode .. " ignores late completions and watchdogs")
+end
+
+-- A walled Roman town (#549) is handed to the envelope with its wall and the
+-- listed features, as a medieval one is with its candidates.
+do
+	local f = fixture("roman_walled")
+	f.roman_plan = assert(real_dofile("src/roman_planner.lua").plan({x = 0, z = 0}, 5, nil, 9, true))
+	f.emit(min, max, 64)
+	f.start()
+	f.complete(true)
+	local st = f.state
+	eq(st ~= nil and st.wall ~= nil and st.wall.style == "roman", true, "a walled Roman town supplies its wall to the envelope")
+	local expected = real_dofile("src/roman_wall_features.lua").candidates(f.roman_plan, st.wall, 64,
+		real_dofile("src/catalog.lua").entries, real_dofile("src/medieval_walls.lua"))
+	eq(st ~= nil and #st.wall_features, #expected, "and its listed wall features")
+	eq(#expected > 10, true, "the list is not empty")
 end
 
 local function activated(f)

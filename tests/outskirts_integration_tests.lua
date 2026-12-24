@@ -586,6 +586,107 @@ do
 	towns.builder.core_env = previous_env
 end
 
+-- A walled Roman town (#549) goes through the same writer: it passes the
+-- margin check (the Roman apron reaches 9, past PROTECT_MARGIN), builds no
+-- medieval feature candidates, places its listed features, counts its own wall
+-- nodes and keeps outskirts off the apron bands.
+do
+	local walls = dofile("src/medieval_walls.lua")
+	local features = dofile("src/medieval_wall_features.lua")
+	local roman_features = dofile("src/roman_wall_features.lua")
+	local roman_plan = assert(dofile("src/roman_planner.lua").plan({x = 0, z = 0}, 5, nil, 9, true))
+	local previous = {walls = towns.medieval_walls, features = towns.medieval_wall_features,
+		roman = towns.roman_wall_features, geometry = towns.geometry,
+		check_outskirts = towns.preflight.check_outskirts, core_env = towns.builder.core_env,
+		site_env = towns.site_search.core_env}
+	local medieval_searches = 0
+	local real_candidates = features.candidates
+	features.candidates = function(...) medieval_searches = medieval_searches + 1; return real_candidates(...) end
+	towns.medieval_walls, towns.medieval_wall_features = walls, features
+	towns.roman_wall_features = roman_features
+	towns.geometry = dofile("src/geometry.lua")
+	core.is_protected = function() return false end
+	for _, node in ipairs(walls.STYLES.roman.nodes) do defs[node] = {walkable = true} end
+	core.read_schematic = function(path)
+		for id, entry in pairs(catalog.entries) do
+			if path:find(id .. ".mts", 1, true) then return {size = entry.size} end
+		end
+		return {size = {x = 1, y = 1, z = 1}}
+	end
+	towns.schematic.validate = function() return true end
+	margin_mode, rural_search_mode = "success", "success"
+	local placed_ids = {}
+	towns.site_search.core_env = function() return {emerge = function(_, _, done) done(true) end,
+		after = function() end} end
+	towns.builder.core_env = function(...)
+		local env = previous.core_env(...)
+		env.open_region = function() return {get = function(_, y) return y <= 10 and "mcl_core:stone" or "air" end,
+			set = function() end, commit = function() end} end
+		local original = env.place_structure
+		env.place_structure = function(st, entry)
+			if st.kind == "wall_feature" then placed_ids[st.id] = (placed_ids[st.id] or 0) + 1; return true end
+			return original(st, entry)
+		end
+		env.setup_nodes = function() return {failed = {}, unregistered = {}} end
+		return env
+	end
+	local footprints
+	towns.preflight.check_outskirts = function(out_, env_, opts, ...)
+		footprints = opts.feature_footprints
+		return previous.check_outskirts(out_, env_, opts, ...)
+	end
+	local roman_result = {plan = roman_plan, ground_y = 10, build_bounds = result.build_bounds,
+		build_volume = result.build_volume, player_pos = result.player_pos}
+	stage_order = {}
+	local summary, message
+	towns.populated.build(roman_result, function(s, m) summary, message = s, m end)
+	eq(summary ~= nil, true, "a walled Roman plan builds: " .. tostring(message))
+	eq(medieval_searches, 0, "no medieval wall feature candidates are searched for a Roman wall")
+	eq(#roman_result.wall.cells > 0 and roman_result.wall.style == "roman", true, "the Roman wall is planned")
+	local list = roman_features.candidates(roman_plan, roman_result.wall, 10, catalog.entries, walls)
+	eq(#roman_result.wall_features, #list, "every listed feature is selected on open ground")
+	local total = 0
+	for _, n in pairs(placed_ids) do total = total + n end
+	eq(total, #list, "every listed feature is placed")
+	eq(placed_ids.roman_wall_gatehouse_double, 2, "both double gatehouses are placed")
+	eq(placed_ids.roman_wall_postern, 3, "all three posterns are placed")
+	eq(placed_ids.roman_wall_corner, 4, "all four corner towers are placed")
+	eq(summary.wall.placed > 0, true, "Roman wall nodes are counted")
+	eq(#summary.wall.features, #list, "the report counts the placed features")
+	-- Every apron band beyond the placement margin is kept off outskirts.
+	local b, margin = roman_plan.bounds, outskirts.CONSTANTS.PROTECT_MARGIN
+	local function covered(x, z)
+		for _, r in ipairs(footprints or {}) do
+			if x >= r.x1 and x <= r.x2 and z >= r.z1 and z <= r.z2 then return true end
+		end
+		return false
+	end
+	local reach = walls.outer_reach("roman")
+	for _, p in ipairs({{b.x1 - reach, 0}, {b.x1 - margin - 1, 20}, {b.x2 + reach, -30}, {b.x2 + margin + 1, 40},
+			{0, b.z1 - reach}, {-50, b.z1 - margin - 1}, {0, b.z2 + reach}, {60, b.z2 + margin + 1}}) do
+		eq(covered(p[1], p[2]), true, ("apron band node (%d,%d) is reserved from outskirts"):format(p[1], p[2]))
+	end
+	eq(covered(b.x1 - margin, 0) and covered(b.x1 - margin, 20), false, "nodes inside the margin are not duplicated into the bands")
+
+	-- A Roman wall that exceeded a style-blind margin is refused only when it
+	-- really does: shrink the allowed bounds under the wall reach.
+	local tight = {}
+	for k, v in pairs(roman_plan) do tight[k] = v end
+	tight.bounds = {x1 = b.x1 + 4, z1 = b.z1, x2 = b.x2, z2 = b.z2}
+	local refused_summary, refused_message
+	towns.populated.build({plan = tight, ground_y = 10, build_bounds = result.build_bounds,
+		build_volume = result.build_volume, player_pos = result.player_pos},
+		function(s, m) refused_summary, refused_message = s, m end)
+	eq(refused_summary, nil, "a wall past the style's own reach is refused")
+	eq(refused_message, "Wall clearance exceeds the town boundary margin", "refusal names the margin")
+
+	towns.medieval_walls, towns.medieval_wall_features = previous.walls, previous.features
+	towns.roman_wall_features, towns.geometry = previous.roman, previous.geometry
+	towns.preflight.check_outskirts, towns.builder.core_env = previous.check_outskirts, previous.core_env
+	towns.site_search.core_env = previous.site_env
+	features.candidates = real_candidates
+end
+
 -- An inline tower is inspected in full before force placement. Protected or
 -- obstructed placement keeps the corresponding ordinary wall columns.
 do

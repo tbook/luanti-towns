@@ -19,6 +19,7 @@ towns.town_roads = dofile(modpath .. "/src/town_roads.lua")
 towns.town_exits = dofile(modpath .. "/src/town_exits.lua")
 towns.medieval_walls = dofile(modpath .. "/src/medieval_walls.lua")
 towns.medieval_wall_features = dofile(modpath .. "/src/medieval_wall_features.lua")
+towns.roman_wall_features = dofile(modpath .. "/src/roman_wall_features.lua")
 
 -- Read-only nearby site search and terrain inspection (no world writes).
 towns.site_search = dofile(modpath .. "/src/site_search.lua")(towns.placement, towns.planner)

@@ -76,8 +76,8 @@
 --   wall_approaches  write: approach_bounds of each bare wall crossing.
 --   wall_features    write: feature clearance, foundation (foundation_depth below) and
 --                    outside approach of each placed feature.
---   roman_walls      write: a walled Roman town (plan.walled, #546): plan bounds grown by the wall-feature
---                    reach (provisional until the Roman wall exists, TODO #549).
+--   (A walled Roman town, #549, supplies st.wall and st.wall_features like a medieval one, so the walls,
+--   wall_approaches and wall_features stages cover its three-row wall, towers, gates and posterns.)
 --   outside_roads    write: approach_bounds of each road exit of an unwalled town (#357).
 --   outskirts        write: plot band (outer_band_far) grown by the terrain reach of every
 --                    rural asset in every rotation (volume.terrain, measured at new()).
@@ -263,6 +263,7 @@ function M.default_config()
 		ramp_max = roads.APPROACH_LENGTH,   -- ramp or gate pier reach (#511)
 		approach_side = roads.PIER_SIDE,   -- pier water margin beside a road
 		wall_line_offset = 1,            -- the boundary wall sits one node beyond the town (generate_command)
+		wall_outer_offset = 4,           -- a Roman wall's outer row: rows at 2, 3, 4 beyond the town (medieval_walls.STYLES.roman)
 		wall_clearance = walls.CLEARANCE,
 		wall_clearance_top = walls.CLEARANCE_TOP,
 		wall_depth = walls.DEPTH,
@@ -323,7 +324,7 @@ local function check_list(list, label)
 end
 
 local CONFIG_INTS = {"cut_fill_margin", "treetop_headroom", "scan_up", "scan_down", "wet_ring", "outer_band_far",
-	"outskirts_scan_up", "outskirts_scan_down", "ramp_max", "approach_side", "wall_line_offset", "wall_clearance",
+	"outskirts_scan_up", "outskirts_scan_down", "ramp_max", "approach_side", "wall_line_offset", "wall_outer_offset", "wall_clearance",
 	"wall_clearance_top", "wall_depth", "foundation_depth", "approach_start", "feature_door_extension"}
 
 local function check_providers(p)
@@ -415,19 +416,35 @@ function M.new(providers)
 		if type(f.size) ~= "table" or not is_int(f.size.x) or not is_int(f.size.z) then
 			return nil, "assets.wall_features entry is malformed: " .. tostring(f.id)
 		end
-		max_feature = math.max(max_feature, f.size.x, f.size.z)
+		-- Roman wall assets (catalog `wall` metadata) are measured separately below.
+		if not f.wall then max_feature = math.max(max_feature, f.size.x, f.size.z) end
+	end
+
+	-- Roman wall features (#549): a feature spans the distances inner_offset - inner ..
+	-- + across - 1 beyond the town, and its outside road starts at the next node.
+	local roman_style = loaded.walls.STYLES.roman
+	local roman_far = config.wall_outer_offset
+	for _, f in ipairs(assets.wall_features) do
+		local w = f.wall
+		if type(w) == "table" and (w.axis == "x" or w.axis == "z") and is_int(w.inner) then
+			local across = w.axis == "x" and f.size.x or f.size.z
+			roman_far = math.max(roman_far, roman_style.inner_offset - w.inner + across)
+		end
 	end
 
 	-- Horizontal reach of each stage beyond plan.bounds, per side.
 	local stage_reach = {
 		urban_build = config.cut_fill_margin,
 		city_margins = cm_reach,
-		walls = config.wall_line_offset + config.wall_clearance,
+		-- The widest style: a Roman wall's outer row plus the apron.
+		walls = config.wall_outer_offset + config.wall_clearance,
 		wall_approaches = config.wall_line_offset + config.approach_start + config.ramp_max - 1 + config.approach_side,
 		wall_features = config.wall_line_offset + max_feature + config.feature_door_extension + config.ramp_max - 1 + config.approach_side,
 		outside_roads = config.wall_line_offset + config.ramp_max - 1 + config.approach_side,
-		-- Walled Roman family (#546): the same reach as the medieval wall features.
-		roman_walls = config.wall_line_offset + max_feature + config.feature_door_extension + config.ramp_max - 1 + config.approach_side,
+		-- Walled Roman family (#549): the farthest feature, its outside road (from the
+		-- next node) and the apron around it.
+		roman_walls = math.max(roman_far + config.ramp_max - 1 + config.approach_side,
+			roman_far - 1 + config.wall_clearance),
 		outskirts = config.outer_band_far + out_reach.all,
 	}
 	local H = 0
@@ -491,6 +508,8 @@ local function check_wall(st)
 end
 
 local function walls(env, st, m)
+	-- A walled Roman plan (#546) must bring its wall, or its writes would go unplanned.
+	if st.plan.walled and not st.wall then return nil, "walled Roman town: wall is required" end
 	if not st.wall then return nil end
 	local ok, why = check_wall(st)
 	if not ok then return nil, why end
@@ -541,19 +560,6 @@ local function outside_roads(env, st, m)
 	return out
 end
 
--- Walled Roman family (#546). The Roman wall does not exist yet (#547, #549), so this
--- stage stands in for its wall line, clearance, features and outward approaches: the
--- plan bounds grown by the medieval wall-feature reach, from the foundation depth up to
--- the clearance top. A walled Roman town has no compounds, so its bounds are the main
--- rectangle, well inside PLAN_EXTENT. TODO(#549): replace with the real Roman wall and
--- feature boxes once they are placed, and re-measure the chunk caps.
-local function roman_walls(env, st)
-	if not st.plan.walled or st.wall then return nil end
-	local b, g, c = st.plan.bounds, st.ground_y, env.config
-	local r = env.stage_reach.roman_walls
-	return box(b.x1 - r, g - c.wall_depth, b.z1 - r, b.x2 + r, g + c.wall_clearance_top, b.z2 + r)
-end
-
 local function outskirts(env, st)
 	local r, b, o = env.outskirts_reach, st.plan.bounds, env.config.outer_band_far
 	return box(b.x1 - o - r.x_neg, st.ground_y + r.y_min, b.z1 - o - r.z_neg,
@@ -568,7 +574,6 @@ local STAGES = {
 	{name = "wall_approaches", kind = "write", fn = wall_approaches},
 	{name = "wall_features", kind = "write", fn = wall_features},
 	{name = "outside_roads", kind = "write", fn = outside_roads},
-	{name = "roman_walls", kind = "write", fn = roman_walls},
 	{name = "outskirts", kind = "write", fn = outskirts},
 }
 

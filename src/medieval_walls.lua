@@ -473,6 +473,13 @@ M.STYLES = {
 }
 local function envelope_top(wall) return M.STYLES[wall.style or "medieval"].envelope_top end
 
+-- The farthest node beyond the town rectangle that a wall of this style
+-- writes: its outer row plus the five-node apron (6 medieval, 9 Roman).
+function M.outer_reach(style_name)
+	local style = M.STYLES[style_name or "medieval"]
+	return style.inner_offset + style.thickness - 1 + M.CLEARANCE
+end
+
 -- Chebyshev distance from (x,z) to the footprint rectangle r (0 inside it).
 local function rect_distance(r, x, z)
  local dx = x < r.min.x and r.min.x - x or x > r.max.x and x - r.max.x or 0
