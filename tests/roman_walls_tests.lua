@@ -389,3 +389,33 @@ do
 		G, written, never)
 	eq(type(out), "table", "carve returns its new changes")
 end
+
+-- The generator owns a postern above the brick band: the gallery runs over it.
+do
+	local w = features.remaining_wall(walls.plan(roman_plan()), {FP})
+	w.placed_features = {{min = {x = 8, y = G, z = -6}, max = {x = 12, y = G + 6, z = -1},
+		direction = {x = 0, z = -1}, postern = true}}
+	local g2, changes = build(w)
+	for x = 8, 12 do
+		for _, z in ipairs({-2, -3, -4}) do
+			for y = G + 1, G + 4 do eq(g2[vk(x, y, z)], nil, "the postern template keeps g+1..g+4") end
+			eq(name_at(g2, x, G + 7, z), profile.PLAIN, "cap over the postern")
+			eq(name_at(g2, x, G + 4, z), "air", "band is the template's")
+		end
+		for _, h in ipairs({5, 6}) do
+			local n = name_at(g2, x, G + h, -3)
+			eq(n == "air" or n == profile.TORCH, true, "gallery open over the postern")
+			for _, z in ipairs({-2, -4}) do
+				eq(SANDSTONE[name_at(g2, x, G + h, z)], true, "walls beside the gallery over the postern")
+			end
+		end
+		local merlon = name_at(g2, x, G + 8, -4) ~= "air" and 1 or 0
+		eq(merlon, profile.MERLON_PATTERN[x % 3 + 1], "merlon rhythm continues over the postern")
+		eq(g2[vk(x, G + 8, -3)] ~= nil and g2[vk(x, G + 8, -3)].name or "air", "air", "no merlon on the middle row")
+	end
+	-- Continuous: every gallery voxel along the south wall is open.
+	for x = -2, 21 do
+		eq(name_at(g2, x, G + 5, -3), "air", "gallery continuous at x=" .. x)
+	end
+	for _, c in ipairs(changes) do eq(c.name ~= profile.STAIR, true, "a postern builds no stairwell") end
+end

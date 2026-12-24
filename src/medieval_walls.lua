@@ -949,7 +949,7 @@ function M.inspect(wall, ground, region, node_info, protected)
 		end
 		local towers = {}
 		for _, f in ipairs(wall.placed_features or {}) do
-			if f.tower then towers[#towers + 1] = f end
+			if f.tower or f.postern then towers[#towers + 1] = f end
 		end
 		for _, change in ipairs(roman.finish(wall, ground, written, protected, towers)) do
 			changes[#changes + 1] = change

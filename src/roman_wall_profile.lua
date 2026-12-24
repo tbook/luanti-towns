@@ -275,7 +275,8 @@ end
 -- Step 3: stairwells and doorways for tower placements.
 --
 -- Placement contract (#549): {min, max, direction or corner = {direction},
--- tower = true for towers and gates, inset = {cw = n, ccw = n}}. `inset` is
+-- tower = true for towers and gates (postern = true for posterns, see
+-- rewrite_postern), inset = {cw = n, ccw = n}}. `inset` is
 -- the number of footprint rows, measured along the wall run at each end,
 -- beyond the tower's body wall (1 thick); default 0. With t the clockwise
 -- tangent and e the footprint's last row along t, the body wall row is
@@ -283,9 +284,47 @@ end
 -- station k = 1 is b + t, so stations 1 .. inset fall inside the footprint.
 -- The counter-clockwise side is the same with inset.ccw: its L2 doorway is in
 -- the body wall row. Inset rows are rewritten with the curtain profile first.
+-- A postern ({min, max, direction, postern = true}) supplies only g+1..g+4
+-- (passage, doors, band). The generator owns g+5..g+8 over its whole
+-- footprint length: all three rows are rewritten with the curtain column, so
+-- the gallery runs on over it. Posterns get no doorways or stairwell.
+local function rewrite_postern(ctx, p, seed)
+	local m = p.direction
+	if not (m and (m.x == 0 or m.z == 0)) then return end
+	local g = ctx.ground
+	for _, s in ipairs({1, -1}) do
+		local u = {x = s * m.z, z = s * (0 - m.x)}
+		local function cu(q) return q.x * u.x + q.z * u.z end
+		local function cm(q) return q.x * m.x + q.z * m.z end
+		local edge = math.max(cu(p.min), cu(p.max))
+		local length = edge - math.min(cu(p.min), cu(p.max)) + 1
+		local lo, hi = math.min(cm(p.min), cm(p.max)), math.max(cm(p.min), cm(p.max))
+		for _, c in ipairs(ctx.wall.cells) do
+			if c.depth == 1 and not c.corner and c.direction.x == m.x and c.direction.z == m.z
+					and cu(c) == edge + 1 and cm(c) >= lo and cm(c) <= hi then
+				for j = 1, length do
+					for r = -1, 1 do
+						local x, z = c.x - j * u.x + r * m.x, c.z - j * u.z + r * m.z
+						local nodes = {}
+						for _, nd in ipairs(M.column({x = x, z = z, direction = m, depth = r + 1}, g, g + 5, seed)) do
+							nodes[nd.y] = nd
+						end
+						for y = g + 5, g + M.WALK_STAND do
+							put(ctx, x, y, z, nodes[y] and nodes[y].name or "air", 0, true)
+						end
+					end
+				end
+				return
+			end
+		end
+	end
+end
+
 local function carve_towers(ctx, placements, seed)
 	for _, p in ipairs(placements or {}) do
-		if p.tower and p.min and p.max then
+		if p.postern and not p.tower and p.min and p.max then
+			rewrite_postern(ctx, p, seed)
+		elseif p.tower and p.min and p.max then
 			for _, run in ipairs(runs_of(p)) do
 				local m = run.m
 				local t = {x = m.z, z = 0 - m.x}
