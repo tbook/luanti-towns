@@ -2851,6 +2851,10 @@
           "inner": 2,
           "middle": 3,
           "outer": 4,
+          "inset": {
+            "cw": 1,
+            "ccw": 1
+          },
           "curtain_joins": "footprint_edge"
         }
       }
@@ -2922,6 +2926,10 @@
           "inner": 2,
           "middle": 3,
           "outer": 4,
+          "inset": {
+            "cw": 1,
+            "ccw": 1
+          },
           "passage_axis": "x",
           "passages": [
             {
@@ -3000,6 +3008,10 @@
           "inner": 2,
           "middle": 3,
           "outer": 4,
+          "inset": {
+            "cw": 1,
+            "ccw": 1
+          },
           "passage_axis": "x",
           "passages": [
             {
@@ -3062,10 +3074,14 @@
       "snapshot_sha256": "6aac81afd04d7508cad9c11ebfe71c2fde081dbbbb93d39133e29fd36acade4c",
       "extra": {
         "wall": {
-          "axis": "x",
-          "inner": 1,
-          "middle": 2,
-          "outer": 3,
+          "diagonal": {
+            "x": 1,
+            "z": -1
+          },
+          "inset": {
+            "cw": 0,
+            "ccw": 0
+          },
           "curtain_joins": "footprint_edge"
         }
       }
@@ -3125,6 +3141,10 @@
           "inner": 0,
           "middle": 1,
           "outer": 2,
+          "inset": {
+            "cw": 0,
+            "ccw": 0
+          },
           "passage_axis": "z",
           "passages": [
             {

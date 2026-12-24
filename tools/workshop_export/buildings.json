@@ -837,7 +837,7 @@
       "rotation": 0,
       "entrance": {"x": 312, "y": 9, "z": 189},
       "entrance_kind": "opening",
-      "wall": {"axis": "x", "inner": 1, "middle": 2, "outer": 3, "curtain_joins": "footprint_edge"}
+      "wall": {"diagonal": {"x": 1, "z": -1}, "inset": {"cw": 0, "ccw": 0}, "curtain_joins": "footprint_edge"}
     },
     {
       "id": "roman_wall_tower",
@@ -851,7 +851,7 @@
       "clip_to_capture": true,
       "rotation": 0,
       "entrance": {"x": 311, "y": 9, "z": 232},
-      "wall": {"axis": "x", "inner": 2, "middle": 3, "outer": 4, "curtain_joins": "footprint_edge"}
+      "wall": {"axis": "x", "inner": 2, "middle": 3, "outer": 4, "inset": {"cw": 1, "ccw": 1}, "curtain_joins": "footprint_edge"}
     },
     {
       "id": "roman_wall_postern",
@@ -866,7 +866,7 @@
       "rotation": 0,
       "entrance": {"x": 312, "y": 9, "z": 201},
       "entrance_kind": "door",
-      "wall": {"axis": "x", "inner": 0, "middle": 1, "outer": 2, "passage_axis": "z", "passages": [{"min": 5, "max": 6}], "curtain_joins": "footprint_edge"}
+      "wall": {"axis": "x", "inner": 0, "middle": 1, "outer": 2, "inset": {"cw": 0, "ccw": 0}, "passage_axis": "z", "passages": [{"min": 5, "max": 6}], "curtain_joins": "footprint_edge"}
     },
     {
       "id": "roman_wall_gatehouse",
@@ -881,7 +881,7 @@
       "rotation": 270,
       "entrance": {"x": 311, "y": 9, "z": 214},
       "entrance_kind": "opening",
-      "wall": {"axis": "z", "inner": 2, "middle": 3, "outer": 4, "passage_axis": "x", "passages": [{"min": 7, "max": 8}], "curtain_joins": "footprint_edge"}
+      "wall": {"axis": "z", "inner": 2, "middle": 3, "outer": 4, "inset": {"cw": 1, "ccw": 1}, "passage_axis": "x", "passages": [{"min": 7, "max": 8}], "curtain_joins": "footprint_edge"}
     },
     {
       "id": "roman_wall_gatehouse_double",
@@ -896,7 +896,7 @@
       "rotation": 270,
       "entrance": {"x": 311, "y": 9, "z": 261},
       "entrance_kind": "opening",
-      "wall": {"axis": "z", "inner": 2, "middle": 3, "outer": 4, "passage_axis": "x", "passages": [{"min": 7, "max": 8}, {"min": 10, "max": 11}], "curtain_joins": "footprint_edge"}
+      "wall": {"axis": "z", "inner": 2, "middle": 3, "outer": 4, "inset": {"cw": 1, "ccw": 1}, "passage_axis": "x", "passages": [{"min": 7, "max": 8}, {"min": 10, "max": 11}], "curtain_joins": "footprint_edge"}
     },
     {
       "id": "roman_palace",

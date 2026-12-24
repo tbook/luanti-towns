@@ -542,24 +542,46 @@ Five Roman wall samples from TownsWorkshop (`roman_wall_corner`,
 `roman_wall_tower`, `roman_wall_postern`, `roman_wall_gatehouse`,
 `roman_wall_gatehouse_double`). Each capture is the feature's footprint
 (`clip_to_capture`); the generator builds the curtain up to that edge, so no
-wall stubs outside the footprint are captured. The rotation keeps the medieval
-convention of the same kind of asset: towers and posterns are rotation 0
-(town side is canonical -X); gatehouses are rotation 270 (town side is -Z, as in
-`wall_gatehouse`). Each entry's `wall` object records the inner, middle and
-outer row indices along `axis`, and the passages (`passages`, two nodes wide,
-along `passage_axis`). Canonical heights: foundation y=0, finished ground g at
-y=1, L2 floor g+4 at y=5, cap g+7 at y=8, walk g+8 at y=9. Re-export one with
-`--only roman_wall_tower` and check it with `lua5.1 tests/run.lua`
-(`tests/roman_wall_assets_tests.lua`).
+wall stubs outside the footprint are captured. Rotations: towers, corner and
+posterns are rotation 0 (town side is canonical -X, as in `wall_postern`);
+gatehouses are rotation 270 (town side is -Z, as in `wall_gatehouse`).
 
-Sample problems found while exporting, for TownsWorkshop (not fixed here):
-- The corner tower has wall stubs on one side only (the south run and a
-  west stub; no north run). The capture excludes the stub, so the export is
-  footprint-only. Its entrance is an interior node (312,9,189), since the
+Each walled entry has a `wall` object in the catalog:
+- `axis`: the across-wall axis in the template (`x` or `z`).
+- `inner`, `middle`, `outer`: capture-local offsets across the wall along
+  `axis`, measured from the inward footprint edge (local 0).
+- `passages`: two-node openings through the middle row, along `passage_axis`.
+- `inset`: `{cw, ccw}`, the roof overhang ring's extra nodes on each side.
+  Tower and gatehouses are 1 and 1, where the top layer extends one node
+  beyond the body. Postern is 0 and 0. The ring is across the wall at the
+  roof, so the names cw/ccw are a label to confirm.
+- `curtain_joins = "footprint_edge"`: the footprint edge is the wall.
+
+The corner has no rows: its `wall` holds `diagonal` (outward, `{x=1, z=-1}`
+in workshop orientation) and `inset` 0 and 0, and nothing else. Its
+attachment is that diagonal direction alone.
+
+Canonical heights: foundation y=0, finished ground g at y=1, L2 floor g+4 at
+y=5, cap g+7 at y=8, walk g+8 at y=9. The checks in
+`tests/roman_wall_assets_tests.lua` cover the curtain, row roles, passages and
+roof ring from these. Re-export one asset with `--only roman_wall_tower`.
+
+The plain curtain is solid at g+5..g+6 in the middle row. The gallery is open
+there only at the tower and gate end rows and in some postern cells, so the
+check leaves the middle row free at g+5..g+6 and requires the faces to be wall.
+
+Known sample issues (#545), listed by cell in `KNOWN_SAMPLE_ISSUES_545` in the
+test file, which reports any that are already correct:
+- Postern: a stair remnant and open shaft in the middle row at z 203–205, a
+  g+4 band hole at z=205, and open middle cells at g+1..g+3 beside the passage.
+- Tower and gatehouse end rows: an open middle row from L1 up to g+4 (an L1
+  link, or a shaft). Whether these links belong in the template needs a
+  decision from the human.
+- Corner tower: wall stubs on one side only (the south run and a west stub,
+  no north run). Its entrance is an interior node (312,9,189) because the
   sample has no doorway.
-- The postern still has its stair: a stair and open shaft in the middle row
-  at z 203–205 (g+4 to g+7), with a hole in the g+4 band at z 205.
-- The double gatehouse's pier is one node wide (z 263), not two.
+- Double gatehouse: the pier between the passages is one node wide (z 263),
+  not two.
 
 ## Exporting into another mod
 
