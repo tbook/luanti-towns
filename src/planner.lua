@@ -396,8 +396,9 @@ function M.plan(center, seed, opts)
 			-- Fixed authored civic plan; medieval-only options do not apply.
 			local profile, pwhy = M.roman_profile(catalog.snapshot())
 			if not profile then error("towns planner: " .. tostring(pwhy), 2) end
+			-- Walls change the layout, so they are chosen before planning (#546).
 			local plan, why, detail = roman_planner.plan(center, seed, nil,
-				M.row_depth(profile))
+				M.row_depth(profile), roman_planner.selected_walled(seed, opts.force_walls))
 			if plan then M.populate(plan, profile, seed) end
 			if plan then
 				-- A 30-node forum has a four-node centre; use the lower

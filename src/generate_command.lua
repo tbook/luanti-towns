@@ -50,7 +50,7 @@ local function search(pos, seed, town_type, done, force_walls)
 	local opts = {}
 	if town_type == "roman" then
 		-- Authored plan (issue #148); composition needs the catalog entries.
-		opts.planner_opts = {town_type = "roman"}
+		opts.planner_opts = {town_type = "roman", force_walls = force_walls}
 		opts.entries = towns.catalog.entries
 	else
 		opts.planner_opts = {landmarks = profile(), force_walls = force_walls,

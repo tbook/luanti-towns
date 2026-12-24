@@ -67,7 +67,7 @@ end
 ------------------------------------------------------------------------
 -- Worked example.
 ------------------------------------------------------------------------
-local roman = assert(planner.plan(F.town.center, F.town.seed, {town_type = "roman"}))
+local roman = assert(planner.plan(F.town.center, F.town.seed, {town_type = "roman", force_walls = false}))
 local b = roman.bounds
 eq(b.x1 == F.bounds.x1 and b.z1 == F.bounds.z1 and b.x2 == F.bounds.x2 and b.z2 == F.bounds.z2, true,
 	"the Roman plan.bounds at this centre")

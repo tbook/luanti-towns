@@ -103,7 +103,8 @@ M.HELP = "WARNING: builds a town on the chosen site immediately, OVERWRITING it 
 	.. "; when omitted one is generated and printed. The same seed at the "
 	.. "same centre reproduces the layout. Refuses a site that overlaps an "
 	.. "already completed town. Requires the 'server' privilege. "
-	.. "Use walls=on or walls=off to override medieval wall selection. "
+	.. "Use walls=on or walls=off to override wall selection (medieval and Roman; "
+	.. "a walled Roman town omits the Temple of Jupiter and the palace). "
 	.. "Usage: /towns_generate [medieval|roman] [seed] [walls=on|walls=off]"
 
 -- Parses the command parameter: an optional leading town type (medieval or

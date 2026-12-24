@@ -76,6 +76,8 @@
 --   wall_approaches  write: approach_bounds of each bare wall crossing.
 --   wall_features    write: feature clearance, foundation (foundation_depth below) and
 --                    outside approach of each placed feature.
+--   roman_walls      write: a walled Roman town (plan.walled, #546): plan bounds grown by the wall-feature
+--                    reach (provisional until the Roman wall exists, TODO #549).
 --   outside_roads    write: approach_bounds of each road exit of an unwalled town (#357).
 --   outskirts        write: plot band (outer_band_far) grown by the terrain reach of every
 --                    rural asset in every rotation (volume.terrain, measured at new()).
@@ -424,6 +426,8 @@ function M.new(providers)
 		wall_approaches = config.wall_line_offset + config.approach_start + config.ramp_max - 1 + config.approach_side,
 		wall_features = config.wall_line_offset + max_feature + config.feature_door_extension + config.ramp_max - 1 + config.approach_side,
 		outside_roads = config.wall_line_offset + config.ramp_max - 1 + config.approach_side,
+		-- Walled Roman family (#546): the same reach as the medieval wall features.
+		roman_walls = config.wall_line_offset + max_feature + config.feature_door_extension + config.ramp_max - 1 + config.approach_side,
 		outskirts = config.outer_band_far + out_reach.all,
 	}
 	local H = 0
@@ -537,6 +541,19 @@ local function outside_roads(env, st, m)
 	return out
 end
 
+-- Walled Roman family (#546). The Roman wall does not exist yet (#547, #549), so this
+-- stage stands in for its wall line, clearance, features and outward approaches: the
+-- plan bounds grown by the medieval wall-feature reach, from the foundation depth up to
+-- the clearance top. A walled Roman town has no compounds, so its bounds are the main
+-- rectangle, well inside PLAN_EXTENT. TODO(#549): replace with the real Roman wall and
+-- feature boxes once they are placed, and re-measure the chunk caps.
+local function roman_walls(env, st)
+	if not st.plan.walled or st.wall then return nil end
+	local b, g, c = st.plan.bounds, st.ground_y, env.config
+	local r = env.stage_reach.roman_walls
+	return box(b.x1 - r, g - c.wall_depth, b.z1 - r, b.x2 + r, g + c.wall_clearance_top, b.z2 + r)
+end
+
 local function outskirts(env, st)
 	local r, b, o = env.outskirts_reach, st.plan.bounds, env.config.outer_band_far
 	return box(b.x1 - o - r.x_neg, st.ground_y + r.y_min, b.z1 - o - r.z_neg,
@@ -551,6 +568,7 @@ local STAGES = {
 	{name = "wall_approaches", kind = "write", fn = wall_approaches},
 	{name = "wall_features", kind = "write", fn = wall_features},
 	{name = "outside_roads", kind = "write", fn = outside_roads},
+	{name = "roman_walls", kind = "write", fn = roman_walls},
 	{name = "outskirts", kind = "write", fn = outskirts},
 }
 

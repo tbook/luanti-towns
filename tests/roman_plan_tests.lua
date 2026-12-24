@@ -10,8 +10,10 @@ local function copy(t)
 	for k, v in pairs(t) do out[k] = copy(v) end
 	return out
 end
-local function plan_at(x, z, seed)
-	local plan, why = planner.plan({x = x, z = z}, seed, {town_type = "roman"})
+-- Most tests exercise the full unwalled layout; walls are forced off (issue #546).
+local function plan_at(x, z, seed, walls)
+	local plan, why = planner.plan({x = x, z = z}, seed,
+		{town_type = "roman", force_walls = walls or false})
 	assert(plan, why)
 	return plan
 end
@@ -1243,4 +1245,126 @@ for _, c in ipairs({{0, 0}, {777, -333}, {-4200, 3100}}) do
 		eq(st.entrance.y, 44, "palace keeps raised floor and entrance steps")
 	end end
 	eq(found, 1, "exactly one palace enters the build/resident pipeline")
+end
+
+-- Walled variant (issue #546) ------------------------------------------
+do
+	-- Unwalled plans are exactly what they were before walls existed: a digest of
+	-- the full serialised plan (sorted keys), taken from the pre-#546 planner.
+	local function ser(v, out)
+		if type(v) ~= "table" then out[#out + 1] = tostring(v) return end
+		local keys = {}
+		for k in pairs(v) do keys[#keys + 1] = k end
+		table.sort(keys, function(a, b) return tostring(a) < tostring(b) end)
+		out[#out + 1] = "{"
+		for _, k in ipairs(keys) do out[#out + 1] = tostring(k) .. "="; ser(v[k], out); out[#out + 1] = "," end
+		out[#out + 1] = "}"
+	end
+	local function digest(s)
+		local h1, h2 = 5381, 0
+		for i = 1, #s do
+			local c = s:byte(i)
+			h1 = (h1 * 33 + c) % 4294967291
+			h2 = (h2 * 131 + c) % 4294967279
+		end
+		return h1, h2
+	end
+	local want = {
+		{0, 0, 1, 62176, 185836992, 1677945122},
+		{100, -50, 7, 63815, 1360092673, 3898943865},
+		{-3000, 777, 42, 66810, 4289091490, 3141009195},
+	}
+	for _, w in ipairs(want) do
+		local out = {}
+		ser(plan_at(w[1], w[2], w[3], false), out)
+		local s = table.concat(out)
+		local a, b = digest(s)
+		eq(#s == w[4] and a == w[5] and b == w[6], true,
+			("unwalled plan unchanged at (%d,%d) seed %d"):format(w[1], w[2], w[3]))
+	end
+
+	-- Selection: deterministic per seed, about half walled, overridable.
+	local walled_count, total = 0, 600
+	for seed = 1, total do
+		local a = roman.selected_walled(seed)
+		eq(a, roman.selected_walled(seed), "selection is deterministic for seed " .. seed)
+		if a then walled_count = walled_count + 1 end
+	end
+	eq(walled_count > total * 0.4 and walled_count < total * 0.6, true,
+		"about half of Roman towns are walled (" .. walled_count .. " of " .. total .. ")")
+	eq(roman.selected_walled(5, true), true, "walls=on forces a walled town")
+	eq(roman.selected_walled(5, false), false, "walls=off forces an unwalled town")
+	local on, off
+	for seed = 1, 50 do
+		if roman.selected_walled(seed) then on = on or seed else off = off or seed end
+	end
+	local natural_on = assert(planner.plan({x = 0, z = 0}, on, {town_type = "roman"}))
+	local natural_off = assert(planner.plan({x = 0, z = 0}, off, {town_type = "roman"}))
+	eq(natural_on.walled, true, "an unforced selected seed plans walled")
+	eq(natural_off.walled, nil, "an unforced unselected seed plans unwalled")
+	eq(assert(planner.plan({x = 0, z = 0}, on, {town_type = "roman", force_walls = false})).walled, nil,
+		"walls=off overrides a selected seed")
+	eq(assert(planner.plan({x = 0, z = 0}, off, {town_type = "roman", force_walls = true})).walled, true,
+		"walls=on overrides an unselected seed")
+
+	-- Walled plans.
+	local main = roman.layout.main_rect
+	for _, c in ipairs({{0, 0, 1}, {100, -50, 7}, {-3000, 777, 42}}) do
+		local label = ("walled plan at (%d,%d) seed %d: "):format(c[1], c[2], c[3])
+		local w = plan_at(c[1], c[2], c[3], true)
+		eq(w.walled, true, label .. "records that it is walled")
+		eq(planner.validate(w), true, label .. "validates")
+		eq(#w.boundary.rects, 1, label .. "has a single boundary rect")
+		local r = w.boundary.rects[1]
+		eq(r.x1 == main.x1 + c[1] and r.z1 == main.z1 + c[2] and r.x2 == main.x2 + c[1]
+			and r.z2 == main.z2 + c[2], true, label .. "boundary is the main rectangle")
+		eq(w.bounds.x1 == r.x1 and w.bounds.z2 == r.z2 and w.bounds.z1 == r.z1, true, label .. "bounds equal it")
+		for _, id in ipairs({"temple_of_jupiter", "jupiter_forecourt", "roman_palace"}) do
+			eq(w.sites[id], nil, label .. "has no " .. id)
+		end
+		for _, s in pairs(w.sites) do eq(s.terminal, nil, label .. s.name .. " is not a terminal") end
+		eq(w.sites.arch_east ~= nil and w.sites.arch_west ~= nil, true, label .. "keeps both triumphal arches")
+		local north, south
+		for _, st in ipairs(w.streets) do
+			if st.name == "cardo_north" then north = st elseif st.name == "cardo_south" then south = st end
+		end
+		eq(north.rect.z2, r.z2, label .. "north cardo reaches the boundary")
+		eq(south.rect.z1, r.z1, label .. "south cardo reaches the boundary")
+		eq(north.width == 6 and north.rect.x2 - north.rect.x1 + 1 == 6, true, label .. "north cardo is 6 wide")
+		eq(south.width == 6 and south.rect.x2 - south.rect.x1 + 1 == 6, true, label .. "south cardo is 6 wide")
+		for _, st in ipairs(w.streets) do
+			eq(st.rect.x1 >= r.x1 and st.rect.x2 <= r.x2 and st.rect.z1 >= r.z1 and st.rect.z2 <= r.z2, true,
+				label .. st.name .. " stays inside the boundary")
+		end
+		-- The freed ends are filled: ordinary blocks stand beside the cardo ends.
+		local function block_beside(rect_z, side_x)
+			for _, b in ipairs(w.blocks) do
+				if b.rect.x1 == side_x and b.rect.z1 <= rect_z and b.rect.z2 >= rect_z then return true end
+			end
+			return false
+		end
+		eq(block_beside(c[2] + 75, c[1] + 3), true, label .. "a block fills the north end east of the cardo")
+		eq(block_beside(c[2] + 75, c[1] - 38), true, label .. "a block fills the north end west of the cardo")
+		eq(block_beside(c[2] - 84, c[1] + 3), true, label .. "a block fills the south end east of the cardo")
+	end
+
+	-- The unwalled layout is untouched by the variant section.
+	local u = plan_at(0, 0, 1, false)
+	eq(u.walled, nil, "unwalled plan is not marked walled")
+	eq(#u.boundary.rects, 3, "unwalled plan keeps its two terminal compounds")
+	eq(roman.layout.walled, nil, "the base layout is not marked walled")
+	eq(roman.layout.arms.north.terminal ~= nil and roman.layout.arms.south.terminal ~= nil, true,
+		"building the variant leaves the base arms alone")
+
+	-- Exits of the walled plan at centre 0,0: the four-wide decumanus exits, the
+	-- three ring-street exits, and the two six-wide cardo ends.
+	local seen = {}
+	for _, e in ipairs(dofile("src/town_roads.lua").exits(plan_at(0, 0, 1, true))) do
+		local key = e.direction.x ~= 0 and ("x" .. e.x) or ("z" .. e.z)
+		seen[key] = (seen[key] or 0) + 1
+	end
+	eq(seen.x86, 4, "east decumanus exit is four wide")
+	eq(seen["x-96"], 4 + 5, "west decumanus exit (4) and ring_north exit (5) leave the west edge")
+	eq(seen.z86, 6 + 4, "north edge: cardo (6) and ring_west (4)")
+	eq(seen["z-89"], 6 + 5, "south edge: cardo (6) and ring_east (5)")
 end
