@@ -536,6 +536,64 @@ absent from `buildings.json`. Its manifest record carries `derived_from`, which
 entry. Generation places it only where the full postern's stair column does not
 fit; the exit `source` stays `wall_postern`.
 
+## Roman wall assets (#548)
+
+Five Roman wall samples from TownsWorkshop (`roman_wall_corner`,
+`roman_wall_tower`, `roman_wall_postern`, `roman_wall_gatehouse`,
+`roman_wall_gatehouse_double`). Each capture is the feature's footprint
+(`clip_to_capture`); the generator builds the curtain up to that edge, so no
+wall stubs outside the footprint are captured. Rotations: towers, corner and
+posterns are rotation 0 (town side is canonical -X, as in `wall_postern`);
+gatehouses are rotation 270 (town side is -Z, as in `wall_gatehouse`).
+
+Each walled entry has a `wall` object in the catalog:
+- `axis`: the across-wall axis in the template (`x` or `z`). The run is the
+  other axis.
+- `inner`, `middle`, `outer`: capture-local offsets across the wall along
+  `axis`, measured from the inward footprint edge (local 0). Index 0 is the
+  roof overhang ring where the top layer extends past the body, index 1 is the
+  body wall, and `inner` (2 on towers and gatehouses) is the curtain's inward
+  face. So the across-wall overhang is already described by `inner`.
+- `passages`: two-node openings through the middle row, along `passage_axis`.
+- `inset`: `{cw, ccw}`, the number of run-end rows beyond the body wall, along
+  the run (the #547 contract). Tower: `cw` is the low-z end and `ccw` the
+  high-z end (town side -X, outward +X, clockwise tangent `{0,-1}`).
+  Gatehouses: `cw` is the high-x end and `ccw` the low-x end (town side -Z,
+  outward +Z, clockwise tangent `{1,0}`). Tower and both gatehouses are 1 and
+  1. The postern is 0 and 0.
+- `curtain_joins = "footprint_edge"`: the footprint edge is the wall.
+
+Rule: inset rows are rewritten by the generator below the roof ring. Their
+contents below the top layer are not contract-checked. Only the body rows and
+the roof layer of the end rows are checked (`check_inset`).
+
+Rule: the generator owns the postern above the brick band. It rewrites rows
+g+5 to g+8 along the postern's full length with the normal curtain profile,
+gallery included. The template supplies only g+1..g+4: the passage, the doors
+and the band. The contract check covers g+1..g+4 only.
+
+The corner has no rows: its `wall` holds `diagonal` (outward, `{x=1, z=-1}`
+in workshop orientation) and `inset` 0 and 0, and nothing else. Its
+attachment is that diagonal direction alone.
+
+Canonical heights: foundation y=0, finished ground g at y=1, L2 floor g+4 at
+y=5, cap g+7 at y=8, walk g+8 at y=9. The postern check covers g+1..g+4 along
+its full length: the curtain is solid outside the passage, the middle row is
+clear at g+1..g+3 across it, and the band is solid at g+4. The tower and
+gatehouse body walls may be solid at the gallery; the generator cuts the
+doorways. Re-export one asset with `--only roman_wall_tower`.
+
+Known sample issues (#545), listed per cell in `KNOWN_SAMPLE_ISSUES_545` in
+`tests/roman_wall_assets_tests.lua`. The test reports any that are already
+correct:
+- Postern: the middle row is open at g+1..g+3 beside the passage at z 200 and
+  203 (a stair remnant), and the g+4 band has a hole at z=205 (a stair shaft).
+- Corner tower: wall stubs on one side only (the south run and a west stub,
+  no north run). Its entrance is an interior node (312,9,189) because the
+  sample has no doorway.
+- Double gatehouse: the pier between the passages is one node wide (z 263),
+  not two.
+
 ## Exporting into another mod
 
 The exporter can write a building into another mod's folder, so that mod

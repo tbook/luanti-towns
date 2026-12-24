@@ -481,6 +481,7 @@ run_group("tests/medieval_walls_tests.lua", eq, dofile("src/planner.lua"), catal
 run_group("tests/town_roads_tests.lua", eq, dofile("src/planner.lua"), catalog)
 run_group("tests/town_exits_tests.lua", eq)
 run_group("tests/medieval_wall_assets_tests.lua", eq, catalog, geometry)
+run_group("tests/roman_wall_assets_tests.lua", eq, catalog, geometry)
 run_group("tests/roman_palace_import_tests.lua", eq, catalog)
 run_group("tests/town_square_fountain_tests.lua", eq, fails, dofile("src/planner.lua"), catalog)
 run_group("tests/medieval_wall_features_tests.lua", eq)

@@ -2,10 +2,11 @@
   "world": "TownsWorkshop",
   "snapshot_sha256": "89004666a537699f5ee3f4ed3a22d51559b79c06e40e42c17f849ae2087ad3f8",
   "last_export_buildings": [
-    "tavern",
-    "well",
-    "library",
-    "blacksmith"
+    "roman_wall_corner",
+    "roman_wall_tower",
+    "roman_wall_postern",
+    "roman_wall_gatehouse",
+    "roman_wall_gatehouse_double"
   ],
   "buildings": [
     {
@@ -2788,12 +2789,378 @@
       "wall_count": 0,
       "wall_mismatches": 0,
       "snapshot_sha256": "d19c530875cfb190c7d5a9f46b302dfd22e44c0f5de991ebbd53f9456588d8a4"
+    },
+    {
+      "entrance": {
+        "x": 1,
+        "y": 2,
+        "z": 2
+      },
+      "entrance_kind": "door",
+      "ground_offset": 1,
+      "id": "roman_wall_tower",
+      "label": "Roman inline wall tower",
+      "required_nodes": [
+        "mcl_core:brick_block",
+        "mcl_core:cobble",
+        "mcl_core:dirt",
+        "mcl_core:dirt_with_grass",
+        "mcl_core:sandstone",
+        "mcl_core:sandstonecarved",
+        "mcl_core:sandstonesmooth",
+        "mcl_core:sandstonesmooth2",
+        "mcl_core:stone_smooth",
+        "mcl_doors:spruce_door_b_2",
+        "mcl_doors:spruce_door_t_2",
+        "mcl_fences:dark_oak_fence",
+        "mcl_stairs:slab_brick_block_top",
+        "mcl_stairs:slab_granite_smooth",
+        "mcl_stairs:slab_granite_smooth_double",
+        "mcl_stairs:slab_granite_smooth_top",
+        "mcl_stairs:stair_brick_block",
+        "mcl_torches:torch_wall"
+      ],
+      "rotation": 0,
+      "size": {
+        "x": 8,
+        "y": 15,
+        "z": 7
+      },
+      "source_max": {
+        "x": 317,
+        "y": 21,
+        "z": 236
+      },
+      "source_min": {
+        "x": 310,
+        "y": 7,
+        "z": 230
+      },
+      "source_size": {
+        "x": 8,
+        "y": 15,
+        "z": 7
+      },
+      "verified_nodes": 840,
+      "wall_count": 0,
+      "wall_mismatches": 0,
+      "snapshot_sha256": "6aac81afd04d7508cad9c11ebfe71c2fde081dbbbb93d39133e29fd36acade4c",
+      "extra": {
+        "wall": {
+          "axis": "x",
+          "inner": 2,
+          "middle": 3,
+          "outer": 4,
+          "inset": {
+            "cw": 1,
+            "ccw": 1
+          },
+          "curtain_joins": "footprint_edge"
+        }
+      }
+    },
+    {
+      "entrance": {
+        "x": 8,
+        "y": 2,
+        "z": 1
+      },
+      "entrance_kind": "opening",
+      "ground_offset": 1,
+      "id": "roman_wall_gatehouse",
+      "label": "Roman single gatehouse",
+      "required_nodes": [
+        "mcl_core:brick_block",
+        "mcl_core:cobble",
+        "mcl_core:dirt",
+        "mcl_core:dirt_with_grass",
+        "mcl_core:sandstone",
+        "mcl_core:sandstonecarved",
+        "mcl_core:sandstonesmooth",
+        "mcl_core:sandstonesmooth2",
+        "mcl_core:stone_smooth",
+        "mcl_doors:spruce_door_b_1",
+        "mcl_doors:spruce_door_t_1",
+        "mcl_fences:dark_oak_fence",
+        "mcl_stairs:slab_brick_block",
+        "mcl_stairs:slab_brick_block_double",
+        "mcl_stairs:slab_brick_block_top",
+        "mcl_stairs:slab_granite_smooth",
+        "mcl_stairs:slab_granite_smooth_double",
+        "mcl_stairs:slab_granite_smooth_top",
+        "mcl_stairs:slab_sprucewood",
+        "mcl_stairs:slab_sprucewood_double",
+        "mcl_stairs:slab_sprucewood_top",
+        "mcl_stairs:stair_brick_block",
+        "mcl_stairs:stair_sandstonesmooth2",
+        "mcl_torches:torch_wall"
+      ],
+      "rotation": 270,
+      "size": {
+        "x": 16,
+        "y": 15,
+        "z": 8
+      },
+      "source_max": {
+        "x": 317,
+        "y": 21,
+        "z": 222
+      },
+      "source_min": {
+        "x": 310,
+        "y": 7,
+        "z": 207
+      },
+      "source_size": {
+        "x": 8,
+        "y": 15,
+        "z": 16
+      },
+      "verified_nodes": 1920,
+      "wall_count": 0,
+      "wall_mismatches": 0,
+      "snapshot_sha256": "6aac81afd04d7508cad9c11ebfe71c2fde081dbbbb93d39133e29fd36acade4c",
+      "extra": {
+        "wall": {
+          "axis": "z",
+          "inner": 2,
+          "middle": 3,
+          "outer": 4,
+          "inset": {
+            "cw": 1,
+            "ccw": 1
+          },
+          "passage_axis": "x",
+          "passages": [
+            {
+              "min": 7,
+              "max": 8
+            }
+          ],
+          "curtain_joins": "footprint_edge"
+        }
+      }
+    },
+    {
+      "entrance": {
+        "x": 11,
+        "y": 2,
+        "z": 1
+      },
+      "entrance_kind": "opening",
+      "ground_offset": 1,
+      "id": "roman_wall_gatehouse_double",
+      "label": "Roman double gatehouse",
+      "required_nodes": [
+        "mcl_core:brick_block",
+        "mcl_core:cobble",
+        "mcl_core:dirt",
+        "mcl_core:dirt_with_grass",
+        "mcl_core:sandstone",
+        "mcl_core:sandstonecarved",
+        "mcl_core:sandstonesmooth",
+        "mcl_core:sandstonesmooth2",
+        "mcl_core:stone_smooth",
+        "mcl_doors:spruce_door_b_1",
+        "mcl_doors:spruce_door_t_1",
+        "mcl_fences:dark_oak_fence",
+        "mcl_stairs:slab_brick_block",
+        "mcl_stairs:slab_brick_block_double",
+        "mcl_stairs:slab_brick_block_top",
+        "mcl_stairs:slab_granite_smooth",
+        "mcl_stairs:slab_granite_smooth_double",
+        "mcl_stairs:slab_granite_smooth_top",
+        "mcl_stairs:slab_sprucewood",
+        "mcl_stairs:slab_sprucewood_double",
+        "mcl_stairs:slab_sprucewood_top",
+        "mcl_stairs:stair_brick_block",
+        "mcl_stairs:stair_sandstonesmooth2",
+        "mcl_torches:torch_wall"
+      ],
+      "rotation": 270,
+      "size": {
+        "x": 19,
+        "y": 15,
+        "z": 8
+      },
+      "source_max": {
+        "x": 317,
+        "y": 21,
+        "z": 272
+      },
+      "source_min": {
+        "x": 310,
+        "y": 7,
+        "z": 254
+      },
+      "source_size": {
+        "x": 8,
+        "y": 15,
+        "z": 19
+      },
+      "verified_nodes": 2280,
+      "wall_count": 0,
+      "wall_mismatches": 0,
+      "snapshot_sha256": "6aac81afd04d7508cad9c11ebfe71c2fde081dbbbb93d39133e29fd36acade4c",
+      "extra": {
+        "wall": {
+          "axis": "z",
+          "inner": 2,
+          "middle": 3,
+          "outer": 4,
+          "inset": {
+            "cw": 1,
+            "ccw": 1
+          },
+          "passage_axis": "x",
+          "passages": [
+            {
+              "min": 7,
+              "max": 8
+            },
+            {
+              "min": 10,
+              "max": 11
+            }
+          ],
+          "curtain_joins": "footprint_edge"
+        }
+      }
+    },
+    {
+      "entrance": {
+        "x": 1,
+        "y": 2,
+        "z": 1
+      },
+      "entrance_kind": "opening",
+      "ground_offset": 1,
+      "id": "roman_wall_corner",
+      "label": "Roman corner wall tower",
+      "required_nodes": [
+        "mcl_core:brick_block",
+        "mcl_core:dirt",
+        "mcl_core:dirt_with_grass",
+        "mcl_core:sandstone",
+        "mcl_core:sandstonesmooth",
+        "mcl_core:sandstonesmooth2",
+        "mcl_core:stone_smooth",
+        "mcl_stairs:stair_brick_block"
+      ],
+      "rotation": 0,
+      "size": {
+        "x": 6,
+        "y": 13,
+        "z": 6
+      },
+      "source_max": {
+        "x": 316,
+        "y": 19,
+        "z": 193
+      },
+      "source_min": {
+        "x": 311,
+        "y": 7,
+        "z": 188
+      },
+      "source_size": {
+        "x": 6,
+        "y": 13,
+        "z": 6
+      },
+      "verified_nodes": 468,
+      "wall_count": 0,
+      "wall_mismatches": 0,
+      "snapshot_sha256": "6aac81afd04d7508cad9c11ebfe71c2fde081dbbbb93d39133e29fd36acade4c",
+      "extra": {
+        "wall": {
+          "diagonal": {
+            "x": 1,
+            "z": -1
+          },
+          "inset": {
+            "cw": 0,
+            "ccw": 0
+          },
+          "curtain_joins": "footprint_edge"
+        }
+      }
+    },
+    {
+      "entrance": {
+        "x": 0,
+        "y": 2,
+        "z": 5
+      },
+      "entrance_kind": "door",
+      "ground_offset": 1,
+      "id": "roman_wall_postern",
+      "label": "Roman postern",
+      "required_nodes": [
+        "mcl_core:brick_block",
+        "mcl_core:dirt",
+        "mcl_core:gravel",
+        "mcl_core:sandstone",
+        "mcl_core:sandstonesmooth",
+        "mcl_core:sandstonesmooth2",
+        "mcl_core:stone_smooth",
+        "mcl_doors:spruce_door_b_1",
+        "mcl_doors:spruce_door_b_3",
+        "mcl_doors:spruce_door_t_1",
+        "mcl_doors:spruce_door_t_3",
+        "mcl_stairs:stair_brick_block"
+      ],
+      "rotation": 0,
+      "size": {
+        "x": 3,
+        "y": 10,
+        "z": 10
+      },
+      "source_max": {
+        "x": 314,
+        "y": 16,
+        "z": 205
+      },
+      "source_min": {
+        "x": 312,
+        "y": 7,
+        "z": 196
+      },
+      "source_size": {
+        "x": 3,
+        "y": 10,
+        "z": 10
+      },
+      "verified_nodes": 300,
+      "wall_count": 0,
+      "wall_mismatches": 0,
+      "snapshot_sha256": "6aac81afd04d7508cad9c11ebfe71c2fde081dbbbb93d39133e29fd36acade4c",
+      "extra": {
+        "wall": {
+          "axis": "x",
+          "inner": 0,
+          "middle": 1,
+          "outer": 2,
+          "inset": {
+            "cw": 0,
+            "ccw": 0
+          },
+          "passage_axis": "z",
+          "passages": [
+            {
+              "min": 5,
+              "max": 6
+            }
+          ],
+          "curtain_joins": "footprint_edge"
+        }
+      }
     }
   ],
   "runtime_validation": {
     "inventory_lists": 2976,
-    "metadata_nodes": 5984,
-    "non_air_nodes": 599420,
-    "placements": 204
+    "metadata_nodes": 6056,
+    "non_air_nodes": 610644,
+    "placements": 224
   }
 }
