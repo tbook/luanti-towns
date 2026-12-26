@@ -572,9 +572,15 @@ g+5 to g+8 along the postern's full length with the normal curtain profile,
 gallery included. The template supplies only g+1..g+4: the passage, the doors
 and the band. The contract check covers g+1..g+4 only.
 
-The corner has no rows: its `wall` holds `diagonal` (outward, `{x=1, z=-1}`
-in workshop orientation) and `inset` 0 and 0, and nothing else. Its
-attachment is that diagonal direction alone.
+The corner has no `axis`, `inner` or `outer`: its `wall` holds `diagonal`
+(outward, `{x=1, z=-1}` in workshop orientation), `middle` and `inset` 0 and 0.
+`middle` is the capture-local index, on each axis, of the wall's middle row (the
+corridor) where the wall meets the tower: `{x=2, z=3}` puts the three rows at
+x 1..3 and z 2..4, on the authored openings (x=2 on the +z face, z=3 on the -x
+face, at g+8 and g+9, and at g+2 and g+3 on the +z face). The generator places the footprint
+from it, so it stands at distances 2 to 7 beyond the town rectangle. The asset
+test checks `middle` against the template's openings; re-exporting the corner
+with the openings moved must update it (#561).
 
 Canonical heights: foundation y=0, finished ground g at y=1, L2 floor g+4 at
 y=5, cap g+7 at y=8, walk g+8 at y=9. The postern check covers g+1..g+4 along

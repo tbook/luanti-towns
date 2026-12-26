@@ -136,20 +136,39 @@ local function low_end(g, c, centre)
 	return g.sigma > 0 and s0 or s0 - (g.run - 1)
 end
 
+-- The corner tower. Its metadata gives the template's own axes: `diagonal` is
+-- the outward direction and `middle` the template index, on each axis, of the
+-- wall's middle row where the wall meets that face (the authored openings).
+-- The middle row stands at distance inner_offset + (thickness - 1) / 2 beyond
+-- the town rectangle, so the footprint's distance range on a template axis
+-- follows from the index and the axis's outward sign. A template axis lands on
+-- the world axis the rotation sends it to.
 local function corner_candidate(id, entry, R, d, ground, style)
 	local w = entry and entry.wall
-	if not (w and w.diagonal and entry.size.x == entry.size.z) then return nil end
-	local outer = style.inner_offset + style.thickness - 1
+	if not (w and w.diagonal and w.middle and entry.size.x == entry.size.z) then return nil end
 	local size = entry.size.x
-	local function span(positive, lo, hi)
-		if positive then return hi - (size - 1 - outer), hi + outer end
-		return lo - outer, lo + (size - 1 - outer)
+	local rotation = rotation_for(w.diagonal, d)
+	if not rotation then return nil end
+	local mid = style.inner_offset + math.floor((style.thickness - 1) / 2)
+	local function range(axis)
+		local sign = w.diagonal[axis]
+		local a = mid + sign * (0 - w.middle[axis])
+		local b = mid + sign * (size - 1 - w.middle[axis])
+		return math.min(a, b), math.max(a, b)
 	end
-	local x1, x2 = span(d.x > 0, R.x1, R.x2)
-	local z1, z2 = span(d.z > 0, R.z1, R.z2)
+	-- The template axis that becomes the world x axis.
+	local x_axis = rotate(rotation, {x = 1, z = 0}).x ~= 0 and "x" or "z"
+	local z_axis = x_axis == "x" and "z" or "x"
+	local function span(positive, lo_edge, hi_edge, axis)
+		local lo, hi = range(axis)
+		if positive then return hi_edge + lo, hi_edge + hi end
+		return lo_edge - hi, lo_edge - lo
+	end
+	local x1, x2 = span(d.x > 0, R.x1, R.x2, x_axis)
+	local z1, z2 = span(d.z > 0, R.z1, R.z2, z_axis)
 	local y = ground - (entry.ground_offset or 0)
 	return {
-		asset = id, rotation = rotation_for(w.diagonal, d),
+		asset = id, rotation = rotation,
 		min = {x = x1, y = y, z = z1}, max = {x = x2, y = y + entry.size.y - 1, z = z2},
 		corner = {direction = {x = d.x, z = d.z}}, tower = true,
 		inset = {cw = w.inset and w.inset.cw or 0, ccw = w.inset and w.inset.ccw or 0},

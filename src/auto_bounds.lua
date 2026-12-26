@@ -429,6 +429,18 @@ function M.new(providers)
 		if type(w) == "table" and (w.axis == "x" or w.axis == "z") and is_int(w.inner) then
 			local across = w.axis == "x" and f.size.x or f.size.z
 			roman_far = math.max(roman_far, roman_style.inner_offset - w.inner + across)
+		elseif type(w) == "table" and type(w.diagonal) == "table" and type(w.middle) == "table" then
+			-- A corner tower (#561): its middle row stands at the style's middle
+			-- distance, and each template axis runs outward from the diagonal sign.
+			local mid = roman_style.inner_offset + math.floor((roman_style.thickness - 1) / 2)
+			for _, axis in ipairs({"x", "z"}) do
+				if is_int(w.middle[axis]) and is_int(w.diagonal[axis]) then
+					local last = (axis == "x" and f.size.x or f.size.z) - 1
+					local far = math.max(mid + w.diagonal[axis] * (0 - w.middle[axis]),
+						mid + w.diagonal[axis] * (last - w.middle[axis]))
+					roman_far = math.max(roman_far, far + 1)
+				end
+			end
 		end
 	end
 

@@ -837,7 +837,7 @@
       "rotation": 0,
       "entrance": {"x": 312, "y": 9, "z": 189},
       "entrance_kind": "opening",
-      "wall": {"diagonal": {"x": 1, "z": -1}, "inset": {"cw": 0, "ccw": 0}, "curtain_joins": "footprint_edge"}
+      "wall": {"diagonal": {"x": 1, "z": -1}, "middle": {"x": 2, "z": 3}, "inset": {"cw": 0, "ccw": 0}, "curtain_joins": "footprint_edge"}
     },
     {
       "id": "roman_wall_tower",

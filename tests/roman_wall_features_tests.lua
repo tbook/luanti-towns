@@ -179,8 +179,8 @@ for _, c in ipairs(selected) do
 end
 
 -- With the wall rows at distances 3..5 no footprint reaches the town's edge
--- rows except a corner tower's innermost row, so nothing overlaps a block, a
--- site or (apart from its own exit street) a street.
+-- rows (a corner tower starts at distance 2, #561), so nothing overlaps a
+-- block, a site or (apart from its own exit street) a street.
 for _, c in ipairs(list) do
 	for _, b in ipairs(plan.blocks) do
 		eq(overlap(rect_of(c), b.rect), false, c.asset .. " at (" .. c.min.x .. "," .. c.min.z .. ") clear of block " .. b.name)
@@ -190,9 +190,7 @@ for _, c in ipairs(list) do
 			eq(overlap(rect_of(c), st.rect), false, c.asset .. " at (" .. c.min.x .. "," .. c.min.z .. ") clear of street " .. st.name)
 		end
 	end
-	-- Inside the town rectangle only the corner towers' inner edge row.
-	local inside = overlap(rect_of(c), R) and not (c.corner ~= nil)
-	eq(inside, false, c.asset .. " at (" .. c.min.x .. "," .. c.min.z .. ") stays outside the town")
+	eq(overlap(rect_of(c), R), false, c.asset .. " at (" .. c.min.x .. "," .. c.min.z .. ") stays outside the town")
 end
 
 -- The strip before a postern door is paved across the passage.
@@ -336,6 +334,132 @@ do
 			eq(grid[vk(x, G + 7, z)] ~= nil, true, "the cap runs over the postern")
 		end
 	end
+end
+
+-- Corner towers (#561): the footprint follows the asset's `wall.middle`, so the
+-- wall's middle row (the corridor) meets the authored openings on both sides of
+-- all four corners. Walk the built nodes: the template is placed first and the
+-- wall's changes (doorways included) are applied over it.
+do
+	local read_mts = dofile("tests/mts_reader.lua")
+	local entry = catalog.entries.roman_wall_corner
+	local template = read_mts("schematics/templates/" .. entry.path:match("[^/]+$"))
+	local mid = BASE + 1
+	local size = entry.size.x
+	local remaining = features.remaining_wall(wall, footprints)
+	remaining.placed_features = selected
+	local changes = walls.inspect(remaining, G, region, node_info, never)
+	local grid = {}
+	for _, ch in ipairs(changes) do grid[vk(ch.x, ch.y, ch.z)] = ch.name end
+	local function rotate_local(x, z, rotation)
+		if rotation == 0 then return x, z end
+		if rotation == 90 then return z, size - 1 - x end
+		if rotation == 180 then return size - 1 - x, size - 1 - z end
+		return size - 1 - z, x
+	end
+	-- Node at a world position: the wall's change, else the template in the
+	-- tower's footprint, else the flat ground.
+	local function node_at(c, x, y, z)
+		local over = grid[vk(x, y, z)]
+		if over then return over end
+		if x >= c.min.x and x <= c.max.x and z >= c.min.z and z <= c.max.z then
+			for fx = 0, size - 1 do
+				for fz = 0, size - 1 do
+					local rx, rz = rotate_local(fx, fz, c.rotation)
+					if c.min.x + rx == x and c.min.z + rz == z then return (template.at(fx, y - c.min.y, fz)) end
+				end
+			end
+		end
+		return flat(nil, y)
+	end
+	local function free(c, x, y, z)
+		local name = node_at(c, x, y, z)
+		return name == "air" or name == profile.TORCH
+	end
+	-- Feet level reached stepping onto (x, z) from feet level y: level, one
+	-- down, or one up (a jump); a floor under it and two free nodes.
+	local function step(c, y, x, z)
+		for _, ny in ipairs({y, y - 1, y + 1}) do
+			if free(c, x, ny, z) and free(c, x, ny + 1, z) and not free(c, x, ny - 1, z) then return ny end
+		end
+	end
+	local seen = {}
+	for _, c in ipairs(selected) do
+		if c.corner then
+			local d = c.corner.direction
+			local label = ("corner (%d,%d)"):format(d.x, d.z)
+			seen[#seen + 1] = label
+			-- The footprint stands wholly outside the town, at distances
+			-- mid - middle .. mid - middle + size - 1 (either end) on both axes.
+			local w = entry.wall
+			for _, axis in ipairs({"x", "z"}) do
+				local lo = d[axis] > 0 and c.min[axis] - R[axis .. "2"] or R[axis .. "1"] - c.max[axis]
+				local hi = d[axis] > 0 and c.max[axis] - R[axis .. "2"] or R[axis .. "1"] - c.min[axis]
+				eq(hi - lo + 1, size, label .. " footprint is the template's size on " .. axis)
+				-- Which template axis is this world axis: the rotation tells.
+				local tx = (rotate_local(1, 0, c.rotation) ~= rotate_local(0, 0, c.rotation)) and "x" or "z"
+				local ta = axis == "x" and tx or (tx == "x" and "z" or "x")
+				local sign = w.diagonal[ta]
+				eq(math.min(mid + sign * (0 - w.middle[ta]), mid + sign * (size - 1 - w.middle[ta])), lo,
+					label .. " nearest distance on " .. axis)
+				eq(lo > 0, true, label .. " stands outside the town on " .. axis)
+				eq(hi >= BASE + 2, true, label .. " covers the outer wall row on " .. axis)
+			end
+			-- Both walls: along the run the wall's middle row ends at the
+			-- footprint, and the tower's face there is the authored opening.
+			local cw = d.x == d.z and {x = d.x, z = 0} or {x = 0, z = d.z}
+			for _, m in ipairs({{x = d.x, z = 0}, {x = 0, z = d.z}}) do
+				-- The run approaches the tower along the other axis, toward d.
+				local a = m.x ~= 0 and {x = 0, z = d.z} or {x = d.x, z = 0}
+				local function cell(i, r)
+					local x = m.x ~= 0 and (d.x > 0 and R.x2 + mid or R.x1 - mid) + r * m.x
+						or (a.x > 0 and c.min.x - 1 or c.max.x + 1) + i * a.x
+					local z = m.z ~= 0 and (d.z > 0 and R.z2 + mid or R.z1 - mid) + r * m.z
+						or (a.z > 0 and c.min.z - 1 or c.max.z + 1) + i * a.z
+					return x, z
+				end
+				local rlabel = label .. (m.x ~= 0 and " x wall" or " z wall")
+				-- No gap in the wall beside the corridor: inner and outer rows
+				-- are solid up to the cap right to the tower.
+				for _, r in ipairs({-1, 1}) do
+					for i = 0, 1 do
+						local x, z = cell(i, r)
+						for y = G + 1, G + 7 do
+							eq(free(c, x, y, z), false, ("%s row %d is solid at i=%d g+%d"):format(rlabel, r, i, y - G))
+						end
+					end
+				end
+				-- The wall walk enters through the authored opening.
+				local x0, z0 = cell(0, 0)
+				eq(free(c, x0, G + 8, z0) and free(c, x0, G + 9, z0), true, rlabel .. " walk is open at the tower")
+				local y = G + 8
+				for i = 1, 3 do
+					local x, z = cell(i, 0)
+					y = step(c, y, x, z)
+					eq(y, G + 8 - (i >= 2 and 1 or 0), ("%s walk reaches node %d into the tower"):format(rlabel, i))
+					if not y then break end
+				end
+				-- The gallery ends in the doorway on the tower's face.
+				local fx, fz = cell(1, 0)
+				eq(free(c, fx, G + 5, fz) and free(c, fx, G + 6, fz), true, rlabel .. " gallery doorway is open")
+				local gx, gz = cell(0, 0)
+				eq(free(c, gx, G + 5, gz) and free(c, gx, G + 6, gz), true, rlabel .. " gallery is open up to the tower")
+				-- Ground tunnel: only on the clockwise run of a corner with a stairwell.
+				local tunnel = m.x == cw.x and m.z == cw.z and not c.stairless
+				eq(free(c, fx, G + 1, fz), tunnel, rlabel .. " ground doorway only with a stairwell")
+				if tunnel then
+					local ty = G + 1
+					for i = 0, 3 do
+						local x, z = cell(i, 0)
+						ty = step(c, ty, x, z)
+						eq(ty ~= nil, true, ("%s tunnel reaches node %d into the tower"):format(rlabel, i))
+						if not ty then break end
+					end
+				end
+			end
+		end
+	end
+	eq(#seen, 4, "all four corner towers are walked")
 end
 
 -- Fallbacks. A gate that cannot be placed leaves its exit to the graded
@@ -499,6 +623,7 @@ do
 				eq(l[i].corner ~= nil and stairwell_clashes(l[i], l), true, label .. "only a clashing corner is stairless")
 			end
 		end
+		against(p.boundary.rects[1], "the town rectangle")
 		for _, b in ipairs(p.content.buildings) do against(b.rect, b.building_id) end
 		for name, site in pairs(p.sites) do against(site.rect, name) end
 		local rest = features.remaining_wall(w, masks_of(l))
