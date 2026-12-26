@@ -96,18 +96,29 @@ local FACEDIR = {["0:1"] = 0, ["1:0"] = 1, ["0:-1"] = 2, ["-1:0"] = 3}
 
 -- Stairwell, middle row. For each k (1 at the tower's clockwise face): a = air,
 -- s = stair, f = mottled fill, by height above g. Anything unlisted keeps the
--- curtain profile. The upper stair climbs from the gallery over k=3..5 to the
--- walk; the lower tunnel is flat for k=1..4 and climbs over k=5..8 to the
--- gallery.
+-- curtain profile. A player steps up half a node at a time with a box 1.8 tall
+-- that still overlaps the column behind, so the column before each step, and
+-- the stair itself, need 3 free nodes above the surface (2 elsewhere): the
+-- column before a flight's first step and every step that has a higher one
+-- after it. The gallery is only 2 high, so the last step of the lower flight
+-- (which arrives level with the gallery) keeps its 2.
+--
+-- k=1,2 are plain tunnel and gallery, so the cap stays whole beside the tower
+-- and there is room to walk round the opening in the walk. The upper stair
+-- climbs from the gallery over k=4..6 to the walk, its approach (k=3) and
+-- steps opening the cap. The lower tunnel is flat for k=1..5 and climbs over
+-- k=6..9 to the gallery, its headroom cut through the band and under the
+-- upper flight's fill.
 local STAIRWELL = {
 	[1] = {a = {1, 2, 5, 6}},
 	[2] = {a = {1, 2, 5, 6}},
-	[3] = {a = {1, 2, 6, 7}, s = {5}},
-	[4] = {a = {1, 2, 7}, f = {5}, s = {6}},
-	[5] = {a = {2, 3}, f = {5, 6}, s = {1, 7}},
-	[6] = {a = {3, 4}, f = {5, 6}, s = {2}},
-	[7] = {a = {4, 5}, f = {6}, s = {3}},
-	[8] = {s = {4}},
+	[3] = {a = {1, 2, 5, 6, 7}},
+	[4] = {a = {1, 2, 6, 7}, s = {5}},
+	[5] = {a = {1, 2, 3, 7}, f = {5}, s = {6}},
+	[6] = {a = {2, 3, 4}, f = {5, 6}, s = {1, 7}},
+	[7] = {a = {3, 4, 5}, f = {6}, s = {2}},
+	[8] = {a = {4, 5, 6}, s = {3}},
+	[9] = {s = {4}},
 }
 M.STAIRWELL_LENGTH = #STAIRWELL
 

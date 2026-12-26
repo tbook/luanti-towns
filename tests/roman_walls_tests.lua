@@ -266,7 +266,7 @@ local function tower_wall(placement, omit, footprint)
 	return w, build(w, flat, omit)
 end
 local function air_set(grid, x, z, from, to)
-	for y = G + from, G + to do eq(name_at(grid, x, y, z), "air", ("air at %d,%d,%d"):format(x, y - G, z)) end
+	for y = G + from, G + to do local n = name_at(grid, x, y, z); eq(n == profile.TORCH and "air" or n, "air", ("air at %d,%d,%d"):format(x, y - G, z)) end
 end
 local FP = {x1 = 8, x2 = 12, z1 = -6, z2 = -1}
 local function south_tower(n)
@@ -285,36 +285,41 @@ for n = 0, 1 do
 		eq(at(k, h), profile.STAIR, ("stair at k=%d h=%d%s"):format(k, h, label))
 		eq(g2[vk(X(k), G + h, -3)].param2, 3, "stairs face up the run (-x)")
 	end
-	-- Lower tunnel: flat k=1..4, then climbing to the gallery at k=8.
-	for k = 1, 4 do air_set(g2, X(k), -3, 1, 2) end
-	stair(5, 1); stair(6, 2); stair(7, 3); stair(8, 4)
-	air_set(g2, X(5), -3, 2, 3); air_set(g2, X(6), -3, 3, 4); air_set(g2, X(7), -3, 4, 5); air_set(g2, X(8), -3, 5, 5)
-	-- Upper stair: gallery floor, then climbing over k=3..5 to the walk.
-	air_set(g2, X(1), -3, 5, 6); air_set(g2, X(2), -3, 5, 6)
-	stair(3, 5); stair(4, 6); stair(5, 7)
-	air_set(g2, X(3), -3, 6, 7); air_set(g2, X(4), -3, 7, 8); air_set(g2, X(5), -3, 8, 9)
-	-- Cap opening over k=3..4 only; the walk stays solid at k=1..2 and beyond k=5.
+	-- Lower tunnel: flat k=1..5, then climbing to the gallery at k=9. Three
+	-- free nodes above the column before the first step and above every step
+	-- that has a higher one after it (#560); the last step meets the gallery.
+	for k = 1, 5 do air_set(g2, X(k), -3, 1, 2) end
+	stair(6, 1); stair(7, 2); stair(8, 3); stair(9, 4)
+	air_set(g2, X(5), -3, 3, 3)
+	air_set(g2, X(6), -3, 2, 4); air_set(g2, X(7), -3, 3, 5); air_set(g2, X(8), -3, 4, 6); air_set(g2, X(9), -3, 5, 6)
+	-- Upper stair: gallery floor (k=1..3), then climbing over k=4..6 to the walk.
+	for k = 1, 3 do air_set(g2, X(k), -3, 5, 6) end
+	air_set(g2, X(3), -3, 7, 7)
+	stair(4, 5); stair(5, 6); stair(6, 7)
+	air_set(g2, X(4), -3, 6, 8); air_set(g2, X(5), -3, 7, 9); air_set(g2, X(6), -3, 8, 9)
+	-- Cap opening over k=3..5 only; the walk stays solid at k=1..2 (room to
+	-- walk round the opening) and beyond k=6.
 	eq(at(1, 7) ~= "air" and at(2, 7) ~= "air", true, "the walk stays solid beside the tower" .. label)
-	eq(at(3, 7), "air", "cap opened at k=3"); eq(at(4, 7), "air", "cap opened at k=4")
-	eq(at(6, 7) ~= "air" and at(7, 7) ~= "air" and at(8, 7) ~= "air", true, "the walk continues past the stair")
-	eq(SANDSTONE[at(4, 5)], true, "fill under the upper stair")
-	eq(SANDSTONE[at(5, 5)] and SANDSTONE[at(5, 6)], true, "gallery filled under the stair top")
-	local lower_top = {2, 2, 2, 2, 3}
-	local upper_bottom = {5, 5, 6, 7, 8}
-	for k = 1, 5 do
-		local solid = 0
+	for k = 3, 5 do eq(at(k, 7), "air", "cap opened at k=" .. k) end
+	for k = 7, 9 do eq(at(k, 7) ~= "air", true, "the walk continues past the stair at k=" .. k) end
+	eq(SANDSTONE[at(5, 5)], true, "fill under the upper stair")
+	eq(SANDSTONE[at(6, 5)] and SANDSTONE[at(6, 6)], true, "gallery filled under the stair top")
+	-- Between the flights: what is not carved stays solid, so each flight keeps
+	-- its own floor, support and ceiling.
+	local lower_top = {2, 2, 2, 3, 3, 4, 5, 6, 6}
+	local upper_bottom = {5, 5, 5, 5, 6, 7, 8, 9, 9}
+	for k = 1, 6 do
 		for h = lower_top[k] + 1, upper_bottom[k] - 1 do
-			if at(k, h) ~= "air" then solid = solid + 1 end
+			eq(at(k, h) ~= "air", true, ("solid between the flights at k=%d h=%d"):format(k, h))
 		end
-		eq(solid >= 2 and solid == upper_bottom[k] - lower_top[k] - 1, true, "solid separation at k=" .. k)
 	end
-	for k = 1, 8 do
+	for k = 1, 9 do
 		for _, z in ipairs({-2, -4}) do
 			eq(name_at(g2, X(k), G + 2, z) ~= "air" and name_at(g2, X(k), G + 5, z) ~= "air", true,
 				"walls stay closed beside the stairwell" .. label)
 		end
 	end
-	eq(name_at(g2, X(9), G + 5, -3), "air", "the gallery continues past the stairwell")
+	eq(name_at(g2, X(10), G + 5, -3), "air", "the gallery continues past the stairwell")
 	-- Doorways in the body wall row: L1 and L2 clockwise, L2 counter-clockwise.
 	air_set(g2, 8 + n, -3, 1, 2); air_set(g2, 8 + n, -3, 5, 6); air_set(g2, 12 - n, -3, 5, 6)
 	eq(g2[vk(12 - n, G + 1, -3)], nil, "no L1 doorway on the counter-clockwise side" .. label)
@@ -334,6 +339,102 @@ for n = 0, 1 do
 	for x2 = 0, 7 do eq(name_at(g2, x2, G + 8, -3), "air", "nothing above the walk") end
 	-- The ccw gallery is open from the far side up to its body wall row.
 	air_set(g2, 13, -3, 5, 6)
+end
+
+-- Headroom (#560): walk the built nodes up both flights. A player steps up
+-- half a node at a time with a box 1.8 tall that still overlaps the column
+-- behind, so the column before the first step and every stair that has a
+-- higher step after it need 3 free nodes above the surface; every other
+-- position on the way needs the gallery's 2.
+do
+	local function solid(grid, x, y, z)
+		if y <= G then return true end
+		local n = name_at(grid, x, y, z)
+		return n ~= "air" and n ~= profile.TORCH
+	end
+	local function free(grid, x, y, z) return not solid(grid, x, y, z) end
+	local function is_stair(grid, x, y, z) return name_at(grid, x, y, z) == profile.STAIR end
+	-- Climb along the middle row from column k0 with feet node s0 on the floor
+	-- until feet reach node goal on a floor. Returns {{k, base, need}}.
+	local function climb(grid, X, k0, s0, goal)
+		local out, k, s, onstair = {}, k0, s0, false
+		while true do
+			local x = X(k)
+			local base = onstair and s + 1 or s
+			local nx = X(k + 1)
+			local up_stair, next_s, next_on
+			if is_stair(grid, nx, s + 1, -3) and onstair then
+				up_stair, next_s, next_on = true, s + 1, true
+			elseif not onstair and is_stair(grid, nx, s, -3) then
+				up_stair, next_s, next_on = true, s, true
+			elseif onstair and solid(grid, nx, s, -3) and not is_stair(grid, nx, s, -3) then
+				next_s, next_on = s + 1, false
+			elseif not onstair and solid(grid, nx, s - 1, -3) and not is_stair(grid, nx, s - 1, -3) then
+				next_s, next_on = s, false
+			else
+				error(("no way on from column %d (feet node %d)"):format(k, s))
+			end
+			out[#out + 1] = {k = k, base = base, need = up_stair and 3 or 2}
+			if not next_on and next_s == goal then break end
+			k, s, onstair = k + 1, next_s, next_on
+		end
+		return out
+	end
+	for n = 0, 1 do
+		local label = " (inset " .. n .. ")"
+		local _, g2 = tower_wall(south_tower(n), nil, FP)
+		local function X(k) return 8 + n - k end
+		-- Lower flight: ground tunnel to the gallery floor.
+		local lower = climb(g2, X, 1, G + 1, G + 5)
+		local tall = {}
+		for _, c in ipairs(lower) do
+			for y = c.base, c.base + c.need - 1 do
+				eq(free(g2, X(c.k), y, -3), true, ("lower flight: k=%d has air at feet+%d%s"):format(c.k, y - c.base, label))
+			end
+			if c.need == 3 then tall[#tall + 1] = c.k end
+		end
+		eq(table.concat(tall, ","), "5,6,7,8", "lower flight: 3 free nodes from the column before the first step" .. label)
+		-- Upper flight: gallery floor to the wall walk.
+		local upper = climb(g2, X, 1, G + 5, G + 8)
+		tall = {}
+		for _, c in ipairs(upper) do
+			for y = c.base, c.base + c.need - 1 do
+				eq(free(g2, X(c.k), y, -3), true, ("upper flight: k=%d has air at feet+%d%s"):format(c.k, y - c.base, label))
+			end
+			if c.need == 3 then tall[#tall + 1] = c.k end
+		end
+		eq(table.concat(tall, ","), "3,4,5", "upper flight: 3 free nodes from the column before the first step" .. label)
+		-- The walk: a standable route round the opening, and no other hole.
+		local function standable(x, z)
+			return solid(g2, x, G + 7, z) and not is_stair(g2, x, G + 7, z)
+				and free(g2, x, G + 8, z) and free(g2, x, G + 9, z)
+		end
+		local holes = {}
+		for k = 1, 9 do
+			for _, z in ipairs({-2, -3, -4}) do
+				eq(solid(g2, X(k), G + 7, z) or (z == -3 and k >= 3 and k <= 6), true,
+					("no hole in the walk at k=%d z=%d%s"):format(k, z, label))
+			end
+			if not standable(X(k), -3) then holes[#holes + 1] = k end
+		end
+		eq(table.concat(holes, ","), "3,4,5,6", "only the stair opening interrupts the middle of the walk" .. label)
+		eq(standable(X(1), -3) and standable(X(2), -3), true, "the walk is whole beside the tower" .. label)
+		local seen, queue = {[X(2) .. ":-3"] = true}, {{X(2), -3}}
+		local i = 1
+		while queue[i] do
+			local x, z = queue[i][1], queue[i][2]
+			i = i + 1
+			for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
+				local nx, nz = x + d[1], z + d[2]
+				if not seen[nx .. ":" .. nz] and nx <= X(1) and nx >= X(9) and nz >= -4 and nz <= -2 and standable(nx, nz) then
+					seen[nx .. ":" .. nz] = true
+					queue[#queue + 1] = {nx, nz}
+				end
+			end
+		end
+		eq(seen[X(7) .. ":-3"], true, "a route round the opening reaches the walk beyond it" .. label)
+		eq(seen[X(5) .. ":-2"], true, "the inner row passes the opening" .. label)
+	end
 end
 
 -- Omission fallback: a missing column anywhere in the 24 keeps the gallery.
@@ -372,9 +473,9 @@ do
 	w.placed_features = {tower}
 	local g2 = build(w)
 	local function at(k, h) return name_at(g2, -3, G + h, k - 1) end
-	for k = 1, 4 do eq(at(k, 1), "air", "corner tunnel flat at k=" .. k) end
-	eq(g2[vk(-3, G + 5, 2)].name, profile.STAIR, "corner stairs climb along the west wall")
-	eq(g2[vk(-3, G + 5, 2)].param2, 0, "facing north")
+	for k = 1, 5 do eq(at(k, 1), "air", "corner tunnel flat at k=" .. k) end
+	eq(g2[vk(-3, G + 5, 3)].name, profile.STAIR, "corner stairs climb along the west wall")
+	eq(g2[vk(-3, G + 5, 3)].param2, 0, "facing north")
 	eq(name_at(g2, -3, G + 5, -1), "air", "corner doorway on the west side")
 	eq(name_at(g2, -1, G + 5, -3), "air", "corner doorway on the south side")
 end
@@ -386,14 +487,16 @@ do
 		local w = features.remaining_wall(walls.plan(roman_plan()), {FP})
 		local _, changes = build(w)
 		local written = {}
-		for _, c in ipairs(changes) do written[vk(c.x, c.y, c.z)] = c end
+		for _, c in ipairs(changes) do
+			if c.name ~= profile.TORCH then written[vk(c.x, c.y, c.z)] = c end
+		end
 		return w, written
 	end
 	local tower = south_tower(1)
 	local w, written = prepare()
 	local out = profile.carve(w, {tower}, G, written, never)
 	eq(#out > 0, true, "carve returns its new changes")
-	eq(written[vk(6, G + 5, -3)] and written[vk(6, G + 5, -3)].name, profile.STAIR, "carve places the upper stair")
+	eq(written[vk(5, G + 5, -3)] and written[vk(5, G + 5, -3)].name, profile.STAIR, "carve places the upper stair")
 	eq(written[vk(7, G + 1, -3)], nil, "and cuts the tunnel out of the wall")
 	local door = false
 	for _, c in ipairs(out) do
@@ -401,10 +504,10 @@ do
 	end
 	eq(door, true, "carve returns the L2 doorway")
 	w, written = prepare()
-	out = profile.carve(w, {tower}, G, written, function(pos) return pos.x == 6 and pos.y == G + 5 and pos.z == -3 end)
+	out = profile.carve(w, {tower}, G, written, function(pos) return pos.x == 5 and pos.y == G + 5 and pos.z == -3 end)
 	for _, c in pairs(written) do eq(c.name ~= profile.STAIR, true, "a protected stairwell voxel skips the stairwell") end
 	eq(written[vk(7, G + 1, -3)] ~= nil, true, "the tunnel is not cut")
-	eq(written[vk(6, G + 5, -3)], nil, "the gallery stays open")
+	eq(written[vk(5, G + 5, -3)], nil, "the gallery stays open")
 	door = false
 	for _, c in ipairs(out) do
 		if c.x == 9 and c.z == -3 and c.y == G + 5 then door = true end
@@ -431,7 +534,7 @@ do
 		local mz = m.z ~= 0 and (d.z > 0 and R.z2 + 4 or R.z1 - 4)
 		local x0 = mx or (t.x > 0 and xr[2] + 1 or xr[1] - 1)
 		local z0 = mz or (t.z > 0 and zr[2] + 1 or zr[1] - 1)
-		local at = g2[vk(x0 + 2 * t.x, G + 5, z0 + 2 * t.z)]
+		local at = g2[vk(x0 + 3 * t.x, G + 5, z0 + 3 * t.z)]
 		local label = ("corner %d,%d"):format(d.x, d.z)
 		eq(at and at.name, profile.STAIR, label .. " stairs run along the clockwise wall")
 		eq(at and at.param2, FACEDIR[t.x .. ":" .. t.z], label .. " stairs face up the run")
