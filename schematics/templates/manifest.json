@@ -2,10 +2,7 @@
   "world": "TownsWorkshop",
   "snapshot_sha256": "89004666a537699f5ee3f4ed3a22d51559b79c06e40e42c17f849ae2087ad3f8",
   "last_export_buildings": [
-    "roman_wall_corner",
-    "roman_wall_tower",
     "roman_wall_postern",
-    "roman_wall_gatehouse",
     "roman_wall_gatehouse_double"
   ],
   "buildings": [
@@ -2943,7 +2940,7 @@
     },
     {
       "entrance": {
-        "x": 11,
+        "x": 12,
         "y": 2,
         "z": 1
       },
@@ -2979,14 +2976,14 @@
       ],
       "rotation": 270,
       "size": {
-        "x": 19,
+        "x": 20,
         "y": 15,
         "z": 8
       },
       "source_max": {
         "x": 317,
         "y": 21,
-        "z": 272
+        "z": 273
       },
       "source_min": {
         "x": 310,
@@ -2996,12 +2993,12 @@
       "source_size": {
         "x": 8,
         "y": 15,
-        "z": 19
+        "z": 20
       },
-      "verified_nodes": 2280,
+      "verified_nodes": 2400,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "6aac81afd04d7508cad9c11ebfe71c2fde081dbbbb93d39133e29fd36acade4c",
+      "snapshot_sha256": "74c9d5817439d4fd154776776446903df0c577eaeb32b06d23117baf52b8998f",
       "extra": {
         "wall": {
           "axis": "z",
@@ -3019,8 +3016,8 @@
               "max": 8
             },
             {
-              "min": 10,
-              "max": 11
+              "min": 11,
+              "max": 12
             }
           ],
           "curtain_joins": "footprint_edge"
@@ -3107,8 +3104,7 @@
         "mcl_doors:spruce_door_b_1",
         "mcl_doors:spruce_door_b_3",
         "mcl_doors:spruce_door_t_1",
-        "mcl_doors:spruce_door_t_3",
-        "mcl_stairs:stair_brick_block"
+        "mcl_doors:spruce_door_t_3"
       ],
       "rotation": 0,
       "size": {
@@ -3134,7 +3130,7 @@
       "verified_nodes": 300,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "6aac81afd04d7508cad9c11ebfe71c2fde081dbbbb93d39133e29fd36acade4c",
+      "snapshot_sha256": "74c9d5817439d4fd154776776446903df0c577eaeb32b06d23117baf52b8998f",
       "extra": {
         "wall": {
           "axis": "x",
@@ -3160,7 +3156,7 @@
   "runtime_validation": {
     "inventory_lists": 2976,
     "metadata_nodes": 6056,
-    "non_air_nodes": 610644,
+    "non_air_nodes": 610752,
     "placements": 224
   }
 }

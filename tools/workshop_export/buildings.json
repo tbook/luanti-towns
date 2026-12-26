@@ -887,16 +887,16 @@
       "id": "roman_wall_gatehouse_double",
       "label": "Roman double gatehouse",
       "scan_min": {"x": 308, "y": 7, "z": 252},
-      "scan_max": {"x": 319, "y": 23, "z": 274},
+      "scan_max": {"x": 319, "y": 23, "z": 275},
       "floor_y": 7,
       "capture_min": {"x": 310, "y": 7, "z": 254},
-      "capture_max": {"x": 317, "y": 21, "z": 272},
+      "capture_max": {"x": 317, "y": 21, "z": 273},
       "ground_y": 8,
       "clip_to_capture": true,
       "rotation": 270,
       "entrance": {"x": 311, "y": 9, "z": 261},
       "entrance_kind": "opening",
-      "wall": {"axis": "z", "inner": 2, "middle": 3, "outer": 4, "inset": {"cw": 1, "ccw": 1}, "passage_axis": "x", "passages": [{"min": 7, "max": 8}, {"min": 10, "max": 11}], "curtain_joins": "footprint_edge"}
+      "wall": {"axis": "z", "inner": 2, "middle": 3, "outer": 4, "inset": {"cw": 1, "ccw": 1}, "passage_axis": "x", "passages": [{"min": 7, "max": 8}, {"min": 11, "max": 12}], "curtain_joins": "footprint_edge"}
     },
     {
       "id": "roman_palace",

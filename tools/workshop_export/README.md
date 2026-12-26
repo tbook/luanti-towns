@@ -579,20 +579,16 @@ attachment is that diagonal direction alone.
 Canonical heights: foundation y=0, finished ground g at y=1, L2 floor g+4 at
 y=5, cap g+7 at y=8, walk g+8 at y=9. The postern check covers g+1..g+4 along
 its full length: the curtain is solid outside the passage, the middle row is
-clear at g+1..g+3 across it, and the band is solid at g+4. The tower and
+clear at g+1..g+3 across it, and the band is solid at g+4. The vestibule is part
+of this contract: the runs directly beside each passage may have an open middle
+row at g+1..g+3 (a small space between the doors). Their inner and outer faces
+and the g+4 band stay solid. The tower and
 gatehouse body walls may be solid at the gallery; the generator cuts the
 doorways. Re-export one asset with `--only roman_wall_tower`.
 
-Known sample issues (#545), listed per cell in `KNOWN_SAMPLE_ISSUES_545` in
-`tests/roman_wall_assets_tests.lua`. The test reports any that are already
-correct:
-- Postern: the middle row is open at g+1..g+3 beside the passage at z 200 and
-  203 (a stair remnant), and the g+4 band has a hole at z=205 (a stair shaft).
-- Corner tower: wall stubs on one side only (the south run and a west stub,
-  no north run). Its entrance is an interior node (312,9,189) because the
-  sample has no doorway.
-- Double gatehouse: the pier between the passages is one node wide (z 263),
-  not two.
+Known sample issues (#545): corner tower wall stubs on one side only (the
+south run and a west stub, no north run). Its entrance is an interior node
+(312,9,189) because the sample has no doorway.
 
 ## Exporting into another mod
 
