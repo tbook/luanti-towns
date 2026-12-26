@@ -415,7 +415,15 @@ countryside.
   search. A crossing that cannot be graded (water, a building, a protected
   node, terrain not met within 16 columns) is reported and left alone: the
   street just ends at the boundary, with no flat stub. Unwalled graded ramps
-  are added to the outskirts reservation footprints.
+  are added to the outskirts reservation footprints. A walled town never
+  leaves a bare hole (#572): a gatehouse or postern is built even when its
+  outside road fails (the outside approach only decides road, dock or
+  nothing). On "water in approach" a dock (`roads.pier` in span mode, as wide
+  as the passage columns, one dock centred on a double gatehouse) starts at the
+  gate's outer face; otherwise the gate opens onto nothing. Neither is
+  published as a Country Roads exit. A gate that cannot be placed at all
+  leaves its bare opening: graded as a road when it can be, else closed with
+  wall (`walls.close_openings`).
 - Add a sparse fringe related to roads leaving the gates or town edge. Use a
   small set of rural structures and avoid spreading development everywhere.
 - Tune building mix, block interiors, lighting, pacing,

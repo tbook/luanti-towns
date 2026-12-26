@@ -1010,13 +1010,26 @@ local function build(result, done, automatic_context)
 								return nil, "wall join: " .. omission.reason .. blocker_text(omission.blocker), r
 							end
 						end
+						local is_protected = function(pos) return protection_check(automatic_context, pos) end
 						local changes, omissions, length, profile = walls.approach(feature.outside_approach,
-							result.ground_y, r, env.node_info, function(pos) return protection_check(automatic_context, pos) end)
+							result.ground_y, r, env.node_info, is_protected)
 						if #omissions > 0 then
-							return nil, "outside road: " .. omissions[1].reason .. blocker_text(omissions[1].blocker), r
+							-- No road reaches the ground: the gate stands anyway (#572), with a
+							-- dock from its outer face when the water allows one, else going
+							-- nowhere. It is not an exit either way.
+							local reason = omissions[1].reason
+							local dock = reason == "approach: water in approach" and walls.pier(
+								feature.outside_approach, result.ground_y, r, env.node_info, is_protected, true)
+							feature.dock = dock or nil
+							feature.approach_length = dock and dock.footprint_length or nil
+							feature.approach_profile = nil
+							if not dock then
+								warning(summary, ("%s at (%d,%d) has no outside road or dock: %s%s"):format(feature.asset,
+									feature.min.x, feature.min.z, reason, blocker_text(omissions[1].blocker)))
+							end
+							return ok, detail, raw_region, dock and dock.changes, clearance
 						end
-						feature.approach_length = length
-						feature.approach_profile = profile
+						feature.dock, feature.approach_length, feature.approach_profile = nil, length, profile
 						return ok, detail, raw_region, changes, clearance
 					end
 					return ok, detail, raw_region, nil, clearance
@@ -1067,7 +1080,8 @@ local function build(result, done, automatic_context)
 					local meta_ok, meta_error = pcall(walls.clear_metadata, core, overwritten)
 					if not meta_ok then warning(summary, "tower metadata cleanup failed: " .. tostring(meta_error)) end
 					placed_candidates[#placed_candidates + 1] = feature
-					if feature.approach_length and feature.outside_approach then
+					if feature.dock then record_piers(result, {feature.dock}) end
+					if feature.approach_length and feature.outside_approach and not feature.dock then
 						record_exit(result, exit_source(feature.asset),
 							feature.outside_approach, feature.outside_approach[1].direction,
 							feature.approach_length, feature.approach_profile)
@@ -1104,9 +1118,9 @@ local function build(result, done, automatic_context)
 				local is_protected = function(pos) return protection_check(automatic_context, pos) end
 				-- Openings left without a gatehouse/postern get the graded ramp.
 				local c, o, ramp_failures, graded_footprints, graded, piers = walls.inspect_graded(remaining,
-					result.ground_y, r, env.node_info, is_protected)
+					result.ground_y, r, env.node_info, is_protected, true)
 				for _, f in ipairs(ramp_failures) do
-					warning(summary, ("wall opening at (%d,%d) left ungraded: %s%s"):format(
+					warning(summary, ("wall opening at (%d,%d) closed with wall, no road: %s%s"):format(
 						f.x, f.z, f.reason, blocker_text(f.blocker)))
 				end
 				return c, o, r, graded_footprints, graded, piers

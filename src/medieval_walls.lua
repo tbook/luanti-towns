@@ -27,6 +27,7 @@ M.approach_rect = roads.approach_rect
 M.approach_bounds = roads.approach_bounds
 M.bare_crossings = roads.crossings
 M.grade_openings = roads.grade
+M.pier = roads.pier
 
 function M.clear_metadata(core, changes)
 	local cleaned = {}
@@ -1085,15 +1086,46 @@ function M.inspect(wall, ground, region, node_info, protected)
 	return changes, omissions
 end
 
+-- A copy of `wall` with the wall rows rebuilt across the crossings in
+-- `failures` (town_roads.grade omissions carrying `columns`), so that an
+-- opening that has neither a gate nor a road is closed, never left as a hole.
+-- The new cells are the rows plan() cut out; inspect() builds them as it does
+-- any other wall cell.
+function M.close_openings(wall, failures)
+	local style = M.STYLES[wall.style or "medieval"]
+	local closed, closing = {}, {}
+	for _, f in ipairs(failures) do
+		for _, o in ipairs(f.columns or {}) do closed[o] = true end
+	end
+	local out = {}
+	for k, v in pairs(wall) do out[k] = v end
+	out.cells, out.openings = {}, {}
+	for _, c in ipairs(wall.cells) do out.cells[#out.cells + 1] = c end
+	for _, o in ipairs(wall.openings) do
+		if closed[o] then
+			for distance = style.inner_offset - 1, style.inner_offset + style.thickness - 2 do
+				out.cells[#out.cells + 1] = {x = o.x + o.direction.x * distance, z = o.z + o.direction.z * distance,
+					direction = o.direction,
+					depth = wall.style == "roman" and distance - (style.inner_offset - 1) or nil}
+			end
+		else out.openings[#out.openings + 1] = o end
+	end
+	return out
+end
+
 -- Grade bare openings, then inspect the wall. Ramp changes come last so they
 -- win over wall clearance. A failed grade leaves the street ending at the wall
 -- (no flat stub). Returns changes, omissions, ramp failures, and the footprint
 -- of each graded ramp (for outskirts reservation), then the graded ramps with
 -- their node profiles and the gate piers built instead (town_roads.grade).
-function M.inspect_graded(wall, ground, region, node_info, protected)
-	local ramp, failures, footprints, graded, piers = M.grade_openings(wall.openings, ground, region, node_info, protected)
+-- With `close_failed` (walled towns), an opening whose ramp fails has no pier
+-- either: the wall is built across it (close_openings).
+function M.inspect_graded(wall, ground, region, node_info, protected, close_failed)
+	local ramp, failures, footprints, graded, piers = M.grade_openings(wall.openings, ground, region,
+		node_info, protected, close_failed)
 	for _, c in ipairs(wall.openings) do c.graded = true end
-	local changes, omissions = M.inspect(wall, ground, region, node_info, protected)
+	local target = close_failed and #failures > 0 and M.close_openings(wall, failures) or wall
+	local changes, omissions = M.inspect(target, ground, region, node_info, protected)
 	for _, c in ipairs(ramp) do changes[#changes + 1] = c end
 	return changes, omissions, failures, footprints, graded, piers
 end

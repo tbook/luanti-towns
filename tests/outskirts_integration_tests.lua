@@ -1033,14 +1033,20 @@ do
 	local join = features.gate_join_cells(target, planned_wall)[1]
 	local road_writes, gate_placements = {}, {}
 	local road_blocked, join_blocked, road_rise = false, false, false
+	local water_outside, dock_writes = false, {}
+	defs["mcl_core:water_source"] = {liquid = true, walkable = false}
 	towns.builder.core_env = function(...)
 		local env = previous_env(...)
 		env.open_region = function() return {get = function(x, y, z)
+			if water_outside and (x - road.x) * target.direction.x + (z - road.z) * target.direction.z >= 0 then
+				return y <= 7 and "mcl_core:stone" or y <= 9 and "mcl_core:water_source" or "air"
+			end
 			if road_blocked and x == road.x and z == road.z and y == 11 then return "test:building" end
 			if join_blocked and x == join.x and z == join.z and y == 11 then return "test:building" end
 			local dist = (x - road.x) * target.direction.x + (z - road.z) * target.direction.z
 			return y <= (road_rise and dist >= 2 and 12 or 10) and "mcl_core:stone" or "air"
 		end, set = function(x, y, z, name)
+			if y == 10 and name == "mcl_core:wood" then dock_writes[x .. ":" .. z] = true end
 			if y == 10 and name == target.material then road_writes[x .. ":" .. z] = true end
 		end, commit = function() end} end
 		env.place_structure = function(st)
@@ -1071,9 +1077,41 @@ do
 	eq(reaches_ramp_end, true, "ramp longer than four columns is reserved from outskirts")
 	road_rise = false
 	road_blocked, gate_placements, road_writes = true, {}, {}
+	test_result.exit_candidates = nil
 	towns.populated.build(test_result, function(s) summary = s end)
-	eq(gate_placements[target.pos.x .. ":" .. target.pos.z], nil,
-		"blocked real outside approach omits its gatehouse")
+	eq(gate_placements[target.pos.x .. ":" .. target.pos.z], true,
+		"blocked real outside approach still places its gatehouse (#572)")
+	local blocked_road_writes = 0
+	for _, c in ipairs(target.outside_approach) do
+		if road_writes[c.x .. ":" .. c.z] then blocked_road_writes = blocked_road_writes + 1 end
+	end
+	eq(blocked_road_writes, 0, "gatehouse with a blocked outside road paves no road")
+	local blocked_exits = 0
+	for _, e in ipairs(test_result.exit_candidates or {}) do
+		if e.source == "wall_gatehouse" and e.columns[1].x == road.x and e.columns[1].z == road.z then blocked_exits = blocked_exits + 1 end
+	end
+	eq(blocked_exits, 0, "gatehouse with a blocked outside road is not an exit")
+	-- Water outside the gate (#572): the gatehouse stands, a dock starts at its
+	-- outer face on the passage columns, and the gate is not an exit.
+	road_blocked, water_outside, gate_placements, road_writes, dock_writes = false, true, {}, {}, {}
+	test_result.exit_candidates = nil
+	towns.populated.build(test_result, function(s) summary = s end)
+	eq(gate_placements[target.pos.x .. ":" .. target.pos.z], true, "gatehouse with water outside is placed")
+	for _, c in ipairs(target.outside_approach) do
+		eq(dock_writes[c.x .. ":" .. c.z], true, "dock deck starts on the outside passage column")
+		eq(road_writes[c.x .. ":" .. c.z], nil, "no road is paved over the water")
+	end
+	local inside_gate = 0
+	for k in pairs(dock_writes) do
+		local x, z = k:match("(-?%d+):(-?%d+)")
+		x, z = tonumber(x), tonumber(z)
+		if x >= target.min.x and x <= target.max.x and z >= target.min.z and z <= target.max.z then
+			inside_gate = inside_gate + 1
+		end
+	end
+	eq(inside_gate, 0, "dock does not start inside the gate footprint")
+	eq(#(test_result.exit_candidates or {}), 0, "a gate with a dock is not published as an exit")
+	water_outside = false
 	road_blocked, join_blocked, gate_placements = false, true, {}
 	towns.populated.build(test_result, function(s) summary = s end)
 	eq(gate_placements[target.pos.x .. ":" .. target.pos.z], true,
@@ -1581,7 +1619,7 @@ do
 	towns.populated.build(failed_test, function(s) failed_summary = s end)
 	eq(failed_summary ~= nil, true, "walled build with obstructed openings completes")
 	eq(#(failed_test.wall_feature_footprints or {}), 0, "failed bare-opening grades reserve nothing")
-	eq(table.concat(failed_summary.warnings or {}, "\n"):find("left ungraded", 1, true) ~= nil, true,
+	eq(table.concat(failed_summary.warnings or {}, "\n"):find("closed with wall", 1, true) ~= nil, true,
 		"failed bare-opening grade is warned about")
 	obstructed = false
 	towns.builder.core_env, towns.site_search.core_env = previous_env, previous_core_env

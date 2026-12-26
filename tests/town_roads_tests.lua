@@ -340,6 +340,34 @@ do
 	eq(failures2[1].reason, "approach: water in approach", "failed pier reports the water")
 	eq(#graded2 + #piers2, 0, "failed pier builds nothing")
 
+	-- A gate's dock (#572) is as wide as its passage columns and starts at the
+	-- first column, so it lines up with the passage and meets its floor.
+	for _, width in ipairs({2, 4}) do
+		local plan = roads.pier(cols(width), 0, lake, info, none, true)
+		eq(plan ~= nil, true, "span pier fits a " .. width .. "-wide gate")
+		local deck_z, deck_x = {}, {}
+		for _, d in ipairs(named(plan.changes, roads.PIER_DECK)) do
+			if d.y == 0 then deck_z[d.z] = true; deck_x[d.x] = true end
+		end
+		for z = 20, 20 + width - 1 do eq(deck_z[z], true, "deck covers passage column " .. z) end
+		eq(deck_z[19] == nil and deck_z[20 + width] == nil, true, "deck is exactly the passage width")
+		eq(deck_x[10], true, "deck starts at the first outside column")
+		eq(#plan.columns, width, "dock columns are the passage columns")
+	end
+	-- Water must be open beside the wider deck too: a 4-wide gate at a narrow cove fails.
+	local cove = world(function(x, y, z)
+		if y <= -3 then return "mcl_core:stone" end
+		if x < 12 then return y <= -1 and "mcl_core:stone" or nil end
+		if y == -1 and z >= 19 and z <= 24 then return "mcl_core:water_source" end
+		if y == -1 then return "mcl_core:stone" end
+		return nil
+	end)
+	eq(roads.pier(cols(4), 0, cove, info, none, true), nil, "span pier needs open water beside its deck")
+	-- no_pier: a failed approach is reported with its columns for the wall closer.
+	local _, nf, _, _, np = roads.grade(cols(2), 0, lake, info, none, true)
+	eq(#nf == 1 and #np == 0, true, "no_pier leaves the failure instead of building a pier")
+	eq(#nf[1].columns, 2, "failure carries the crossing's columns")
+
 	-- The pier region covers the pier, its open-water margin and the post depth.
 	local b = roads.approach_bounds(cols(2), 0)
 	eq(b.max.x >= 10 + roads.PIER_MAX_LENGTH + roads.PIER_BEYOND, true, "pier bounds reach past the tip")
