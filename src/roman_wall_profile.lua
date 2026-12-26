@@ -296,7 +296,8 @@ end
 -- gallery runs on over it. The geometry comes from the footprint alone. The
 -- gallery is sealed solid at a footprint end whose neighbouring wall column is
 -- missing or omitted, so it never opens onto a void (a neighbouring feature
--- footprint closes it itself). Posterns get no doorways or stairwell.
+-- footprint closes it itself). Posterns get no doorways or stairwell. A tower
+-- with stairless = true keeps its L2 doorway but gets no stairwell.
 local function rewrite_postern(ctx, p, seed)
 	local m = p.direction
 	if not (m and (m.x == 0 or m.z == 0)) then return end
@@ -380,7 +381,7 @@ local function carve_towers(ctx, placements, seed)
 					if open then
 						local bx, bz = c0.x - (n + 1) * u.x, c0.z - (n + 1) * u.z
 						doorway(ctx, bx, bz, M.L2_STAND)
-						if run.s == 1 then
+						if run.s == 1 and not p.stairless then
 							ctx.m = m
 							local mid = {x = c0.x - n * u.x, z = c0.z - n * u.z}
 							local plan = stairwell_fits(ctx, mid, t, seed)

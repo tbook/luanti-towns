@@ -25,7 +25,7 @@ return {
 	-- Main city rectangle (issue #351), authored, offsets from the forum centre.
 	-- The boundary is this plus each terminal compound; no other site, street or
 	-- block may leave it.
-	main_rect = {x1 = -95, z1 = -88, x2 = 85, z2 = 85},
+	main_rect = {x1 = -91, z1 = -87, x2 = 81, z2 = 79},
 
 	-- Street profiles (issue #172), by name; an arm picks one with `profile`.
 	-- A lane is `width` nodes across, centred on the street, paved with
@@ -54,7 +54,7 @@ return {
 		-- The cardo meets its portico directly, without a forecourt (#462).
 		south = {street = "cardo_south", length = 72, profile = "lane",
 			terminal = {name = "roman_palace", id = "roman_palace", rotation = 90}},
-		east = {street = "decumanus_east", length = 59, arch = "arch_east", arch_rotation = 90, profile = "lane"},
+		east = {street = "decumanus_east", length = 58, arch = "arch_east", arch_rotation = 90, profile = "lane"},
 		west = {street = "decumanus_west", length = 59, arch = "arch_west", arch_rotation = 270, profile = "lane"},
 	},
 	arch_id = "arch",
@@ -74,7 +74,8 @@ return {
 	},
 
 	-- Ring street (issue #164): a loop behind the main streets, as secondary
-	-- bands five nodes wide (issue #461), except west, four wide (#522).
+	-- bands five nodes wide (issue #461), except west and south_outer, four wide
+	-- (#522, #558), south_west, two wide, and the two four-wide bath streets.
 	-- Position bands to meet the adjacent landmarks. Each band is the node range
 	-- from..to outward from the forum edge (as arm positions) along the axis
 	-- of its arm, and span = {lo, hi}, the compass extent across it (x for
@@ -82,26 +83,32 @@ return {
 	-- cardo; the north and north_outer bands cross the east and west bands; the
 	-- south and south_outer bands run across the east band. The west and
 	-- west_outer bands cross the decumanus and reach the bath; south, south_west
-	-- and east_outer meet their arms at T-junctions. south_west runs along the
-	-- south edge of the bath. Listed in street order.
+	-- and east_outer meet their arms at T-junctions. south_west runs south of the
+	-- bath, nine nodes from it; bath_west and bath_east join it to the bath's two
+	-- south entrances (#558). Every band that reaches the boundary leaves it as a
+	-- road exit (src/town_roads.lua). Listed in street order.
 	band_material = "mcl_core:gravel",
 	bands = {
 		-- #490: continue west beside the hippodrome to the site boundary.
-		{name = "north", arm = "north", from = 19, to = 23, span = {-95, 81}},
+		{name = "north", arm = "north", from = 19, to = 23, span = {-91, 81}},
 		{name = "north_outer", arm = "north", from = 51, to = 55, span = {-91, 81}},
 		{name = "south", arm = "south", from = 27, to = 31, span = {3, 81}},
-		{name = "south_outer", arm = "south", from = 59, to = 63, span = {3, 81}},
+		{name = "south_outer", arm = "south", from = 59, to = 62, span = {3, 81}},
 		-- #464: east reaches the south boundary; west reaches the north boundary.
 		-- These bypass the terminal landmarks using the existing secondary streets.
-		{name = "east", arm = "east", from = 23, to = 27, span = {-88, 70}},
+		{name = "east", arm = "east", from = 23, to = 27, span = {-87, 70}},
 		-- #470: both western bands cross the decumanus and end at the bath.
-		{name = "west", arm = "west", from = 23, to = 26, span = {-23, 85}},
+		{name = "west", arm = "west", from = 23, to = 26, span = {-23, 79}},
 		-- Issue #353: west_outer ends at the hippodrome’s south side;
 		-- south_west meets the southern cardo beside the bath; east_outer links domus_3.
 		{name = "west_outer", arm = "west", from = 52, to = 56, span = {-23, 40}},
-		{name = "south_west", arm = "south", from = 52, to = 56, span = {-91, -4}},
+		{name = "south_west", arm = "south", from = 61, to = 62, span = {-91, -4}},
 		-- Extend one node south to keep the junction with the narrowed south band.
 		{name = "east_outer", arm = "east", from = 52, to = 56, span = {-42, -4}},
+		-- Short streets from the bath's two south entrances to south_west: the
+		-- west one lines up with west_outer, the east one with west.
+		{name = "bath_west", arm = "west", from = 52, to = 55, span = {-76, -68}},
+		{name = "bath_east", arm = "west", from = 24, to = 27, span = {-76, -68}},
 	},
 
 	-- arm/side: street arm and which side of it the building stands on.
@@ -181,6 +188,11 @@ return {
 		{name = "ring_south_outer_inner_east", ring = "south_outer", side = "inner", from = 53, to = 81},
 		{name = "west_outer_west", ring = "west_outer", side = "outer", from = 6, to = 33},
 		{name = "south_west_outer", ring = "south_west", side = "outer", from = -91, to = -7},
+		-- Nine deep, between south_west and the bath, split round the bath's two
+		-- entrance streets (x -71..-68 and -43..-40).
+		{name = "south_west_inner_west", ring = "south_west", side = "inner", from = -91, to = -72},
+		{name = "south_west_inner_middle", ring = "south_west", side = "inner", from = -67, to = -44},
+		{name = "south_west_inner_east", ring = "south_west", side = "inner", from = -39, to = -4},
 		{name = "east_amph_north", ring = "north", side = "inner", from = 73, to = 81},
 		{name = "east_outer_east", ring = "east_outer", side = "outer", from = -41, to = -7},
 		-- #470: develop both sides of west_outer and the west side of west.
@@ -192,7 +204,7 @@ return {
 		-- One extra southern boundary node allows ordinary nine-deep blocks.
 		-- Keep the palace frontage open; the smaller block starts east of it.
 		{name = "southeast_edge", ring = "south_outer", side = "outer", from = 43, to = 81},
-		{name = "palace_east_edge", ring = "south_outer", side = "outer", from = 29, to = 37},
+		{name = "palace_east_edge", ring = "south_outer", side = "outer", from = 6, to = 37},
 		-- #522: ordinary buildings in the strip between the hippodrome and ring_west.
 		{name = "hippodrome_east", ring = "west", side = "outer", from = 39, to = 65},
 	},
@@ -206,18 +218,22 @@ return {
 	-- the ring streets and every landmark are unchanged.
 	walled_variant = {
 		arms = {
-			-- Street z 15..85 (main_rect z2 = 85).
-			north = {street = "cardo_north", length = 71, profile = "lane", gate_end = true},
-			-- Street z -16..-88 (main_rect z1 = -88).
-			south = {street = "cardo_south", length = 73, profile = "lane", gate_end = true},
+			-- Street z 15..79 (main_rect z2 = 79).
+			north = {street = "cardo_north", length = 65, profile = "lane", gate_end = true},
+			-- Street z -16..-87 (main_rect z1 = -87).
+			south = {street = "cardo_south", length = 72, profile = "lane", gate_end = true},
 		},
 		block_patches = {
 			-- The cardo's end is flanked by ordinary blocks where the forecourt
 			-- and palace were: these run flush to the street edge (x = 3 / x = -4).
-			outer_north_east = {from = 3},
+			-- The outer-row blocks at the four corners stop one node short of the
+			-- boundary corner, which a corner tower occupies (#558).
+			outer_north_east = {from = 3, to = 80},
 			outer_north_west_east = {to = -4},
 			palace_east_edge = {from = 3},
-			south_west_outer = {to = -4},
+			outer_north_west = {from = -90},
+			southeast_edge = {to = 80},
+			south_west_outer = {from = -90, to = -4},
 		},
 		-- Wall features (issue #549), placed by src/roman_wall_features.lua from
 		-- the catalog's `wall` metadata, so re-exporting an asset needs no edit
@@ -238,11 +254,18 @@ return {
 				{asset = "roman_wall_gatehouse", street = "decumanus_east_exit"},
 				{asset = "roman_wall_gatehouse", street = "decumanus_west_exit"},
 			},
-			-- The three ring streets that reach the boundary.
+			-- Every ring street that reaches the boundary; ring_north and
+			-- ring_north_outer leave on both sides, one postern per side.
 			posterns = {
-				{asset = "roman_wall_postern", street = "ring_north"},
+				{asset = "roman_wall_postern", street = "ring_north", side = "east"},
+				{asset = "roman_wall_postern", street = "ring_north", side = "west"},
 				{asset = "roman_wall_postern", street = "ring_west"},
 				{asset = "roman_wall_postern", street = "ring_east"},
+				{asset = "roman_wall_postern", street = "ring_north_outer", side = "east"},
+				{asset = "roman_wall_postern", street = "ring_north_outer", side = "west"},
+				{asset = "roman_wall_postern", street = "ring_south"},
+				{asset = "roman_wall_postern", street = "ring_south_outer"},
+				{asset = "roman_wall_postern", street = "ring_south_west"},
 			},
 		},
 	},

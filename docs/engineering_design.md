@@ -410,8 +410,8 @@ countryside.
   streets, 2 for secondary streets, centred on the street (the gate and postern
   widths), whatever the street width inside the town. Walled towns grade bare
   openings (those without a gatehouse or postern) after the wall stage; towns
-  without a wall (unwalled medieval, and Roman, which has three arch exit
-  strips) grade all exits in a stage between city margins and the outskirts
+  without a wall (unwalled medieval, and Roman, whose eleven crossings are the
+  two arch exit strips and every ring street that reaches an edge) grade all exits in a stage between city margins and the outskirts
   search. A crossing that cannot be graded (water, a building, a protected
   node, terrain not met within 16 columns) is reported and left alone: the
   street just ends at the boundary, with no flat stub. Unwalled graded ramps
@@ -461,24 +461,28 @@ forecourt. Its imported steps and 18 beds are preserved; ordinary building
 selection excludes it. The Roman boundary is the
 authored `main_rect` plus one compound rectangle around each terminal landmark
 (the box grown by `margin` on the three sides away from the forum); `plan.bounds`
-is their enclosing rectangle. A ring of nine
+is their enclosing rectangle. Since #558 `main_rect` is x -91..81, z -87..79
+(trimmed of the cleared but unused ground around the town); every street that
+reaches its edge leaves it as a road exit. A ring of eleven
 secondary bands (issue #164; the outer north and south bands were added in
 issue #202; west_outer, south_west and east_outer in issue #353) surrounds the forum: the north and north-outer bands cross the cardo
 and the east and west bands, the east arm crosses the east band, the south and
 south-outer bands run across the east band. The west and west_outer bands cross
 the western decumanus and end against the bath’s north edge (#470); south,
-south_west and east_outer meet their arms at T-junctions. The theatre stands
+south_west and east_outer meet their arms at T-junctions; two short four-wide
+streets (bath_west and bath_east, #558) join south_west to the bath's two
+south entrances. The theatre stands
 against the forum’s west side, with its cavea entrance still facing the
 decumanus. The former west_forum_south block is occupied by the theatre;
 Three blocks face the new bath roads: west_bath_east and west_bath_middle
 also face the decumanus, while west_bath_west stops south of the arch. The
 six-node frontage between the theatre and bath is too short for ordinary
-buildings. The south_west band runs
-along the bath’s south edge.
+buildings. The south_west band (two wide, since #558) runs
+nine nodes south of the bath, and a nine-deep row of blocks stands between them.
 The main rectangle extends one node farther south to provide nine nodes of
 building depth below south_outer. Blocks southeast_edge (east of the eastern
 road) and palace_east_edge (a nine-node frontage east of the palace) use the
-existing ring-block format. The palace facade and its cardo approach stay open;
+existing ring-block format (palace_east_edge now starts at x 6, beside the cardo, so no grass strip separates the palace from the town). The palace facade and its cardo approach stay open;
 the eastern road extends to the new southern boundary. Three insulae (issue #202)
 stand flush against the inner north and south bands on their outer side.
 The imported basilica (issue #217) replaces the domus nearest the forum: it

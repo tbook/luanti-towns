@@ -49,9 +49,11 @@ do
 	local plan = assert(planner.plan({x = 0, z = 0}, 1, {town_type = "roman"}))
 	eq(plan.town_type, "roman", "Roman plan type")
 	local exits = roads.exits(plan)
-	eq(#exits, 22, "Roman exit columns")  -- #522: ring_west is four wide, losing its west column at z 86
-	eq(#roads.crossings(exits), 5, "Roman exits form five crossings")
-	eq(table.concat(widths(exits), ","), "2,2,2,4,4", "Roman crossing widths")
+	-- #558: every street that reaches the boundary leaves it (ring_north and
+	-- ring_north_outer on both sides): 11 crossings and 48 columns.
+	eq(#exits, 48, "Roman exit columns")
+	eq(#roads.crossings(exits), 11, "Roman exits form eleven crossings")
+	eq(table.concat(widths(exits), ","), "2,2,2,2,2,2,2,2,2,4,4", "Roman crossing widths")
 	local dirs = {}
 	for _, e in ipairs(exits) do
 		dirs[e.direction.x .. "," .. e.direction.z] = true
@@ -62,9 +64,23 @@ do
 	eq(dirs["1,0"] and dirs["-1,0"], true, "Roman exits face east and west")
 	eq(dirs["0,1"], true, "north exit bypasses Jupiter")
 	eq(dirs["0,-1"], true, "south exit bypasses palace")
-	-- The east exit is a 4x4 square; street_at ties go to the first street.
-	local east = roads.street_at(plan, 85, plan.center.z - 1, {x = 1, z = 0})
-	eq(east and east.name, "decumanus_east_exit", "east 4x4 exit street_at")
+	-- The east exit street is one node long and four wide (#558): an exit street
+	-- takes its axis from its arm, not from its longer side.
+	local east = roads.street_at(plan, 81, plan.center.z - 1, {x = 1, z = 0})
+	eq(east and east.name, "decumanus_east_exit", "one-node east exit street_at")
+	eq(east.rect.x2 - east.rect.x1, 0, "the east exit street is one node long")
+	eq(roads.street_at(plan, 81, plan.center.z - 1, {x = 0, z = 1}), nil, "a one-node exit street has no north-south axis")
+	-- A street with exits on both sides publishes both: ring_north and
+	-- ring_north_outer leave the east and the west edge.
+	local sides = {}
+	for _, e in ipairs(exits) do
+		local s = roads.street_at(plan, e.x - e.direction.x, e.z - e.direction.z, e.direction)
+		if s and (s.name == "ring_north" or s.name == "ring_north_outer") then
+			sides[s.name .. e.direction.x] = true
+		end
+	end
+	eq(sides.ring_north1 and sides["ring_north-1"] and sides.ring_north_outer1 and sides["ring_north_outer-1"], true,
+		"ring_north and ring_north_outer each exit on both sides")
 end
 
 -- Missing boundary or streets yields an empty list rather than an error.

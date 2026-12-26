@@ -41,10 +41,10 @@ for _, c in ipairs(list) do
 end
 eq(by_asset.roman_wall_gatehouse_double, 2, "double gatehouses on both cardo ends")
 eq(by_asset.roman_wall_gatehouse, 2, "single gatehouses on both decumanus ends")
-eq(by_asset.roman_wall_postern, 3, "posterns at the three ring-street exits")
+eq(by_asset.roman_wall_postern, 9, "posterns at the nine ring-street exits")
 eq(by_asset.roman_wall_corner, 4, "four corner towers")
 eq(#towers >= 4 and #towers <= 12, true, "inline towers every 30 to 40 blocks (" .. #towers .. ")")
-eq(#list, 2 + 2 + 3 + 4 + #towers, "nothing else is listed")
+eq(#list, 2 + 2 + 9 + 4 + #towers, "nothing else is listed")
 
 -- The same candidates for a translated plan (the layout is data around the centre).
 do
@@ -69,7 +69,9 @@ do
 	local notes = {}
 	local fewer = roman.candidates(plan, wall, G, entries, walls, function(m) notes[#notes + 1] = m end)
 	eq(#fewer, #list - #towers, "a missing tower asset leaves out the inline towers only")
-	eq(#notes, 1, "the missing tower asset is reported once")
+	local unavailable = 0
+	for _, m in ipairs(notes) do if m:find("no inline towers", 1, true) then unavailable = unavailable + 1 end end
+	eq(unavailable, 1, "the missing tower asset is reported once")
 end
 
 -- Orientation, read from the catalog: the passage and the wall rows of every
@@ -168,7 +170,7 @@ footprints = masks_of(selected)
 do
 	local remaining = features.remaining_wall(wall, footprints)
 	eq(#remaining.openings, 0, "every exit is covered by a placed gate or postern")
-	eq(#wall.openings, 34, "the walled plan has seven exits (34 columns)")
+	eq(#wall.openings, 60, "the walled plan has thirteen exits (60 columns)")
 end
 local region = {get = flat}
 for _, c in ipairs(selected) do
@@ -240,10 +242,31 @@ local function stairwell(c)
 end
 local wall_cell = {}
 for _, cell in ipairs(wall.cells) do wall_cell[cell.x .. ":" .. cell.z] = cell end
-local tower_count = 0
+-- Does a feature's stairwell run into another feature (or the column a gate
+-- or postern reserves beside itself)?
+local function stairwell_clashes(c, list_)
+	for _, p in ipairs((stairwell(c))) do
+		local cell = {x1 = p.x, z1 = p.z, x2 = p.x, z2 = p.z}
+		for _, other in ipairs(list_) do
+			if other ~= c and (overlap(cell, rect_of(other))
+					or (other.reserve_rect ~= nil and overlap(cell, other.reserve_rect))) then
+				return true
+			end
+		end
+	end
+	return false
+end
+local tower_count, stairless = 0, {}
 for i, c in ipairs(list) do
-	if c.tower then
+	if c.tower and c.stairless then
+		-- #558: a stairwell with no room is left out, and only then.
+		stairless[#stairless + 1] = c
+		eq(stairwell_clashes(c, list), true, ("%s at (%d,%d) is stairless only because its stairwell would clash"):format(
+			c.asset, c.min.x, c.min.z))
+	elseif c.tower then
 		tower_count = tower_count + 1
+		eq(stairwell_clashes(c, list), false, ("%s at (%d,%d) keeps a stairwell clear of every feature"):format(
+			c.asset, c.min.x, c.min.z))
 		local cells, m = stairwell(c)
 		for _, p in ipairs(cells) do
 			for j, other in ipairs(list) do
@@ -265,10 +288,16 @@ for i, c in ipairs(list) do
 		end
 	end
 end
-eq(tower_count, #list - 3, "every tower, gate and corner has a stairwell to check")
+eq(tower_count, #list - by_asset.roman_wall_postern - #stairless, "every other tower, gate and corner has a stairwell to check")
+-- Only corner towers lose their stairwell, and the wall walk stays reachable:
+-- the next tower along the wall has its own, and a gallery runs between.
+eq(#stairless > 0, true, "the new postern positions leave some corner stairwell out")
+for _, c in ipairs(stairless) do
+	eq(c.corner ~= nil, true, "only a corner tower is left stairless")
+end
 
 -- Full pass through the wall inspector: every stairwell is actually built
--- (the stairs at k = 8 on the middle row), every gate and postern keeps its
+-- (the stairs at the last station on the middle row), every gate and postern keeps its
 -- passage, and nothing is omitted on flat ground.
 do
 	local remaining = features.remaining_wall(wall, footprints)
@@ -278,9 +307,21 @@ do
 	local grid = {}
 	for _, ch in ipairs(changes) do grid[vk(ch.x, ch.y, ch.z)] = ch end
 	for _, c in ipairs(selected) do
-		if c.tower then
+		if c.tower and c.stairless then
+			-- No stairs anywhere in the skipped stairwell, and the gallery its
+			-- doorway opens onto (k = 1, middle row) is open, not solid wall.
+			local cells = stairwell(c)
+			for _, p in ipairs(cells) do
+				for y = G + 1, G + 9 do
+					local node = grid[vk(p.x, y, p.z)]
+					eq(node == nil or node.name ~= profile.STAIR, true,
+						("%s at (%d,%d): no stair at (%d,%d,%d) in a skipped stairwell"):format(c.asset, c.min.x, c.min.z, p.x, y, p.z))
+				end
+			end
+			eq(grid[vk(cells[2].x, G + 5, cells[2].z)], nil, "a stairless corner's gallery stays open")
+		elseif c.tower then
 			local cells, m = stairwell(c)
-			local last = cells[#cells - 1] -- k = 8, middle row
+			local last = cells[#cells - 1] -- last station, middle row
 			local node = grid[vk(last.x, G + 4, last.z)]
 			eq(node and node.name, profile.STAIR, ("%s at (%d,%d): the stairwell is built"):format(c.asset, c.min.x, c.min.z))
 		end
@@ -402,5 +443,65 @@ for _, c in ipairs(list) do
 			eq((pos_low >= lo and pos_low <= hi) or (pos_high >= lo and pos_high <= hi), true,
 				c.asset .. " approach covers a passage end")
 		end
+	end
+end
+
+-- #558: a gate or postern at every crossing of the walled plan, one per exit
+-- of a street that leaves on two sides, and (over a range of seeds) no feature,
+-- stairwell, building or site overlapping another.
+do
+	local roads = dofile("src/town_roads.lua")
+	local full = dofile("src/planner.lua")
+	local per_street = {}
+	for _, c in ipairs(list) do
+		if c.street then
+			local key = c.street .. ":" .. c.direction.x .. "," .. c.direction.z
+			eq(per_street[key], nil, "one gate or postern per street exit " .. key)
+			per_street[key] = c
+		end
+	end
+	local crossings = roads.crossings(roads.exits(plan))
+	eq(#crossings, 13, "the walled plan has thirteen crossings")
+	for _, columns in ipairs(crossings) do
+		local e = columns[1]
+		local street = roads.street_at(plan, e.x - e.direction.x, e.z - e.direction.z, e.direction)
+		local c = street and per_street[street.id .. ":" .. e.direction.x .. "," .. e.direction.z]
+		eq(c ~= nil, true, ("a gate or postern closes the crossing at (%d,%d)"):format(e.x, e.z))
+	end
+	local north_exits = 0
+	for key in pairs(per_street) do
+		local id = tonumber(key:match("^(%d+):"))
+		for _, st in ipairs(plan.streets) do
+			if st.id == id and (st.name == "ring_north" or st.name == "ring_north_outer") then north_exits = north_exits + 1 end
+		end
+	end
+	eq(north_exits, 4, "ring_north and ring_north_outer each have a postern on both sides")
+
+	for seed = 1, 12 do
+		local p = assert(full.plan({x = 0, z = 0}, seed * 7919, {town_type = "roman", force_walls = true}))
+		local w = walls.plan(p)
+		local l = roman.candidates(p, w, G, catalog.entries, walls)
+		local label = "seed " .. seed .. ": "
+		local rects = {}
+		for i, c in ipairs(l) do rects[i] = rect_of(c) end
+		local function against(r, name)
+			for i, c in ipairs(l) do
+				eq(overlap(rects[i], r), false, label .. c.asset .. " at (" .. c.min.x .. "," .. c.min.z .. ") clear of " .. name)
+			end
+		end
+		for i = 1, #l do
+			for j = i + 1, #l do
+				eq(overlap(rects[i], rects[j]), false, label .. "features " .. i .. " and " .. j .. " do not overlap")
+			end
+			if l[i].tower and not l[i].stairless then
+				eq(stairwell_clashes(l[i], l), false, label .. "stairwell of feature " .. i .. " is clear")
+			elseif l[i].stairless then
+				eq(l[i].corner ~= nil and stairwell_clashes(l[i], l), true, label .. "only a clashing corner is stairless")
+			end
+		end
+		for _, b in ipairs(p.content.buildings) do against(b.rect, b.building_id) end
+		for name, site in pairs(p.sites) do against(site.rect, name) end
+		local rest = features.remaining_wall(w, masks_of(l))
+		eq(#rest.openings, 0, label .. "every exit of the wall is covered")
 	end
 end

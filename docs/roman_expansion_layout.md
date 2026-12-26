@@ -1,5 +1,22 @@
 # Roman expansion layout (issue #221)
 
+Current layout update (#558): the cleared ground round the town is trimmed.
+`main_rect` is x -91..81, z -87..79 (173 x 167) and total bounds are
+x -91..81, z -153..110; the bath and palace do not move. ring_north spans
+x -91..81, ring_west ends at z 79, ring_east starts at z -87, ring_south_outer
+is four wide (z -78..-75) and ring_south_west is two wide (z -78..-77, x -91..-4).
+decumanus_east is 58 long, so its exit street is one node (x 81) and takes its
+axis from its arm. Walled cardos are 65 (north, z 15..79) and 72 (south) long.
+Two four-wide streets join the bath's south entrances to ring_south_west:
+bath_west (x -71..-68) and bath_east (x -43..-40), both z -76..-68, with the
+nine-deep bath-side blocks south_west_inner_west/_middle/_east between them.
+palace_east_edge starts at x 6. Every street that reaches the boundary is a
+road exit: 11 crossings unwalled, 13 walled (ring_north and ring_north_outer
+leave on both sides), each closed by a gate or postern in a walled town. The
+walled corner blocks stop one node short of the corner tower. A corner tower
+whose stairwell would run into a postern is built without one. The diagrams
+and tables below are historical.
+
 Current layout update (#518): the Coliseum (`amphitheater`) moves one node
 toward the forum, to `at 28`, x 43..71, z 3..31, approach (58,2). It now sits
 flush against ring_east, removing the grass strip at x 43. `domus_3` is
