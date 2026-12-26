@@ -305,3 +305,49 @@ do
 	eq(published.omitted[1].reason, "dock", "pier omission reason")
 	eq(exits.valid_published(published), true, "record with dock omissions is valid")
 end
+
+-- Recorded columns are narrowed to the centred MAX_COLUMNS (#568); a double
+-- gatehouse is six wide and is published as its middle four.
+do
+	local function col_text(cols)
+		local t = {}
+		for i, c in ipairs(cols) do t[i] = c.x .. "," .. c.z end
+		return table.concat(t, " ")
+	end
+	local function line(n, t, across) -- columns at transverse t = 0 .. n-1 (+ offset)
+		local out = {}
+		for i = 0, n - 1 do
+			out[#out + 1] = across == "z" and {x = 10, z = t + i} or {x = t + i, z = 10}
+		end
+		return out
+	end
+	local plus_x, plus_z = {x = 1, z = 0}, {x = 0, z = 1}
+	-- Six wide, across z: middle four are t = 1..4.
+	eq(col_text(exits.centred_columns(line(6, 0, "z"), plus_x)), "10,1 10,2 10,3 10,4",
+		"six columns across z keep the middle four")
+	-- Six wide, across x (z-axis road): middle four are x = 1..4.
+	eq(col_text(exits.centred_columns(line(6, 0, "x"), plus_z)), "1,10 2,10 3,10 4,10",
+		"six columns across x keep the middle four")
+	-- Input order does not matter: the centre is taken across the road.
+	local shuffled = {{x = 10, z = 3}, {x = 10, z = 0}, {x = 10, z = 5}, {x = 10, z = 2},
+		{x = 10, z = 1}, {x = 10, z = 4}}
+	eq(col_text(exits.centred_columns(shuffled, plus_x)), "10,1 10,2 10,3 10,4",
+		"unsorted six columns are centred and sorted")
+	-- Five wide: the odd excess drops the low side first (as town_roads.crossings).
+	eq(col_text(exits.centred_columns(line(5, 0, "z"), plus_x)), "10,0 10,1 10,2 10,3",
+		"five columns keep the first four across z")
+	-- Four or fewer come back unchanged, in input order.
+	eq(col_text(exits.centred_columns(line(4, 0, "z"), plus_x)), "10,0 10,1 10,2 10,3",
+		"four columns are unchanged")
+	local two = {{x = 7, z = 9}, {x = 7, z = 8}}
+	eq(col_text(exits.centred_columns(two, plus_x)), "7,9 7,8", "two columns keep input order")
+	-- Fresh tables: the caller's columns are not aliased.
+	local out = exits.centred_columns(two, plus_x)
+	out[1].x = 99
+	eq(two[1].x, 7, "centred columns are fresh tables")
+	-- A narrowed set normalizes as an exit.
+	local narrowed = exits.centred_columns(line(6, 0, "z"), plus_x)
+	local e = exits.normalize({source = "wall_gatehouse", direction = plus_x, columns = narrowed,
+		length = 4, profile = flat("wall_gatehouse", 10, 0, plus_x, 4).profile})
+	eq(e ~= nil, true, "a narrowed six-wide approach normalizes")
+end

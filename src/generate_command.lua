@@ -95,8 +95,8 @@ end
 -- world in publish_exits before being trusted.
 local function record_exit(result, source, columns, direction, length, profile)
 	if type(columns) ~= "table" or #columns == 0 or not profile then return end
-	local cols = {}
-	for i, c in ipairs(columns) do cols[i] = {x = c.x, z = c.z} end
+	-- A wider approach (a double gatehouse, #568) is published as its centre.
+	local cols = towns.town_exits.centred_columns(columns, direction)
 	result.exit_candidates = result.exit_candidates or {}
 	result.exit_candidates[#result.exit_candidates + 1] = {source = source,
 		direction = {x = direction.x, z = direction.z}, columns = cols, length = length, profile = profile}
