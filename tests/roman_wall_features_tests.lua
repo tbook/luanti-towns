@@ -643,3 +643,35 @@ do
 		eq(#rest.openings, 0, label .. "every exit of the wall is covered")
 	end
 end
+
+-- Every gate and postern of a walled Roman plan is published as an exit (#568):
+-- after the centring in record_exit, each normalizes, and both double
+-- gatehouses are among them, over several seeds.
+do
+	local exits = dofile("src/town_exits.lua")
+	local generic = dofile("src/planner.lua")
+	local cobble = "mcl_core:cobble"
+	for _, seed in ipairs({3, 5, 8, 13}) do
+		local p = assert(generic.plan({x = 0, z = 0}, seed, {town_type = "roman", force_walls = true}))
+		local w = walls.plan(p)
+		local label = "seed " .. seed .. ": "
+		local doubles, total = 0, 0
+		for _, c in ipairs(roman.candidates(p, w, G, catalog.entries, walls)) do
+			if c.outside_approach and c.outside_approach[1] then
+				total = total + 1
+				local cols = exits.centred_columns(c.outside_approach, c.outside_approach[1].direction)
+				local profile = {}
+				for n = 1, 4 do profile[n] = {y = G + 1, name = cobble, param2 = 0} end
+				local e, why = exits.normalize({source = "wall_gatehouse",
+					direction = c.outside_approach[1].direction, columns = cols, length = 4, profile = profile})
+				eq(e ~= nil, true, label .. c.asset .. " exit is accepted: " .. tostring(why))
+				if c.asset == "roman_wall_gatehouse_double" then
+					doubles = doubles + 1
+					eq(e and #e.columns, 4, label .. "double gatehouse publishes four columns")
+				end
+			end
+		end
+		eq(doubles, 2, label .. "both double gatehouses are exits")
+		eq(total > 0, true, label .. "the plan has gate and postern exits")
+	end
+end

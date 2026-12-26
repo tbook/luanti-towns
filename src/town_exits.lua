@@ -70,6 +70,22 @@ local function sorted_columns(columns, d)
 	return out
 end
 
+-- Columns to publish for a recorded approach: all of them when there are at
+-- most MAX_COLUMNS, otherwise the centred MAX_COLUMNS contiguous columns (the
+-- passage columns of a double gatehouse, #568). Returns fresh {x, z} tables,
+-- sorted across the road when narrowed. An odd excess drops the lower side
+-- first, as town_roads.crossings does.
+function M.centred_columns(columns, direction)
+	local out = {}
+	for i, c in ipairs(columns) do out[i] = {x = c.x, z = c.z} end
+	if #out <= M.MAX_COLUMNS then return out end
+	local function t(c) return direction.x ~= 0 and c.z or c.x end
+	table.sort(out, function(a, b) return t(a) < t(b) end)
+	local skip, narrowed = math.floor((#out - M.MAX_COLUMNS) / 2), {}
+	for j = 1, M.MAX_COLUMNS do narrowed[j] = out[skip + j] end
+	return narrowed
+end
+
 local function valid_step(s)
 	return type(s) == "table" and integer(s.y) and type(s.name) == "string" and s.name ~= ""
 		and integer(s.param2) and s.param2 >= 0 and s.param2 <= 255
