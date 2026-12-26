@@ -478,12 +478,15 @@ local function inside(rects, x, z)
 end
 
 -- The street that a boundary edge at (x,z) facing d opens onto, or nil. A
--- crossing follows the road's long axis, not its side.
+-- crossing follows the road's long axis, not its side, except for a Roman exit
+-- street, which can be a single node long (#558) and runs along its arm.
 function M.street_at(plan, x, z, d)
 	for _, s in ipairs(plan.streets) do
 		local r = s.rect
 		if x >= r.x1 and x <= r.x2 and z >= r.z1 and z <= r.z2 then
-			if d.x ~= 0 and r.x2 - r.x1 >= r.z2 - r.z1
+			if s.exit and s.arm then
+				if (s.arm == "east" or s.arm == "west") == (d.x ~= 0) then return s end
+			elseif d.x ~= 0 and r.x2 - r.x1 >= r.z2 - r.z1
 					or d.z ~= 0 and r.z2 - r.z1 >= r.x2 - r.x1 then return s end
 		end
 	end

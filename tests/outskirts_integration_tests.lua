@@ -649,7 +649,7 @@ do
 	for _, n in pairs(placed_ids) do total = total + n end
 	eq(total, #list, "every listed feature is placed")
 	eq(placed_ids.roman_wall_gatehouse_double, 2, "both double gatehouses are placed")
-	eq(placed_ids.roman_wall_postern, 3, "all three posterns are placed")
+	eq(placed_ids.roman_wall_postern, 9, "all nine posterns are placed")
 	eq(placed_ids.roman_wall_corner, 4, "all four corner towers are placed")
 	eq(summary.wall.placed > 0, true, "Roman wall nodes are counted")
 	eq(#summary.wall.features, #list, "the report counts the placed features")

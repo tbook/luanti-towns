@@ -85,7 +85,7 @@
 -- Measured basis (2026-11-02; planner.plan over 200 seeds with the default landmark
 -- profile for medieval, and Roman; see docs/automatic_towns_probe_results.md):
 --   medieval plan.bounds relative to centre: x -132..132, z -132..132 (210x151, 151x210).
---   roman plan.bounds relative to centre:    x -95..85,   z -153..110 (181x264; palace #468).
+--   roman plan.bounds relative to centre:    x -91..81,   z -153..110 (173x264; palace #468; #558 trimmed x).
 --   PLAN_EXTENT is their union. A plan outside it is declined.
 
 local M = {}

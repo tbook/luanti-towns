@@ -68,8 +68,8 @@ F.assets = {
 }
 
 -- Living Villages protected rectangle spelling: inclusive x0..z1 plus margin.
-F.protected = {x0 = 905, z0 = -2153, x1 = 1085, z1 = -1890, margin = 6}   -- plan.bounds
-F.bounds = {x1 = 905, z1 = -2153, x2 = 1085, z2 = -1890}      -- Roman plan.bounds at this centre
+F.protected = {x0 = 909, z0 = -2153, x1 = 1081, z1 = -1890, margin = 6}   -- plan.bounds
+F.bounds = {x1 = 909, z1 = -2153, x2 = 1081, z2 = -1890}      -- Roman plan.bounds at this centre
 
 -- Accepted plots. distance = Chebyshev gap between rect and plan.bounds.
 -- heights = min/max natural height under the footprint; ground_y = lower median.
@@ -78,7 +78,7 @@ F.plots = {
 		rect = {x1 = 1000, z1 = -1870, x2 = 1012, z2 = -1854}, distance = 20,
 		heights = {min = 60, max = 62}, ground_y = 61},
 	{id = "h01", class = "hut", asset = "shepherd_hut", rotation = 0, band = "far",
-		rect = {x1 = 1135, z1 = -2010, x2 = 1143, z2 = -2003}, distance = 50,
+		rect = {x1 = 1135, z1 = -2010, x2 = 1143, z2 = -2003}, distance = 54,
 		heights = {min = 63, max = 65}, ground_y = 64},
 }
 

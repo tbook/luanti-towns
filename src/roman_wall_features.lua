@@ -46,6 +46,8 @@ local SIDES = {
 	{name = "south", n = {x = 0, z = -1}}, {name = "west", n = {x = -1, z = 0}},
 }
 
+local SIDE_X = {east = 1, west = -1}
+
 local function round(v) return math.floor(v + 0.5) end
 
 local function rotate(r, v)
@@ -155,8 +157,9 @@ local function corner_candidate(id, entry, R, d, ground, style)
 	}
 end
 
--- A gate or postern closing the exits of one street. Returns the candidate
--- and its frame, or nil.
+-- A gate or postern closing the exits of one street. A street with an exit on
+-- both sides (ring_north) takes one spec per side, `side` = "east" or "west".
+-- Returns the candidate and its frame, or nil.
 local function exit_candidate(spec, kind, plan, wall, entries, ground, frames, walls, style)
 	local g = asset_geometry(entries[spec.asset], style)
 	if not g then return nil end
@@ -165,7 +168,9 @@ local function exit_candidate(spec, kind, plan, wall, entries, ground, frames, w
 	if not street then return nil end
 	local openings = {}
 	for _, o in ipairs(wall.openings) do
-		if o.street == street.id then openings[#openings + 1] = o end
+		if o.street == street.id and (not spec.side or o.direction.x == SIDE_X[spec.side]) then
+			openings[#openings + 1] = o
+		end
 	end
 	if #openings == 0 then return nil end
 	local d = openings[1].direction
@@ -260,7 +265,7 @@ function M.candidates(plan, wall, ground, entries, walls, log)
 	-- Per side: the fixed footprints along s, with the stairwell each carries.
 	local items = {north = {}, east = {}, south = {}, west = {}}
 	local function add_item(f, c, lo, hi, stair)
-		local item = {lo = lo, hi = hi, stair = stair, anchor = c.postern ~= true}
+		local item = {lo = lo, hi = hi, stair = stair, anchor = c.postern ~= true, c = c}
 		if stair then item.b = hi - (c.inset and c.inset.cw or 0) end
 		table.insert(items[f.name], item)
 	end
@@ -298,6 +303,28 @@ function M.candidates(plan, wall, ground, entries, walls, log)
 					add_item(f, c, lo, hi, true)
 				else
 					add_item(f, c, lo, hi, false)
+				end
+			end
+		end
+	end
+
+	-- A fixed feature whose stairwell would run into the next feature along the
+	-- wall, or the one column a gate or postern reserves beside itself (a corner
+	-- tower beside a postern), is left stairless: the profile
+	-- skips the stairwell and its ground doorway, and the wall walk is reached
+	-- from the neighbouring towers through the gallery.
+	for _, f in ipairs(frames) do
+		for _, item in ipairs(items[f.name]) do
+			if item.stair then
+				for _, o in ipairs(items[f.name]) do
+					local margin = o.c.reserve_rect and 1 or 0
+					if o ~= item and o.hi + margin >= item.b + 1 and o.lo - margin <= item.b + M.STAIRWELL_LENGTH then
+						item.stair = false
+						item.c.stairless = true
+						log(("towns: %s at the %s side has no stairwell: no room before the next feature"):format(
+							item.c.asset, f.name))
+						break
+					end
 				end
 			end
 		end
