@@ -213,7 +213,7 @@ for _, c in ipairs(list) do
 	end
 end
 
--- Stairwells: k = 1 .. 8 beyond the body wall, across the three wall rows,
+-- Stairwells: k = 1 .. 9 beyond the body wall, across the three wall rows,
 -- on the clockwise side. Nothing else may stand in one.
 local function cw_run(c)
 	if c.corner then
