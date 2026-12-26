@@ -2,8 +2,20 @@
   "world": "TownsWorkshop",
   "snapshot_sha256": "89004666a537699f5ee3f4ed3a22d51559b79c06e40e42c17f849ae2087ad3f8",
   "last_export_buildings": [
-    "roman_wall_postern",
-    "roman_wall_gatehouse_double"
+    "wall_tower_inline",
+    "wall_tower_inline_alt",
+    "gaboo_house",
+    "butcher_shop",
+    "tavern",
+    "well",
+    "library",
+    "roman_wall_corner",
+    "roman_wall_tower",
+    "roman_wall_gatehouse",
+    "roman_wall_gatehouse_double",
+    "roman_palace",
+    "fletcher",
+    "roman_odeon"
   ],
   "buildings": [
     {
@@ -581,7 +593,7 @@
       "verified_nodes": 1430,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "d19c530875cfb190c7d5a9f46b302dfd22e44c0f5de991ebbd53f9456588d8a4"
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f"
     },
     {
       "entrance": {
@@ -729,7 +741,6 @@
         "mcl_colorblocks:hardened_clay",
         "mcl_colorblocks:hardened_clay_orange",
         "mcl_colorblocks:hardened_clay_red",
-        "mcl_core:dirt",
         "mcl_core:dirt_with_grass",
         "mcl_core:sprucewood",
         "mcl_core:stripped_acacia",
@@ -768,7 +779,9 @@
         "z": 9
       },
       "verified_nodes": 567,
-      "snapshot_sha256": "f49aa63f63a1d0809a752296867dca9df78a1b77b8a91fcf6d6b2cea3642de7c"
+      "wall_count": 0,
+      "wall_mismatches": 0,
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f"
     },
     {
       "entrance": {
@@ -1370,6 +1383,7 @@
         "mcl_chests:chest_small",
         "mcl_core:cobble",
         "mcl_core:dirt",
+        "mcl_core:dirt_with_grass",
         "mcl_core:glass",
         "mcl_core:stonebrick",
         "mcl_core:stonebrickcarved",
@@ -1421,7 +1435,7 @@
       "verified_nodes": 1560,
       "wall_count": 4,
       "wall_mismatches": 0,
-      "snapshot_sha256": "dc1f5d4ebf9c75c86c7bd122a338610c2368f29b7b3864773045ebfdfef4f75b"
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f"
     },
     {
       "entrance": {
@@ -1436,6 +1450,9 @@
       "required_nodes": [
         "mcl_core:cobble",
         "mcl_core:dirt",
+        "mcl_core:dirt_with_grass",
+        "mcl_core:gravel",
+        "mcl_core:mossycobble",
         "mcl_core:stonebrick",
         "mcl_core:water_source",
         "mcl_stairs:slab_wood",
@@ -1473,7 +1490,7 @@
       "verified_nodes": 336,
       "wall_count": 12,
       "wall_mismatches": 0,
-      "snapshot_sha256": "dc1f5d4ebf9c75c86c7bd122a338610c2368f29b7b3864773045ebfdfef4f75b"
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f"
     },
     {
       "entrance": {
@@ -1637,7 +1654,9 @@
         "mcl_cauldrons:cauldron",
         "mcl_core:cobble",
         "mcl_core:dirt",
+        "mcl_core:dirt_with_grass",
         "mcl_core:glass",
+        "mcl_core:gravel",
         "mcl_core:stonebrick",
         "mcl_core:stonebrickcarved",
         "mcl_core:wood",
@@ -1680,7 +1699,7 @@
       "verified_nodes": 960,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "dc1f5d4ebf9c75c86c7bd122a338610c2368f29b7b3864773045ebfdfef4f75b"
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f"
     },
     {
       "entrance": {
@@ -1962,7 +1981,7 @@
       "verified_nodes": 833,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "56f2d1cd687e4f7118d56310524a68029edffc55f79f43f0e8ea09c1530655f2"
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f"
     },
     {
       "entrance": {
@@ -2063,7 +2082,7 @@
       "verified_nodes": 833,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "c2b0a3fcda37306056058ae472bf2bd37925c97133ccd0285faa15fe72f19bc6"
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f"
     },
     {
       "entrance": {
@@ -2275,7 +2294,7 @@
       "verified_nodes": 48360,
       "wall_count": 10,
       "wall_mismatches": 0,
-      "snapshot_sha256": "3e0ff148949b070270e0267aae9745c9684b98d3ac5faabb803ae03b763267da"
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f"
     },
     {
       "entrance": {
@@ -2457,7 +2476,7 @@
       "verified_nodes": 540,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "6340f324c366eb99e34e51bbdaa69510c39df4fd0c0f3585908fe469c3c54c32"
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f"
     },
     {
       "entrance": {
@@ -2626,10 +2645,11 @@
       "required_nodes": [
         "mcl_colorblocks:hardened_clay",
         "mcl_colorblocks:hardened_clay_white",
+        "mcl_core:cobble",
         "mcl_core:diorite_smooth",
         "mcl_core:dirt",
         "mcl_core:dirt_with_grass",
-        "mcl_core:grass_path",
+        "mcl_core:mossycobble",
         "mcl_core:stone_smooth",
         "mcl_core:stonebrick",
         "mcl_doors:dark_oak_door_b_1",
@@ -2673,7 +2693,7 @@
       "verified_nodes": 2310,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "37c7083c39c28e0f309331612ec6b8b55b479f3ce859dfc60b088ce5cc517818"
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f"
     },
     {
       "entrance": {
@@ -2841,7 +2861,7 @@
       "verified_nodes": 840,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "6aac81afd04d7508cad9c11ebfe71c2fde081dbbbb93d39133e29fd36acade4c",
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f",
       "extra": {
         "wall": {
           "axis": "x",
@@ -2916,7 +2936,7 @@
       "verified_nodes": 1920,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "6aac81afd04d7508cad9c11ebfe71c2fde081dbbbb93d39133e29fd36acade4c",
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f",
       "extra": {
         "wall": {
           "axis": "z",
@@ -2953,6 +2973,7 @@
         "mcl_core:cobble",
         "mcl_core:dirt",
         "mcl_core:dirt_with_grass",
+        "mcl_core:mossycobble",
         "mcl_core:sandstone",
         "mcl_core:sandstonecarved",
         "mcl_core:sandstonesmooth",
@@ -2998,7 +3019,7 @@
       "verified_nodes": 2400,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "74c9d5817439d4fd154776776446903df0c577eaeb32b06d23117baf52b8998f",
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f",
       "extra": {
         "wall": {
           "axis": "z",
@@ -3037,12 +3058,15 @@
       "required_nodes": [
         "mcl_core:brick_block",
         "mcl_core:dirt",
-        "mcl_core:dirt_with_grass",
         "mcl_core:sandstone",
         "mcl_core:sandstonesmooth",
         "mcl_core:sandstonesmooth2",
         "mcl_core:stone_smooth",
-        "mcl_stairs:stair_brick_block"
+        "mcl_stairs:slab_brick_block",
+        "mcl_stairs:slab_brick_block_double",
+        "mcl_stairs:slab_brick_block_top",
+        "mcl_stairs:stair_brick_block",
+        "mcl_torches:torch_wall"
       ],
       "rotation": 0,
       "size": {
@@ -3068,7 +3092,7 @@
       "verified_nodes": 468,
       "wall_count": 0,
       "wall_mismatches": 0,
-      "snapshot_sha256": "6aac81afd04d7508cad9c11ebfe71c2fde081dbbbb93d39133e29fd36acade4c",
+      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f",
       "extra": {
         "wall": {
           "diagonal": {
@@ -3160,7 +3184,7 @@
   "runtime_validation": {
     "inventory_lists": 2976,
     "metadata_nodes": 6056,
-    "non_air_nodes": 610752,
+    "non_air_nodes": 610924,
     "placements": 224
   }
 }

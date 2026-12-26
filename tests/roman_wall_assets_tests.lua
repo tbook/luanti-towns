@@ -264,9 +264,9 @@ end
 -- the tower. The footprint's north and south edges are wall to the cap at g+7.
 -- The two faces away from the diagonal carry the authored openings: the face
 -- the wall running across x meets has one at x = middle.x at ground level
--- (g+2, g+3) and at the walk (g+8, g+9); the face the wall running across z
--- meets has one at z = middle.z at the walk only. A re-export that moves them
--- fails here.
+-- (g+1, g+2) and at the walk (g+8, g+9); the face the wall running across z
+-- meets has one at z = middle.z at the walk only. Windows beside them may start
+-- at g+9. A re-export that moves the openings fails here.
 do
 	local id = "roman_wall_corner"
 	local entry = lookup(id)
@@ -288,13 +288,15 @@ do
 			-- wall running across `axis` meets the tower.
 			local other = axis == "x" and "z" or "x"
 			local face = w.diagonal[other] > 0 and 0 or size - 1
-			for _, h in ipairs({GROUND_OFFSET + 2, GROUND_OFFSET + 3, GROUND_OFFSET + 8, GROUND_OFFSET + 9}) do
+			for _, h in ipairs({GROUND_OFFSET + 1, GROUND_OFFSET + 2, GROUND_OFFSET + 8, GROUND_OFFSET + 9}) do
 				for i = 1, size - 2 do
 					local node
 					if axis == "x" then node = schematic.at(i, h, face) else node = schematic.at(face, h, i) end
-					local ground_level = h <= GROUND_OFFSET + 3
-					eq(node == "air", i == m and (axis == "x" or not ground_level),
-						("%s opening at %s=%d on the %s=%d face, g+%d"):format(id, axis, i, other, face, h - GROUND_OFFSET))
+					local ground_level = h <= GROUND_OFFSET + 2
+					if i == m or h < GROUND_OFFSET + 9 then
+						eq(node == "air", i == m and (axis == "x" or not ground_level),
+							("%s opening at %s=%d on the %s=%d face, g+%d"):format(id, axis, i, other, face, h - GROUND_OFFSET))
+					end
 				end
 			end
 		end

@@ -27,8 +27,8 @@ local ground_samples = {
  temple_of_jupiter = {{x=0,y=1,z=0},'mcl_colorblocks:hardened_clay'},
  temple_of_vesta = {{x=0,y=0,z=0},'mcl_colorblocks:hardened_clay_orange'},
  hippodrome = {{x=0,y=7,z=0},'mcl_core:dirt_with_grass'},
- -- Odeon and publican's office (#526) sit flat on a grass-path ground row.
- roman_odeon = {{x=0,y=0,z=0},'mcl_core:grass_path'},
+ -- Odeon and publican's office (#526) sit flat on the ground row; the odeon's corner is cobble since its workshop repave.
+ roman_odeon = {{x=0,y=0,z=0},'mcl_core:cobble'},
  roman_publican_office = {{x=0,y=0,z=0},'mcl_core:grass_path'},
 }
 

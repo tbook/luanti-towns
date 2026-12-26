@@ -436,7 +436,7 @@ do
 				for i = 1, 3 do
 					local x, z = cell(i, 0)
 					y = step(c, y, x, z)
-					eq(y, G + 8 - (i >= 2 and 1 or 0), ("%s walk reaches node %d into the tower"):format(rlabel, i))
+					eq(y, G + 8, ("%s walk reaches node %d into the tower"):format(rlabel, i))
 					if not y then break end
 				end
 				-- The gallery ends in the doorway on the tower's face.
@@ -444,15 +444,28 @@ do
 				eq(free(c, fx, G + 5, fz) and free(c, fx, G + 6, fz), true, rlabel .. " gallery doorway is open")
 				local gx, gz = cell(0, 0)
 				eq(free(c, gx, G + 5, gz) and free(c, gx, G + 6, gz), true, rlabel .. " gallery is open up to the tower")
+				-- The tower's middle floor is level with the gallery.
+				local gy = G + 5
+				for i = 0, 2 do
+					local x, z = cell(i, 0)
+					gy = step(c, gy, x, z)
+					eq(gy, G + 5, ("%s gallery reaches node %d into the tower"):format(rlabel, i))
+					if not gy then break end
+				end
 				-- Ground tunnel: only on the clockwise run of a corner with a stairwell.
 				local tunnel = m.x == cw.x and m.z == cw.z and not c.stairless
-				eq(free(c, fx, G + 1, fz), tunnel, rlabel .. " ground doorway only with a stairwell")
+				if m.x == cw.x and m.z == cw.z then
+					eq(free(c, fx, G + 1, fz), tunnel, rlabel .. " ground doorway only with a stairwell")
+				else
+					-- The authored ground opening backs onto solid wall.
+					eq(free(c, gx, G + 1, gz), false, rlabel .. " has solid wall behind the authored ground opening")
+				end
 				if tunnel then
 					local ty = G + 1
 					for i = 0, 3 do
 						local x, z = cell(i, 0)
 						ty = step(c, ty, x, z)
-						eq(ty ~= nil, true, ("%s tunnel reaches node %d into the tower"):format(rlabel, i))
+						eq(ty, G + 1, ("%s tunnel reaches node %d into the tower"):format(rlabel, i))
 						if not ty then break end
 					end
 				end
