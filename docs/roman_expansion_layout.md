@@ -13,8 +13,10 @@ nine-deep bath-side blocks south_west_inner_west/_middle/_east between them.
 palace_east_edge starts at x 6. Every street that reaches the boundary is a
 road exit: 11 crossings unwalled, 13 walled (ring_north and ring_north_outer
 leave on both sides), each closed by a gate or postern in a walled town. The
-walled corner blocks stop one node short of the corner tower. A corner tower
-whose stairwell would run into a postern is built without one. The diagrams
+walled corner blocks run to the boundary corner: since #561 a corner tower
+stands at distances 2 to 7 beyond the town rectangle (its corridor meets the
+authored openings, `wall.middle`), clear of the town. A corner tower whose
+stairwell would run into a postern is built without one. The diagrams
 and tables below are historical.
 
 Current layout update (#518): the Coliseum (`amphitheater`) moves one node

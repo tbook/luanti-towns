@@ -226,14 +226,10 @@ return {
 		block_patches = {
 			-- The cardo's end is flanked by ordinary blocks where the forecourt
 			-- and palace were: these run flush to the street edge (x = 3 / x = -4).
-			-- The outer-row blocks at the four corners stop one node short of the
-			-- boundary corner, which a corner tower occupies (#558).
-			outer_north_east = {from = 3, to = 80},
+			outer_north_east = {from = 3},
 			outer_north_west_east = {to = -4},
 			palace_east_edge = {from = 3},
-			outer_north_west = {from = -90},
-			southeast_edge = {to = 80},
-			south_west_outer = {from = -90, to = -4},
+			south_west_outer = {to = -4},
 		},
 		-- Wall features (issue #549), placed by src/roman_wall_features.lua from
 		-- the catalog's `wall` metadata, so re-exporting an asset needs no edit

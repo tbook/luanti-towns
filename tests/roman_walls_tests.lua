@@ -345,7 +345,10 @@ end
 -- half a node at a time with a box 1.8 tall that still overlaps the column
 -- behind, so the column before the first step and every stair that has a
 -- higher step after it need 3 free nodes above the surface; every other
--- position on the way needs the gallery's 2.
+-- position on the way needs the gallery's 2. Checked for the inline tower and
+-- for the corner tower of every diagonal (#561): `pos(k, r)` is the x, z of
+-- station k (1 at the tower's clockwise face) on wall row r (0 the middle, +1
+-- the inner row toward the town).
 do
 	local function solid(grid, x, y, z)
 		if y <= G then return true end
@@ -356,20 +359,19 @@ do
 	local function is_stair(grid, x, y, z) return name_at(grid, x, y, z) == profile.STAIR end
 	-- Climb along the middle row from column k0 with feet node s0 on the floor
 	-- until feet reach node goal on a floor. Returns {{k, base, need}}.
-	local function climb(grid, X, k0, s0, goal)
+	local function climb(grid, pos, k0, s0, goal)
 		local out, k, s, onstair = {}, k0, s0, false
 		while true do
-			local x = X(k)
 			local base = onstair and s + 1 or s
-			local nx = X(k + 1)
+			local nx, nz = pos(k + 1, 0)
 			local up_stair, next_s, next_on
-			if is_stair(grid, nx, s + 1, -3) and onstair then
+			if is_stair(grid, nx, s + 1, nz) and onstair then
 				up_stair, next_s, next_on = true, s + 1, true
-			elseif not onstair and is_stair(grid, nx, s, -3) then
+			elseif not onstair and is_stair(grid, nx, s, nz) then
 				up_stair, next_s, next_on = true, s, true
-			elseif onstair and solid(grid, nx, s, -3) and not is_stair(grid, nx, s, -3) then
+			elseif onstair and solid(grid, nx, s, nz) and not is_stair(grid, nx, s, nz) then
 				next_s, next_on = s + 1, false
-			elseif not onstair and solid(grid, nx, s - 1, -3) and not is_stair(grid, nx, s - 1, -3) then
+			elseif not onstair and solid(grid, nx, s - 1, nz) and not is_stair(grid, nx, s - 1, nz) then
 				next_s, next_on = s, false
 			else
 				error(("no way on from column %d (feet node %d)"):format(k, s))
@@ -380,60 +382,84 @@ do
 		end
 		return out
 	end
-	for n = 0, 1 do
-		local label = " (inset " .. n .. ")"
-		local _, g2 = tower_wall(south_tower(n), nil, FP)
-		local function X(k) return 8 + n - k end
+	local function headroom(g2, pos, label)
 		-- Lower flight: ground tunnel to the gallery floor.
-		local lower = climb(g2, X, 1, G + 1, G + 5)
+		local lower = climb(g2, pos, 1, G + 1, G + 5)
 		local tall = {}
 		for _, c in ipairs(lower) do
+			local x, z = pos(c.k, 0)
 			for y = c.base, c.base + c.need - 1 do
-				eq(free(g2, X(c.k), y, -3), true, ("lower flight: k=%d has air at feet+%d%s"):format(c.k, y - c.base, label))
+				eq(free(g2, x, y, z), true, ("lower flight: k=%d has air at feet+%d%s"):format(c.k, y - c.base, label))
 			end
 			if c.need == 3 then tall[#tall + 1] = c.k end
 		end
 		eq(table.concat(tall, ","), "5,6,7,8", "lower flight: 3 free nodes from the column before the first step" .. label)
 		-- Upper flight: gallery floor to the wall walk.
-		local upper = climb(g2, X, 1, G + 5, G + 8)
+		local upper = climb(g2, pos, 1, G + 5, G + 8)
 		tall = {}
 		for _, c in ipairs(upper) do
+			local x, z = pos(c.k, 0)
 			for y = c.base, c.base + c.need - 1 do
-				eq(free(g2, X(c.k), y, -3), true, ("upper flight: k=%d has air at feet+%d%s"):format(c.k, y - c.base, label))
+				eq(free(g2, x, y, z), true, ("upper flight: k=%d has air at feet+%d%s"):format(c.k, y - c.base, label))
 			end
 			if c.need == 3 then tall[#tall + 1] = c.k end
 		end
 		eq(table.concat(tall, ","), "3,4,5", "upper flight: 3 free nodes from the column before the first step" .. label)
 		-- The walk: a standable route round the opening, and no other hole.
-		local function standable(x, z)
+		local function standable(k, r)
+			local x, z = pos(k, r)
 			return solid(g2, x, G + 7, z) and not is_stair(g2, x, G + 7, z)
 				and free(g2, x, G + 8, z) and free(g2, x, G + 9, z)
 		end
 		local holes = {}
 		for k = 1, 9 do
-			for _, z in ipairs({-2, -3, -4}) do
-				eq(solid(g2, X(k), G + 7, z) or (z == -3 and k >= 3 and k <= 6), true,
-					("no hole in the walk at k=%d z=%d%s"):format(k, z, label))
+			for r = -1, 1 do
+				local x, z = pos(k, r)
+				eq(solid(g2, x, G + 7, z) or (r == 0 and k >= 3 and k <= 6), true,
+					("no hole in the walk at k=%d r=%d%s"):format(k, r, label))
 			end
-			if not standable(X(k), -3) then holes[#holes + 1] = k end
+			if not standable(k, 0) then holes[#holes + 1] = k end
 		end
 		eq(table.concat(holes, ","), "3,4,5,6", "only the stair opening interrupts the middle of the walk" .. label)
-		eq(standable(X(1), -3) and standable(X(2), -3), true, "the walk is whole beside the tower" .. label)
-		local seen, queue = {[X(2) .. ":-3"] = true}, {{X(2), -3}}
+		eq(standable(1, 0) and standable(2, 0), true, "the walk is whole beside the tower" .. label)
+		local seen, queue = {["2:0"] = true}, {{2, 0}}
 		local i = 1
 		while queue[i] do
-			local x, z = queue[i][1], queue[i][2]
+			local k, r = queue[i][1], queue[i][2]
 			i = i + 1
 			for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do
-				local nx, nz = x + d[1], z + d[2]
-				if not seen[nx .. ":" .. nz] and nx <= X(1) and nx >= X(9) and nz >= -4 and nz <= -2 and standable(nx, nz) then
-					seen[nx .. ":" .. nz] = true
-					queue[#queue + 1] = {nx, nz}
+				local nk, nr = k + d[1], r + d[2]
+				if not seen[nk .. ":" .. nr] and nk >= 1 and nk <= 9 and nr >= -1 and nr <= 1 and standable(nk, nr) then
+					seen[nk .. ":" .. nr] = true
+					queue[#queue + 1] = {nk, nr}
 				end
 			end
 		end
-		eq(seen[X(7) .. ":-3"], true, "a route round the opening reaches the walk beyond it" .. label)
-		eq(seen[X(5) .. ":-2"], true, "the inner row passes the opening" .. label)
+		eq(seen["7:0"], true, "a route round the opening reaches the walk beyond it" .. label)
+		eq(seen["5:1"], true, "the inner row passes the opening" .. label)
+	end
+	for n = 0, 1 do
+		local _, g2 = tower_wall(south_tower(n), nil, FP)
+		headroom(g2, function(k, r) return 8 + n - k, -3 + r end, " (inset " .. n .. ")")
+	end
+	for _, d in ipairs({{x = 1, z = 1}, {x = 1, z = -1}, {x = -1, z = 1}, {x = -1, z = -1}}) do
+		local xr = d.x > 0 and {R.x2 + 2, R.x2 + 7} or {R.x1 - 7, R.x1 - 2}
+		local zr = d.z > 0 and {R.z2 + 2, R.z2 + 7} or {R.z1 - 7, R.z1 - 2}
+		local tower = {min = {x = xr[1], y = G, z = zr[1]}, max = {x = xr[2], y = G + 10, z = zr[2]},
+			corner = {direction = d}, tower = true, inset = {cw = 0, ccw = 0}}
+		local _, g2 = tower_wall(tower, nil, {x1 = xr[1], x2 = xr[2], z1 = zr[1], z2 = zr[2]})
+		-- Clockwise run: x normal for NE and SW, z normal otherwise.
+		local m = d.x == d.z and {x = d.x, z = 0} or {x = 0, z = d.z}
+		local t = {x = m.z, z = 0 - m.x}
+		local middle = m.x ~= 0 and (m.x > 0 and R.x2 + 4 or R.x1 - 4) or (m.z > 0 and R.z2 + 4 or R.z1 - 4)
+		local start = t.x ~= 0 and (t.x > 0 and tower.max.x + 1 or tower.min.x - 1)
+			or (t.z > 0 and tower.max.z + 1 or tower.min.z - 1)
+		local function pos(k, r)
+			local along = start + (k - 1) * (t.x ~= 0 and t.x or t.z)
+			if m.x ~= 0 then return middle - r * m.x, along end
+			return along, middle - r * m.z
+		end
+		headroom(g2, pos, (" (corner %d,%d)"):format(d.x, d.z))
 	end
 end
 
@@ -519,8 +545,8 @@ end
 do
 	local FACEDIR = {["0:1"] = 0, ["1:0"] = 1, ["0:-1"] = 2, ["-1:0"] = 3}
 	for _, d in ipairs({{x = 1, z = 1}, {x = 1, z = -1}, {x = -1, z = 1}, {x = -1, z = -1}}) do
-		local xr = d.x > 0 and {R.x2 + 1, R.x2 + 6} or {R.x1 - 6, R.x1 - 1}
-		local zr = d.z > 0 and {R.z2 + 1, R.z2 + 6} or {R.z1 - 6, R.z1 - 1}
+		local xr = d.x > 0 and {R.x2 + 2, R.x2 + 7} or {R.x1 - 7, R.x1 - 2}
+		local zr = d.z > 0 and {R.z2 + 2, R.z2 + 7} or {R.z1 - 7, R.z1 - 2}
 		local fp = {x1 = xr[1], x2 = xr[2], z1 = zr[1], z2 = zr[2]}
 		local tower = {min = {x = xr[1], y = G, z = zr[1]}, max = {x = xr[2], y = G + 10, z = zr[2]},
 			corner = {direction = d}, tower = true, inset = {cw = 0, ccw = 0}}

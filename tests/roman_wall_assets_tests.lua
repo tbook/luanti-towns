@@ -9,7 +9,8 @@
 -- footprint edge. `wall.inset` counts the run-end rows beyond the body wall,
 -- along the run: `cw` and `ccw` are the two ends (see check_inset). A passage
 -- runs through the middle row over `wall.passages` along `wall.passage_axis`.
--- The corner has no rows: its attachment is its diagonal direction alone.
+-- The corner has no axis or rows: its attachment is its diagonal direction and
+-- `wall.middle`, the index of the middle row on each template axis.
 -- Inset rows are rewritten by the generator below the roof ring, so their
 -- contents below the top layer are not contract-checked.
 local eq, catalog, geometry = ...
@@ -258,9 +259,14 @@ do
 end
 
 -- Corner tower: the capture is the tower footprint only, with no wall stubs
--- outside it. Its attachment is its diagonal direction alone, so there are no
--- row indices to check. The footprint's north and south edges are wall to the
--- cap at g+7.
+-- outside it. Its attachment is its diagonal direction and `wall.middle`, the
+-- template index on each axis of the wall's middle row where the wall meets
+-- the tower. The footprint's north and south edges are wall to the cap at g+7.
+-- The two faces away from the diagonal carry the authored openings: the face
+-- the wall running across x meets has one at x = middle.x at ground level
+-- (g+2, g+3) and at the walk (g+8, g+9); the face the wall running across z
+-- meets has one at z = middle.z at the walk only. A re-export that moves them
+-- fails here.
 do
 	local id = "roman_wall_corner"
 	local entry = lookup(id)
@@ -272,6 +278,24 @@ do
 			for _, z in ipairs({0, entry.size.z - 1}) do
 				eq(schematic.at(x, CAP_G7, z) ~= "air", true,
 					("%s cap at g+7 edge x=%d z=%d"):format(id, x, z))
+			end
+		end
+		local w, size = entry.wall, entry.size.x
+		for _, axis in ipairs({"x", "z"}) do
+			local m = w.middle[axis]
+			eq(m - 1 >= 0 and m + 1 <= size - 1, true, id .. " the three wall rows fit across " .. axis)
+			-- The face on the other axis, away from the diagonal, is where the
+			-- wall running across `axis` meets the tower.
+			local other = axis == "x" and "z" or "x"
+			local face = w.diagonal[other] > 0 and 0 or size - 1
+			for _, h in ipairs({GROUND_OFFSET + 2, GROUND_OFFSET + 3, GROUND_OFFSET + 8, GROUND_OFFSET + 9}) do
+				for i = 1, size - 2 do
+					local node
+					if axis == "x" then node = schematic.at(i, h, face) else node = schematic.at(face, h, i) end
+					local ground_level = h <= GROUND_OFFSET + 3
+					eq(node == "air", i == m and (axis == "x" or not ground_level),
+						("%s opening at %s=%d on the %s=%d face, g+%d"):format(id, axis, i, other, face, h - GROUND_OFFSET))
+				end
 			end
 		end
 	end
