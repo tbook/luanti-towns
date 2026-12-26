@@ -475,7 +475,7 @@ M.STYLES = {
 	medieval = {inner_offset = 1, thickness = 1, envelope_top = M.ENVELOPE_TOP,
 		nodes = {M.BRICK, M.STAIR}, foundation = M.BRICK},
 	roman = {inner_offset = 3, thickness = 3, envelope_top = roman.ENVELOPE_TOP,
-		nodes = roman.NODES, foundation = roman.FOUNDATION},
+		nodes = roman.NODES, foundation = roman.STONE_BRICK},
 }
 local function envelope_top(wall) return M.STYLES[wall.style or "medieval"].envelope_top end
 

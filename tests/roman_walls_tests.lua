@@ -138,15 +138,32 @@ do
 	eq(torches > 8, true, "the gallery is lit")
 end
 
--- Foundation follows the terrain down.
+-- Foundation follows the terrain down: stone brick below ground, smooth stone
+-- plinth at g and g+1 only.
 do
 	local dip = function(x, y, z)
 		local top = (x == 10 and z == -3) and G - 3 or G
 		return y <= top and "mcl_core:stone" or "air"
 	end
-	local g2 = build(walls.plan(roman_plan()), dip)
-	for y = G - 2, G + 1 do eq(name_at(g2, 10, y, -3), profile.FOUNDATION, "smooth stone foundation at " .. (y - G)) end
+	local g2, changes2 = build(walls.plan(roman_plan()), dip)
+	for y = G - 2, G - 1 do eq(name_at(g2, 10, y, -3), profile.STONE_BRICK, "stone brick below ground at " .. (y - G)) end
+	for y = G, G + 1 do eq(name_at(g2, 10, y, -3), profile.FOUNDATION, "smooth stone plinth at " .. (y - G)) end
 	eq(name_at(g2, 10, G + 2, -3) ~= profile.FOUNDATION, true, "masonry starts above the plinth")
+	local smooth_below = false
+	for _, c in ipairs(changes2) do
+		if c.x == 10 and c.z == -3 and c.y < G and c.name == profile.FOUNDATION then smooth_below = true end
+	end
+	eq(smooth_below, false, "no smooth stone below ground")
+end
+
+-- The Roman feature foundation (fill under towers, gates and posterns) is stone
+-- brick, the same node as medieval walls.
+do
+	eq(walls.STYLES.roman.foundation, profile.STONE_BRICK, "Roman feature foundation is stone brick")
+	eq(walls.STYLES.roman.foundation, "mcl_core:stonebrick", "stone brick is the medieval brick node")
+	local listed = false
+	for _, n in ipairs(profile.NODES) do if n == profile.STONE_BRICK then listed = true end end
+	eq(listed, true, "stone brick is a Roman wall node")
 end
 
 -- Mottling is deterministic, seeded and about the sample's mix.
