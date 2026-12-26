@@ -730,7 +730,8 @@ do
 	tw.placed_features = {south_tower(0)}
 	local tgrid = wbuild(tw, wet)
 	for x = 8, 12 do
-		eq(column_untouched(tgrid, x, -1) and column_untouched(tgrid, x, 0), true, "tower strip untouched at x=" .. x)
+		eq(column_untouched(tgrid, x, -1), true, "tower footprint column untouched at x=" .. x)
+		eq(column_filled(tgrid, x, 0), true, "strip column outside the tower footprint fills at x=" .. x)
 	end
 	eq(column_filled(tgrid, 14, 0) and column_filled(tgrid, 6, -1), true, "strip beside the tower fills")
 	-- Postern paving: a strip column listed by the feature is not refilled.
@@ -740,4 +741,35 @@ do
 	pw.placed_features = {pf}
 	local pg = wbuild(pw, wet)
 	eq(column_untouched(pg, 14, 0), true, "postern paving column is left to the feature")
+	-- Real order: a postern placed over water; the flanks of its footprint
+	-- are narrower than the strip behind it, so they must still fill (the
+	-- passage columns, paved by the feature, stay out).
+	local post = {min = {x = 8, y = G, z = -4}, max = {x = 12, y = G + 10, z = -2},
+		direction = {x = 0, z = -1}, postern = true,
+		strip = {{x = 9, z = 0, material = "x"}, {x = 9, z = -1, material = "x"},
+			{x = 10, z = 0, material = "x"}, {x = 10, z = -1, material = "x"},
+			{x = 11, z = 0, material = "x"}, {x = 11, z = -1, material = "x"}}}
+	local rw = features.remaining_wall(walls.plan(roman_plan()), {{x1 = 8, x2 = 12, z1 = -4, z2 = -2}})
+	rw.placed_features = {post}
+	local rgrid = wbuild(rw, wet)
+	for z = -1, 0 do
+		for _, x in ipairs({7, 8, 12, 13}) do
+			eq(column_filled(rgrid, x, z), true, ("strip beside a postern fills at %d,%d"):format(x, z))
+		end
+		for x = 9, 11 do eq(column_untouched(rgrid, x, z), true, ("postern passage left alone at %d,%d"):format(x, z)) end
+	end
+	-- Ice over water counts as water, not as a bed.
+	local function icy(x, y, z)
+		local n = wet(x, y, z)
+		if n == WATER and y == G and z == -1 and x == 14 then return "mcl_core:ice" end
+		return n
+	end
+	local inode = function(name)
+		if name == "mcl_core:ice" then return {walkable = true, ice = true} end
+		return wnode(name)
+	end
+	local ichanges = walls.inspect(walls.plan(roman_plan()), G, {get = icy}, inode, never)
+	local igrid = {}
+	for _, c in ipairs(ichanges) do igrid[vk(c.x, c.y, c.z)] = c end
+	eq(column_filled(igrid, 14, -1), true, "ice over water in the strip is filled over")
 end

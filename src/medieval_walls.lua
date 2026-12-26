@@ -744,35 +744,55 @@ function M.inspect(wall, ground, region, node_info, protected)
 	-- ground over water, only behind a wall column that is actually built, so
 	-- the fill is never exposed to open water in front of it. Gate and postern
 	-- footprints, road openings and postern paving are left alone.
-	local strip_skip, strip_done = {}, {}
+	-- Only live roads and the placed features' own rectangles are skipped: the
+	-- single-cell masks of openings under a postern (feature_cells) and their
+	-- road columns are not roads any more, so the strip beside the passage is
+	-- filled.
+	local strip_skip, strip_done, live_road = {}, {}, {}
+	for _, c in ipairs(wall.openings) do
+		for distance = 0, 3 do
+			live_road[key(c.x + c.direction.x * distance, c.z + c.direction.z * distance)] = true
+		end
+	end
 	for _, feature in ipairs(wall.placed_features or {}) do
 		for _, p in ipairs(feature.strip or {}) do strip_skip[key(p.x, p.z)] = true end
+		if feature.min and feature.max then
+			for x = feature.min.x, feature.max.x do
+				for z = feature.min.z, feature.max.z do strip_skip[key(x, z)] = true end
+			end
+		end
+		for _, c in ipairs(feature.outside_approach or {}) do
+			for distance = 0, (feature.approach_length or 4) - 1 do
+				live_road[key(c.x + c.direction.x * distance, c.z + c.direction.z * distance)] = true
+			end
+		end
+	end
+	local function fill_column(p)
+		local k = key(p.x, p.z)
+		if strip_done[k] or wall_core[k] or live_road[k] or strip_skip[k] then return end
+		strip_done[k] = true
+		-- Walk down from ground to the bed; only water, ice, air and
+		-- non-solid nodes may be replaced.
+		local bed, wet, ok = nil, false, true
+		for y = ground, ground - M.DEPTH, -1 do
+			local name = region.get(p.x, y, p.z)
+			local info = node_info(name)
+			if name == "ignore" or protected({x = p.x, y = y, z = p.z})
+					or (info and info.liquid and not water(name)) then ok = false; break end
+			if water(name) or (info and info.ice) then wet = true
+			elseif info and info.walkable and not info.liquid then bed = y; break end
+		end
+		if ok and wet and bed then
+			for y = bed + 1, ground do
+				local name = y == ground and TL.DEFAULT_SURFACE
+					or y > ground - 1 - TL.FILL_DIRT_DEPTH and TL.FILL_DIRT or TL.FILL_DEEP
+				changes[#changes + 1] = {x = p.x, y = y, z = p.z, name = name, param2 = 0}
+			end
+		end
 	end
 	local function strip_fill(c)
 		for _, p in ipairs(clearance_positions(c)) do
-			local k = key(p.x, p.z)
-			if p.k >= 1 and not strip_done[k] and not wall_core[k] and not road_cells[k]
-					and not feature_cells[k] and not strip_skip[k] then
-				strip_done[k] = true
-				-- Walk down from ground to the bed; only plain water, air and
-				-- non-solid nodes may be replaced.
-				local bed, wet, ok = nil, false, true
-				for y = ground, ground - M.DEPTH, -1 do
-					local name = region.get(p.x, y, p.z)
-					local info = node_info(name)
-					if name == "ignore" or protected({x = p.x, y = y, z = p.z})
-							or (info and info.liquid and not water(name)) then ok = false; break end
-					if water(name) then wet = true
-					elseif info and info.walkable and not info.liquid then bed = y; break end
-				end
-				if ok and wet and bed then
-					for y = bed + 1, ground do
-						local name = y == ground and TL.DEFAULT_SURFACE
-							or y > ground - 1 - TL.FILL_DIRT_DEPTH and TL.FILL_DIRT or TL.FILL_DEEP
-						changes[#changes + 1] = {x = p.x, y = y, z = p.z, name = name, param2 = 0}
-					end
-				end
-			end
+			if p.k >= 1 then fill_column(p) end
 		end
 	end
 	for _, c in ipairs(wall.cells) do
@@ -910,6 +930,22 @@ function M.inspect(wall, ground, region, node_info, protected)
 			end
 			for _, change in ipairs(candidate) do changes[#changes + 1] = change end
 			if is_roman and c.depth == 0 then strip_fill(c) end
+		end
+	end
+	-- Cells under placed gates, towers and posterns are no longer in wall.cells;
+	-- a postern footprint is narrower than the strip behind it, so its flanks
+	-- still need the fill (passage columns are skipped via feature.strip).
+	if is_roman then
+		for _, c in ipairs(wall.masked_cells or {}) do
+			if c.depth == 0 then strip_fill(c) end
+		end
+		-- Openings covered by a postern are no road any more: the two strip
+		-- columns along each (the opening node and the next one out).
+		for _, o in ipairs(wall.road_openings or {}) do
+			if not live_road[key(o.x, o.z)] then
+				fill_column({x = o.x, z = o.z})
+				fill_column({x = o.x + o.direction.x, z = o.z + o.direction.z})
+			end
 		end
 	end
 	-- Extend every crossing by three nodes. Only fill gaps above stable support;

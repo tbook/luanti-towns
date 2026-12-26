@@ -251,8 +251,9 @@ function M.gate_joins(candidate, wall)
 end
 
 function M.remaining_wall(wall, placed_footprints)
+	-- masked_cells: the cells under placed features, kept for the Roman strip fill.
 	local remaining = {cells = {}, openings = {}, feature_footprints = placed_footprints,
-		style = wall.style, seed = wall.seed}
+		style = wall.style, seed = wall.seed, masked_cells = {}}
 	for _, cell in ipairs(wall.cells) do
 		local covered = false
 		for _, rect in ipairs(placed_footprints) do
@@ -260,7 +261,8 @@ function M.remaining_wall(wall, placed_footprints)
 				covered = true; break
 			end
 		end
-		if not covered then remaining.cells[#remaining.cells + 1] = cell end
+		if covered then remaining.masked_cells[#remaining.masked_cells + 1] = cell
+		else remaining.cells[#remaining.cells + 1] = cell end
 	end
 	for _, opening in ipairs(wall.openings) do
 		local covered = false
