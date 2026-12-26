@@ -666,3 +666,110 @@ do
 		end
 	end
 end
+
+-- Strip fill over water (#567): the two nodes between the town and the wall are
+-- raised to ground behind built wall columns, with dirt under a grass surface.
+do
+	local WATER = "mcl_core:water_source"
+	local BED = G - 4
+	local function wnode(name)
+		if name == "air" then return {walkable = false} end
+		if name == WATER then return {liquid = true, walkable = false} end
+		return {walkable = true}
+	end
+	-- Water south (z <= 0) and west (x <= 0) of the town rectangle, bed at BED.
+	local function wet(x, y, z)
+		if (z <= 0 or x <= 0) and x >= -9 and z >= -9 then
+			if y <= BED then return "mcl_core:stone" end
+			return y <= G and WATER or "air"
+		end
+		return flat(x, y, z)
+	end
+	local function wbuild(w, get, protect)
+		local changes = walls.inspect(w, G, {get = get}, wnode, protect or never)
+		local grid = {}
+		for _, c in ipairs(changes) do grid[vk(c.x, c.y, c.z)] = c end
+		return grid, changes
+	end
+	local function column_filled(grid, x, z)
+		for y = BED + 1, G do
+			local want = y == G and "mcl_core:dirt_with_grass" or y >= G - 3 and "mcl_core:dirt" or "mcl_core:stone"
+			if name_at(grid, x, y, z) ~= want then return false, y end
+		end
+		return name_at(grid, x, BED, z) == "air" and name_at(grid, x, G + 1, z) == "air"
+	end
+	local function column_untouched(grid, x, z)
+		for y = G - 10, G do if grid[vk(x, y, z)] then return false end end
+		return true
+	end
+	local w = walls.plan(roman_plan())
+	local grid = wbuild(w, wet)
+	for x = 3, 18 do
+		for z = -1, 0 do eq(column_filled(grid, x, z), true, ("strip filled at %d,%d"):format(x, z)) end
+	end
+	for _, p in ipairs({{0, 0}, {-1, 0}, {0, -1}, {-1, -1}, {0, 5}, {-1, 5}}) do
+		eq(column_filled(grid, p[1], p[2]), true, ("corner and west strip filled at %d,%d"):format(p[1], p[2]))
+	end
+	eq(column_untouched(grid, 10, 2), true, "town ground itself is not touched")
+	-- Dry strip: no fill.
+	local dry = wbuild(walls.plan(roman_plan()), flat)
+	for x = 3, 18 do
+		for z = -1, 0 do eq(column_untouched(dry, x, z), true, ("dry strip untouched at %d,%d"):format(x, z)) end
+	end
+	-- An omitted wall column leaves its strip behind it unfilled; neighbours fill.
+	local blocked = function(pos) return pos.x == 10 and pos.z == -2 end
+	local pgrid = wbuild(walls.plan(roman_plan()), wet, blocked)
+	eq(column_untouched(pgrid, 10, -1) and column_untouched(pgrid, 10, 0), true, "no fill behind an omitted column")
+	eq(column_filled(pgrid, 11, -1) and column_filled(pgrid, 9, 0), true, "neighbours of an omitted column still fill")
+	-- Protected strip voxels are never written.
+	local sprot = function(pos) return pos.x == 10 and pos.z == 0 and pos.y == G - 1 end
+	local sgrid = wbuild(walls.plan(roman_plan()), wet, sprot)
+	eq(column_untouched(sgrid, 10, 0), true, "a protected strip column is left alone")
+	-- A tower footprint and its masked cells leave their strip columns alone.
+	local tw = features.remaining_wall(walls.plan(roman_plan()), {FP})
+	tw.placed_features = {south_tower(0)}
+	local tgrid = wbuild(tw, wet)
+	for x = 8, 12 do
+		eq(column_untouched(tgrid, x, -1), true, "tower footprint column untouched at x=" .. x)
+		eq(column_filled(tgrid, x, 0), true, "strip column outside the tower footprint fills at x=" .. x)
+	end
+	eq(column_filled(tgrid, 14, 0) and column_filled(tgrid, 6, -1), true, "strip beside the tower fills")
+	-- Postern paving: a strip column listed by the feature is not refilled.
+	local pf = south_tower(0)
+	pf.strip = {{x = 14, z = 0, material = "x"}}
+	local pw = walls.plan(roman_plan())
+	pw.placed_features = {pf}
+	local pg = wbuild(pw, wet)
+	eq(column_untouched(pg, 14, 0), true, "postern paving column is left to the feature")
+	-- Real order: a postern placed over water; the flanks of its footprint
+	-- are narrower than the strip behind it, so they must still fill (the
+	-- passage columns, paved by the feature, stay out).
+	local post = {min = {x = 8, y = G, z = -4}, max = {x = 12, y = G + 10, z = -2},
+		direction = {x = 0, z = -1}, postern = true,
+		strip = {{x = 9, z = 0, material = "x"}, {x = 9, z = -1, material = "x"},
+			{x = 10, z = 0, material = "x"}, {x = 10, z = -1, material = "x"},
+			{x = 11, z = 0, material = "x"}, {x = 11, z = -1, material = "x"}}}
+	local rw = features.remaining_wall(walls.plan(roman_plan()), {{x1 = 8, x2 = 12, z1 = -4, z2 = -2}})
+	rw.placed_features = {post}
+	local rgrid = wbuild(rw, wet)
+	for z = -1, 0 do
+		for _, x in ipairs({7, 8, 12, 13}) do
+			eq(column_filled(rgrid, x, z), true, ("strip beside a postern fills at %d,%d"):format(x, z))
+		end
+		for x = 9, 11 do eq(column_untouched(rgrid, x, z), true, ("postern passage left alone at %d,%d"):format(x, z)) end
+	end
+	-- Ice over water counts as water, not as a bed.
+	local function icy(x, y, z)
+		local n = wet(x, y, z)
+		if n == WATER and y == G and z == -1 and x == 14 then return "mcl_core:ice" end
+		return n
+	end
+	local inode = function(name)
+		if name == "mcl_core:ice" then return {walkable = true, ice = true} end
+		return wnode(name)
+	end
+	local ichanges = walls.inspect(walls.plan(roman_plan()), G, {get = icy}, inode, never)
+	local igrid = {}
+	for _, c in ipairs(ichanges) do igrid[vk(c.x, c.y, c.z)] = c end
+	eq(column_filled(igrid, 14, -1), true, "ice over water in the strip is filled over")
+end

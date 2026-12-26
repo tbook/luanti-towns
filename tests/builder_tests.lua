@@ -1103,11 +1103,27 @@ do
 	eq(ms ~= nil, true, "quay: medieval walled town built (" .. tostring(mm) .. ")")
 	if ms then
 		local COBBLE = "mcl_core:cobble"
-		eq(mw.get(QX, g, CENTER.z + 1), COBBLE, "quay: medieval face is cobble")
-		eq(mw.get(QX, g + 1, CENTER.z + 1), COBBLE, "quay: medieval parapet is cobble")
+		-- No parapet anywhere in a walled town (#567); ground stays ordinary.
+		eq(mw.get(QX, g + 1, CENTER.z + 1), "air", "quay: walled medieval town has no parapet")
+		eq(mw.get(QX, g, CENTER.z + 1) ~= COBBLE, true, "quay: walled medieval ground is not quay stone")
+		eq(mw.get(QX, g + 1, CENTER.z), "air", "quay: walled medieval corner has no parapet")
 		eq(mw.get(QX, g, QZ) ~= COBBLE and mw.get(QX, g, QZ) ~= STONEBRICK, true,
 			"quay: walled edge gets no quay")
 		eq(mw.get(QX, g + 1, QZ), "air", "quay: walled edge gets no parapet")
+	end
+	-- Roman walled: wall rows start three nodes out, so the edge still sees water
+	-- at distance 1; still no parapet, face below ground kept (#567).
+	local rres = wet_result()
+	rres.wall = {cells = {{x = QX + 3, z = QZ, direction = {x = 1, z = 0}, depth = 0}},
+		runs = {}, corners = {}, openings = {}, style = "roman"}
+	local rw = new_world({terrain = qterrain, world = shore})
+	local rs, rm = build(rres, rw)
+	eq(rs ~= nil, true, "quay: roman walled town built (" .. tostring(rm) .. ")")
+	if rs then
+		eq(rw.get(QX, g + 1, QZ), "air", "quay: walled roman town has no parapet")
+		eq(rw.get(QX, g + 1, CENTER.z + 1), "air", "quay: walled roman edge has no parapet")
+		eq(rw.get(QX, g, CENTER.z + 1) ~= STONEBRICK, true, "quay: walled roman ground is not quay stone")
+		eq(rw.get(QX, g - 1, QZ), STONEBRICK, "quay: walled roman face below ground stays")
 	end
 	local un = wet_result("medieval")
 	local uw = new_world({terrain = qterrain, world = shore})
