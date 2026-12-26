@@ -219,12 +219,18 @@ end
 function M.format_report(summary, command)
 	local s = summary
 	local town = s.town_type or "medieval"
-	local walled = s.walled == true
-	command = (command or "/towns_generate") .. " " .. town .. " "
-		.. (walled and "walled" or "unwalled")
+	-- The wall word is omitted (title and repeat command) when the choice is
+	-- unknown (summary.walled nil), rather than claiming unwalled.
+	local wall_word = s.walled == nil and "" or (s.walled and "walled" or "unwalled")
+	command = (command or "/towns_generate") .. " " .. town
+		.. (wall_word ~= "" and " " .. wall_word or "")
+	local wall = s.walled == nil and "" or (s.walled and "Walled " or "Unwalled ")
 	local title
-	if town == "roman" then title = (walled and "Walled " or "") .. "Roman town"
-	else title = walled and "Walled town" or "Town" end
+	if wall == "" then
+		title = (town == "roman" and "Roman" or "Medieval") .. " town"
+	else
+		title = wall .. (town == "roman" and "Roman" or "medieval") .. " town"
+	end
 	local g = s.ground_y
 	local lines = {}
 	local function add(fmt, ...) lines[#lines + 1] = fmt:format(...) end
@@ -630,7 +636,12 @@ function M.new(deps)
 				return finish(false, {M.format_search_failure(message)})
 			end
 			result.force_walls = args.force_walls
-			local walled = deps.walled(result.plan, args.force_walls)
+			local walled_ok, walled = pcall(deps.walled, result.plan, args.force_walls)
+			if not walled_ok then
+				release()
+				return finish(false, {"Town not built: " .. tostring(walled)
+					.. ". Nothing was changed."})
+			end
 			lock.set_phase(mine, "build")
 			local build_done = false
 			local function on_build(summary, bmsg, code, extra)

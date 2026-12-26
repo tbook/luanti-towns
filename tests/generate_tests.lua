@@ -452,7 +452,7 @@ do
 	f.c.run("alice", "medieval 5")
 	f.searches[1].done({}, nil, {})
 	eq(f.c.busy(), false, "raise after callback releases lock")
-	eq(has(sent_text(f), "Town built"), true, "raise after callback keeps completion")
+	eq(has(sent_text(f), "Unwalled medieval town built"), true, "raise after callback keeps completion")
 	eq(has(sent_text(f), "late builder error"), false, "raise after callback is not reported twice")
 end
 
@@ -525,9 +525,9 @@ do
 	eq(f.builds[1], result, "builder receives the accepted result")
 	eq(f.c.busy(), false, "released after success")
 	local s = sent_text(f)
-	eq(has(s, "Town built"), true, "player told of success")
+	eq(has(s, "Unwalled medieval town built"), true, "player told of success")
 	eq(has(s, "Centre (3000,2952)"), true, "player gets the centre")
-	eq(has(logs_text(f), "Town built"), true, "success logged")
+	eq(has(logs_text(f), "Unwalled medieval town built"), true, "success logged")
 	eq(has(logs_text(f), "Cathedral:"), true, "log has landmark coordinates")
 	eq(has(logs_text(f), "write bounds"), true, "log has write bounds")
 	eq(has(logs_text(f), "Streets"), true, "log has counts")
@@ -621,7 +621,7 @@ do
 	local f = fakes({sync_search = function(done) done({}, nil, {}) end})
 	local ok, message = f.c.run("alice", "medieval 5")
 	eq(ok, true, "synchronous search and build succeed")
-	eq(has(message, "Town built"), true, "synchronous completion is returned")
+	eq(has(message, "Unwalled medieval town built"), true, "synchronous completion is returned")
 	eq(#f.sent, 0, "synchronous completion is not also sent in chat")
 	eq(f.c.busy(), false, "synchronous completion releases lock")
 end
@@ -674,7 +674,7 @@ do
 	f.offline = true
 	f.searches[1].done({}, nil, {})
 	eq(#f.builds, 1, "build still happens for an offline starter")
-	eq(has(logs_text(f), "Town built"), true, "offline starter: result logged")
+	eq(has(logs_text(f), "Unwalled medieval town built"), true, "offline starter: result logged")
 end
 
 -- write_failed with a result that knows write_bounds, and with builder bounds.
@@ -726,7 +726,7 @@ do -- complete report
 	local s = populated()
 	eq(#generate.report_problems(s), 0, "populated: no problems")
 	local t = table.concat(generate.format_report(s), "\n")
-	eq(has(t, "Town built. Seed 11"), true, "populated: success header")
+	eq(has(t, "Medieval town built. Seed 11"), true, "populated: success header")
 	eq(has(t, "City hall: x 20..25, z 0..5"), true, "populated: city hall")
 	eq(has(t, "Buildings: 3 landmarks/city hall/jail, 1 services, 2 houses/shops/workshops."),
 		true, "populated: counts")
@@ -769,7 +769,7 @@ do -- outskirts counts, partial skips, warnings and terraform stats
 	eq(has(t, "Outskirts skipped v02: terraform_incomplete (unloaded blocks: 2)."), true, "outskirts skip reason")
 	eq(has(t, "Outskirts skipped f03: terraform_declined (terrain API declined)."), true, "outskirts decline reason")
 	eq(has(t, "Outskirts warning h02: door_unreachable (no route)."), true, "outskirts warning")
-	eq(has(t, "Town built but INCOMPLETE"), false, "outskirts omissions do not fail the urban build")
+	eq(has(t, "medieval town built but INCOMPLETE"), false, "outskirts omissions do not fail the urban build")
 	eq(has(t, "Outskirts terraform: 17 changed columns (5 cut, 12 filled), steepest 4, 4 steps over one, walls 3 (max 5), 0 unloaded blocks."), true,
 		"outskirts counters sum and peak stats use Living Villages fields")
 	local empty = populated()
@@ -820,7 +820,7 @@ do -- late-stage partial failure (node setup after schematics) is not "nothing c
 	eq(has(s, "Nothing was changed"), false, "late failure: no false reassurance")
 	eq(has(s, "node_setup_failed") and has(s, "tavern_a") and has(s, "4 of 9"), true,
 		"late failure: stage, building and progress")
-	eq(has(s, "Town built"), false, "late failure: no success claim")
+	eq(has(s, "Unwalled medieval town built"), false, "late failure: no success claim")
 	eq(f.c.busy(), false, "late failure: lock released")
 end
 
@@ -894,8 +894,8 @@ do -- report names the Roman sites, no medieval sites, repeat includes the type
 	local s = roman_summary()
 	eq(#generate.report_problems(s), 0, "roman: no problems")
 	local t = table.concat(generate.format_report(s), "\n")
-	eq(has(t, "Roman town built. Seed 11 (repeat it with /towns_generate roman unwalled 11 from the same place)."),
-		true, "roman: header and repeat instruction")
+	eq(has(t, "Roman town built. Seed 11 (repeat it with /towns_generate roman 11 from the same place)."),
+		true, "roman: header and repeat instruction names no wall word when unknown")
 	local forum = rplan.sites.forum.rect
 	eq(has(t, ("Forum: x %d..%d, z %d..%d."):format(forum.x1, forum.x2, forum.z1, forum.z2)), true,
 		"roman: forum square listed")
@@ -919,11 +919,11 @@ do -- report names the Roman sites, no medieval sites, repeat includes the type
 		"Roman town built but INCOMPLETE (resident initialization failed)"), true,
 		"roman: incomplete build flagged")
 	local seedless = roman_summary()
-	eq(has(table.concat(generate.format_report(seedless, "/towns_generate"), "\n"), "/towns_generate roman unwalled 11"),
+	eq(has(table.concat(generate.format_report(seedless, "/towns_generate"), "\n"), "/towns_generate roman 11"),
 		true, "roman: repeat with the explicit command")
 	local med = make_summary()
-	eq(has(table.concat(generate.format_report(med), "\n"), "Town built. Seed 11 (repeat it with /towns_generate medieval unwalled 11 from the same place)."),
-		true, "medieval: header and repeat spell out type and walls")
+	eq(has(table.concat(generate.format_report(med), "\n"), "Medieval town built. Seed 11 (repeat it with /towns_generate medieval 11 from the same place)."),
+		true, "medieval: header and repeat name the type; no wall word when unknown")
 end
 
 do -- controller: roman passed to the search; success reaches build and reports
@@ -1119,9 +1119,9 @@ end
 ------------------------------------------------------------------------
 do -- all four type/wall combinations; the repeat command parses back to them
 	local combos = {
-		{town = "medieval", walled = false, title = "Town built"},
-		{town = "medieval", walled = true, title = "Walled town built"},
-		{town = "roman", walled = false, title = "Roman town built"},
+		{town = "medieval", walled = false, title = "Unwalled medieval town built"},
+		{town = "medieval", walled = true, title = "Walled medieval town built"},
+		{town = "roman", walled = false, title = "Unwalled Roman town built"},
 		{town = "roman", walled = true, title = "Walled Roman town built"},
 	}
 	for _, c in ipairs(combos) do
@@ -1176,6 +1176,47 @@ do -- controller: omitted walls keep the plan's resolved choice (random or force
 	g.c.run("alice", "roman unwalled 11")
 	eq(g.searches[1].force_walls, false, "forced unwalled: reaches the search")
 	g.searches[1].done({build_bounds = summary.bounds}, nil, {})
-	eq(has(sent_text(g), "Roman town built. Seed 11 (repeat it with /towns_generate roman unwalled 11"), true,
+	eq(has(sent_text(g), "Unwalled Roman town built. Seed 11 (repeat it with /towns_generate roman unwalled 11"), true,
 		"forced unwalled: reported and repeated")
+end
+
+do -- a throwing wall selection releases the lock before any build starts
+	local function boom() error("wall selection exploded") end
+	local f = fakes({walled = boom})
+	f.c.run("alice", "medieval 5")
+	f.searches[1].done({})
+	eq(f.c.busy(), false, "async: a throwing walled releases the lock")
+	eq(#f.builds, 0, "async: build not called after a throwing walled")
+	eq(has(sent_text(f), "Town not built: "), true, "async: failure delivered to the player")
+	eq(has(sent_text(f), "wall selection exploded"), true, "async: failure names the error")
+	eq(has(sent_text(f), "Nothing was changed."), true, "async: says nothing changed")
+
+	local g = fakes({walled = boom, sync_search = function(done) done({}) end})
+	local ok, message = g.c.run("alice", "medieval 5")
+	eq(ok, false, "sync: a throwing walled is returned as the command result")
+	eq(has(message, "Town not built: "), true, "sync: failure message")
+	eq(has(message, "Nothing was changed."), true, "sync: says nothing changed")
+	eq(g.c.busy(), false, "sync: a throwing walled releases the lock")
+	eq(#g.builds, 0, "sync: build not called after a throwing walled")
+end
+
+do -- the wall choice matches the plan's resolved choice (real plans, issue #556)
+	local walls = dofile("src/medieval_walls.lua")
+	local roman_planner = dofile("src/roman_planner.lua")
+	local center = {x = 3000, z = 2952}
+	for _, seed in ipairs({11, 12}) do
+		for _, force in ipairs({false, true, nil}) do
+			local label = "seed " .. seed .. " force " .. tostring(force)
+			local mp = assert(planner.plan(center, seed, {landmarks = medieval_profile}))
+			local want_m = force
+			if want_m == nil then want_m = walls.selected({town_type = "medieval", seed = seed}) end
+			eq(walls.selected(mp, force), want_m, "medieval wall choice matches (" .. label .. ")")
+
+			local rp = assert(planner.plan(center, seed, {town_type = "roman", force_walls = force}))
+			local want_r = force
+			if want_r == nil then want_r = roman_planner.selected_walled(seed) end
+			eq(rp.walled == true, want_r, "roman plan records the resolved wall choice (" .. label .. ")")
+			eq(walls.selected(rp, force), want_r, "roman wall choice matches (" .. label .. ")")
+		end
+	end
 end
