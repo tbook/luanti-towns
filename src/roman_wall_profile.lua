@@ -3,7 +3,9 @@
 -- "roman". Heights are offsets from the planner ground g.
 --
 -- A Roman wall is three rows thick (depth 0 inner face, 1 middle, 2 outer):
---   g+1 and below  smooth stone plinth and foundation
+--   g, g+1         smooth stone plinth (visible)
+--   below g        stone brick foundation, where the wall is carried down
+--                  to low ground (as in medieval walls)
 --   g+2, g+3       mottled sandstone
 --   g+4            brick band, plain brick blocks
 --   g+5, g+6       mottled sandstone; the middle row is the gallery (air)
@@ -12,14 +14,15 @@
 local M = {}
 
 M.ENVELOPE_TOP = 8
-M.FOUNDATION = "mcl_core:stone_smooth"
+M.FOUNDATION = "mcl_core:stone_smooth" -- visible plinth at g and g+1
+M.STONE_BRICK = "mcl_core:stonebrick" -- same node as medieval walls' BRICK; fill below g
 M.PLAIN = "mcl_core:sandstone"
 M.SMOOTH = "mcl_core:sandstonesmooth"
 M.SMOOTH2 = "mcl_core:sandstonesmooth2"
 M.BRICK = "mcl_core:brick_block"
 M.STAIR = "mcl_stairs:stair_brick_block"
 M.TORCH = "mcl_torches:torch_wall"
-M.NODES = {M.FOUNDATION, M.PLAIN, M.SMOOTH, M.SMOOTH2, M.BRICK, M.STAIR, M.TORCH}
+M.NODES = {M.FOUNDATION, M.STONE_BRICK, M.PLAIN, M.SMOOTH, M.SMOOTH2, M.BRICK, M.STAIR, M.TORCH}
 
 -- Mottling weights, from the TownsWorkshop sample. Tune in #550.
 M.MOTTLE_SMOOTH2, M.MOTTLE_SMOOTH, M.MOTTLE_PLAIN = 58, 32, 9
@@ -72,7 +75,8 @@ end
 function M.column(c, ground, bottom, seed)
 	local out = {}
 	local function add(y, name) out[#out + 1] = {x = c.x, y = y, z = c.z, name = name, param2 = 0} end
-	for y = bottom, ground + PLINTH do add(y, M.FOUNDATION) end
+	for y = bottom, ground - 1 do add(y, M.STONE_BRICK) end
+	for y = math.max(bottom, ground), ground + PLINTH do add(y, M.FOUNDATION) end
 	for y = math.max(bottom, ground + PLINTH + 1), ground + MERLON do
 		local h = y - ground
 		if h == BAND then add(y, M.BRICK)
