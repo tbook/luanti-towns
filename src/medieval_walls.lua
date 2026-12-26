@@ -16,6 +16,8 @@ end
 local roads = sibling("town_roads.lua")
 -- Roman-only wall geometry (#547); pure functions over plain tables.
 local roman = sibling("roman_wall_profile.lua")
+-- Town ground fill and default surface, reused for the Roman strip (#567).
+local TL = sibling("town_layout.lua")
 M.DEPTH = roads.DEPTH
 M.RAMP_FULL, M.RAMP_SLAB, M.RAMP_STAIR = roads.RAMP_FULL, roads.RAMP_SLAB, roads.RAMP_STAIR
 M.RAMP_MAX, M.RAMP_MIN = roads.RAMP_MAX, roads.RAMP_MIN
@@ -738,6 +740,41 @@ function M.inspect(wall, ground, region, node_info, protected)
 			return {unknown = true}
 		end
 	end
+	-- Roman strip fill (#567): the strip between town and wall is raised to
+	-- ground over water, only behind a wall column that is actually built, so
+	-- the fill is never exposed to open water in front of it. Gate and postern
+	-- footprints, road openings and postern paving are left alone.
+	local strip_skip, strip_done = {}, {}
+	for _, feature in ipairs(wall.placed_features or {}) do
+		for _, p in ipairs(feature.strip or {}) do strip_skip[key(p.x, p.z)] = true end
+	end
+	local function strip_fill(c)
+		for _, p in ipairs(clearance_positions(c)) do
+			local k = key(p.x, p.z)
+			if p.k >= 1 and not strip_done[k] and not wall_core[k] and not road_cells[k]
+					and not feature_cells[k] and not strip_skip[k] then
+				strip_done[k] = true
+				-- Walk down from ground to the bed; only plain water, air and
+				-- non-solid nodes may be replaced.
+				local bed, wet, ok = nil, false, true
+				for y = ground, ground - M.DEPTH, -1 do
+					local name = region.get(p.x, y, p.z)
+					local info = node_info(name)
+					if name == "ignore" or protected({x = p.x, y = y, z = p.z})
+							or (info and info.liquid and not water(name)) then ok = false; break end
+					if water(name) then wet = true
+					elseif info and info.walkable and not info.liquid then bed = y; break end
+				end
+				if ok and wet and bed then
+					for y = bed + 1, ground do
+						local name = y == ground and TL.DEFAULT_SURFACE
+							or y > ground - 1 - TL.FILL_DIRT_DEPTH and TL.FILL_DIRT or TL.FILL_DEEP
+						changes[#changes + 1] = {x = p.x, y = y, z = p.z, name = name, param2 = 0}
+					end
+				end
+			end
+		end
+	end
 	for _, c in ipairs(wall.cells) do
 		local staged_clear = {}
 		for _, p in ipairs(clearance_positions(c)) do
@@ -872,6 +909,7 @@ function M.inspect(wall, ground, region, node_info, protected)
 				append_clear(p)
 			end
 			for _, change in ipairs(candidate) do changes[#changes + 1] = change end
+			if is_roman and c.depth == 0 then strip_fill(c) end
 		end
 	end
 	-- Extend every crossing by three nodes. Only fill gaps above stable support;

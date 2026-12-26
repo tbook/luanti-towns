@@ -516,8 +516,11 @@ local function build_impl(result, opts, env, st)
 				if qmissing then return fail("invalid_palette", "node '" .. qmissing .. "' is not registered") end
 			end
 			-- Ground and parapet stay as the layout has them on road, square
-			-- and structure columns.
-			local top_free = quay_col and not L.pavement(x, z) and not in_structure(x, z)
+			-- and structure columns. A walled town has no parapet at all
+			-- (#567): the wall is the sea wall, and the Roman strip behind it
+			-- is filled level with the town surface by the wall pass.
+			local top_free = quay_col and not result.wall
+				and not L.pavement(x, z) and not in_structure(x, z)
 			for y = ylo, yhi do
 				local want, kind = L.node_at(x, y, z)
 				local have = region.get(x, y, z)
