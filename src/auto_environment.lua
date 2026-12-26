@@ -15,7 +15,10 @@ return function(towns, core, settlements, living_villages)
 	end
 	outskirts[#outskirts + 1] = {id = "chapel", size = towns.catalog.entries.chapel.size}
 	for id, entry in pairs(towns.catalog.entries) do
-		if id:match("^wall_") and entry.size then walls[#walls + 1] = {id = id, size = entry.size} end
+		-- Roman wall assets (#549) carry their `wall` metadata, which sizes their reach.
+		if (id:match("^wall_") or id:match("^roman_wall_")) and entry.size then
+			walls[#walls + 1] = {id = id, size = entry.size, wall = entry.wall}
+		end
 	end
 	for _, schem in ipairs(assert(settlements and settlements.schematic_table, "village schematics unavailable")) do
 		village[#village + 1] = {name = schem.name, hwidth = schem.hwidth, hdepth = schem.hdepth, hheight = schem.hheight}

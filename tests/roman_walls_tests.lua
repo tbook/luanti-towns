@@ -6,7 +6,7 @@ local features = dofile("src/medieval_wall_features.lua")
 local profile = dofile("src/roman_wall_profile.lua")
 
 local G = 10
-local R = {x1 = 0, z1 = 0, x2 = 19, z2 = 15}
+local R = {x1 = 1, z1 = 1, x2 = 20, z2 = 16}
 local function vk(x, y, z) return x .. ":" .. y .. ":" .. z end
 local function node_info(name)
 	if name == "air" then return {walkable = false} end
@@ -45,18 +45,18 @@ do
 	local medieval = walls.plan({town_type = "medieval", seed = 5, boundary = plan.boundary, streets = {}}, true)
 	eq(medieval.style, nil, "medieval walls carry no style")
 	eq(medieval.cells[1].depth, nil, "medieval cells carry no depth")
-	-- Three rows at distances 2, 3, 4 from the town, 276 cells in all.
+	-- Three rows at distances 3, 4, 5 from the town, 300 cells in all.
 	local per_depth = {}
 	for _, c in ipairs(wall.cells) do
 		local dx = c.x < R.x1 and R.x1 - c.x or c.x > R.x2 and c.x - R.x2 or 0
 		local dz = c.z < R.z1 and R.z1 - c.z or c.z > R.z2 and c.z - R.z2 or 0
-		eq(math.max(dx, dz), 2 + c.depth, "cell depth " .. c.depth .. " sits at distance " .. (2 + c.depth))
+		eq(math.max(dx, dz), 3 + c.depth, "cell depth " .. c.depth .. " sits at distance " .. (3 + c.depth))
 		per_depth[c.depth] = (per_depth[c.depth] or 0) + 1
 	end
-	eq(per_depth[0], 84, "inner row cell count")
-	eq(per_depth[1], 92, "middle row cell count")
-	eq(per_depth[2], 100, "outer row cell count")
-	eq(#wall.cells, 276, "every row is a full ring")
+	eq(per_depth[0], 92, "inner row cell count")
+	eq(per_depth[1], 100, "middle row cell count")
+	eq(per_depth[2], 108, "outer row cell count")
+	eq(#wall.cells, 300, "every row is a full ring")
 end
 
 -- Curtain profile on flat ground.
@@ -130,9 +130,9 @@ do
 		if c.name == profile.TORCH then
 			torches = torches + 1
 			eq(c.y, G + 6, "torch at g+6")
-			local want = c.z == -3 and 5 or c.z == 18 and 4 or c.x == -3 and 3 or 2
+			local want = c.z == -3 and 5 or c.z == 20 and 4 or c.x == -3 and 3 or 2
 			eq(c.param2, want, "torch is mounted on the outer wall")
-			eq((c.x == -3 or c.x == 22) and c.z % 8 or c.x % 8, 0, "torch spacing")
+			eq((c.x == -3 or c.x == 24) and c.z % 8 or c.x % 8, 0, "torch spacing")
 		end
 	end
 	eq(torches > 8, true, "the gallery is lit")
@@ -178,7 +178,7 @@ do
 	eq(profile.mottle(1, -5, -7, -9) ~= nil, true, "negative coordinates are fine")
 end
 
--- Clearance: the outer row keeps the apron, the inner row clears one node.
+-- Clearance: the outer row keeps the apron, the inner row clears the two-node strip.
 do
 	local tall = function(x, y, z)
 		if y <= G then return "mcl_core:stone" end
@@ -188,15 +188,15 @@ do
 	local g2 = build(walls.plan(roman_plan()), tall)
 	eq(g2[vk(10, G + 3, -1)] ~= nil and g2[vk(10, G + 3, -1)].name == "air", true, "the strip beside the town is cleared")
 	eq(g2[vk(10, G, -1)], nil, "the strip keeps its ground")
-	eq(g2[vk(10, G + 5, -9)] ~= nil and g2[vk(10, G + 5, -9)].name == "air", true, "the outer apron reaches distance 9")
+	eq(g2[vk(10, G + 5, -9)] ~= nil and g2[vk(10, G + 5, -9)].name == "air", true, "the outer apron reaches distance 10")
 	eq(g2[vk(10, G + 4, -9)], nil, "apron keeps terrain under its slope cap")
 	eq(g2[vk(10, G + 12, -10)], nil, "nothing beyond the apron")
 	eq(g2[vk(10, G + 5, 3)], nil, "inside the town is untouched")
 	local b = walls.bounds(walls.plan(roman_plan()), G)
 	eq(b.min.z, -9, "bounds reach the apron")
-	eq(b.min.x, -9, "corner apron reaches distance 9")
-	eq(b.max.x, 28, "bounds on the far side")
-	eq(b.max.z, 24, "bounds on the far side in z")
+	eq(b.min.x, -9, "corner apron reaches distance 10")
+	eq(b.max.x, 30, "bounds on the far side")
+	eq(b.max.z, 26, "bounds on the far side in z")
 end
 
 -- The envelope covers the whole Roman wall.
@@ -208,8 +208,8 @@ do
 	local _, _, om = build(w, flat, high)
 	eq(om[1] and om[1].reason, "protected", "and omits it")
 	local m = walls.plan({town_type = "medieval", seed = 5, boundary = {rects = {R}}, streets = {}}, true)
-	walls.reserve(m, G, function(pos) return pos.x == 10 and pos.z == -1 and pos.y == G + 8 end)
-	eq(cell_at(m, 10, -1).protected, nil, "the medieval envelope stays at g+5")
+	walls.reserve(m, G, function(pos) return pos.x == 10 and pos.z == 0 and pos.y == G + 8 end)
+	eq(cell_at(m, 10, 0).protected, nil, "the medieval envelope stays at g+5")
 end
 
 -- remaining_wall keeps the style and seed.
@@ -427,8 +427,8 @@ do
 		-- Clockwise run: x normal for NE and SW, z normal otherwise.
 		local m = d.x == d.z and {x = d.x, z = 0} or {x = 0, z = d.z}
 		local t = {x = m.z, z = 0 - m.x}
-		local mx = m.x ~= 0 and (d.x > 0 and R.x2 + 3 or R.x1 - 3)
-		local mz = m.z ~= 0 and (d.z > 0 and R.z2 + 3 or R.z1 - 3)
+		local mx = m.x ~= 0 and (d.x > 0 and R.x2 + 4 or R.x1 - 4)
+		local mz = m.z ~= 0 and (d.z > 0 and R.z2 + 4 or R.z1 - 4)
 		local x0 = mx or (t.x > 0 and xr[2] + 1 or xr[1] - 1)
 		local z0 = mz or (t.z > 0 and zr[2] + 1 or zr[1] - 1)
 		local at = g2[vk(x0 + 2 * t.x, G + 5, z0 + 2 * t.z)]

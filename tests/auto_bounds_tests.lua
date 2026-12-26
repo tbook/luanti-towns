@@ -44,7 +44,10 @@ end
 local function wall_feature_assets()
 	local list = {}
 	for id, e in pairs(catalog.entries) do
-		if id:match("^wall_") and e.size then list[#list + 1] = {id = id, size = e.size} end
+		-- As auto_environment.lua: Roman wall assets carry their `wall` metadata.
+		if (id:match("^wall_") or id:match("^roman_wall_")) and e.size then
+			list[#list + 1] = {id = id, size = e.size, wall = e.wall}
+		end
 	end
 	table.sort(list, function(a, b) return a.id < b.id end)
 	return list
@@ -166,11 +169,13 @@ eq(failed_why:find("unloaded", 1, true) ~= nil, true, "the query reason is repor
 env = assert(ab.new(providers()))
 eq(env.stage_reach.urban_build, 8, "urban build reach is the cut/fill margin")
 eq(env.stage_reach.city_margins, 48 + S, "city margins reach is radius+tree margin plus slack")
-eq(env.stage_reach.walls, 6, "walls reach is the wall line plus clearance")
+eq(env.stage_reach.walls, 5 + 5, "walls reach is the Roman outer row (5) plus clearance, the widest style")
 -- Approach reach is the gate pier reach (18) plus its 3-node water margin (#511).
 eq(env.stage_reach.wall_approaches, 1 + 6 + 18 + 3, "wall approaches: wall line + 6 + approach 18 + side 3")
 eq(env.stage_reach.outside_roads, 1 + 18 + 3, "outside roads: wall line + approach 18 + side 3")
 eq(env.stage_reach.wall_features, 1 + 16 + 2 + 18 + 3, "features: wall line + largest feature + door + approach + side")
+-- The widest Roman feature stands at distances 0..7 (the 8-deep gatehouse); its road starts at 9.
+eq(env.stage_reach.roman_walls, 9 + 18 + 3, "Roman walls: farthest feature road start + approach + side")
 eq(env.outskirts_reach.x_neg, 10 + S, "outskirts terrain reach on -x")
 eq(env.outskirts_reach.y_max, 60 + S, "outskirts terrain reach upward")
 eq(env.outskirts_reach.y_min, -60 - S, "outskirts terrain reach downward")
@@ -292,30 +297,51 @@ for _, seed in ipairs({20260101, 7, -123456}) do
 	local u = planner.plan({x = 0, z = 0}, seed + 1, {landmarks = profile})
 	u.center = {x = 0, z = 0}
 	check_envelope("medieval unwalled " .. seed, select(1, env.plan_envelope(state_for(u, nil, nil))))
+	local roman_features = dofile("src/roman_wall_features.lua")
+	local function roman_state(plan)
+		local wall = plan.walled and walls.plan(plan)
+		local wf = wall and roman_features.candidates(plan, wall, 64, catalog.entries, walls) or nil
+		return state_for(plan, wall or nil, wf)
+	end
 	local r = planner.plan({x = 0, z = 0}, seed, {town_type = "roman"})
 	r.center = {x = 0, z = 0}
-	local re = select(1, env.plan_envelope(state_for(r, nil, nil)))
+	local re = select(1, env.plan_envelope(roman_state(r)))
 	check_envelope("roman " .. seed, re)
 	if re then
-		eq(has_stage(re, "outside_roads"), true, "roman has outside road stages")
-		eq(re.stages.walls == nil, true, "roman has no wall stage")
-		eq(re.stages.roman_walls == nil, r.walled == nil, "only a walled roman town has the roman_walls stage")
+		eq(has_stage(re, "outside_roads"), r.walled == nil, "only an unwalled roman town has outside road stages")
+		eq(re.stages.walls ~= nil, r.walled == true, "only a walled roman town has the wall stage")
 	end
-	-- Walled Roman family (#546): both layouts, forced.
+	-- Walled Roman family (#546, #549): both layouts, forced.
 	for _, forced in ipairs({true, false}) do
 		local f = planner.plan({x = 0, z = 0}, seed, {town_type = "roman", force_walls = forced})
 		f.center = {x = 0, z = 0}
-		local fe = select(1, env.plan_envelope(state_for(f, nil, nil)))
+		local fe = select(1, env.plan_envelope(roman_state(f)))
 		check_envelope("roman walls=" .. tostring(forced) .. " " .. seed, fe)
 		if fe then
-			eq(fe.stages.roman_walls ~= nil, forced, "roman_walls stage iff walled (" .. seed .. ")")
+			eq(fe.stages.roman_walls, nil, "the provisional roman_walls stage is gone")
+			eq(fe.stages.walls ~= nil, forced, "wall stage iff walled (" .. seed .. ")")
 			if forced then
-				local w, b = fe.stages.roman_walls.box, f.bounds
-				eq(w.min.x < b.x1 and w.max.x > b.x2 and w.min.z < b.z1 and w.max.z > b.z2, true,
-					"roman_walls stage surrounds the town")
+				-- The real wall: three rows out to 5 plus the 5-node apron (10), and a
+				-- gate or postern's footprint, apron and outside road beyond it.
+				local w, b = fe.stages.walls.box, f.bounds
+				eq(w.min.x, b.x1 - 10, "wall stage reaches the apron on -x")
+				eq(w.max.x, b.x2 + 10, "wall stage reaches the apron on +x")
+				eq(w.min.z, b.z1 - 10, "wall stage reaches the apron on -z")
+				eq(w.max.z, b.z2 + 10, "wall stage reaches the apron on +z")
+				local feature_stages = 0
+				for name, stage in pairs(fe.stages) do
+					if name:match("^wall_features") then feature_stages = feature_stages + 1 end
+				end
+				eq(feature_stages > 7, true, "wall feature boxes cover the gates, posterns and towers (" .. seed .. ")")
 			end
 		end
 	end
+	-- A walled Roman plan without its wall is declined, not left unplanned.
+	local bare = planner.plan({x = 0, z = 0}, seed, {town_type = "roman", force_walls = true})
+	bare.center = {x = 0, z = 0}
+	local declined, why, code = env.plan_envelope(state_for(bare, nil, nil))
+	eq(declined, nil, "a walled Roman plan with no wall declines")
+	eq(code, "provider_failed", "missing Roman wall is a provider failure")
 end
 
 -- Walled medieval: the wall stages exist and the outside-road stage does not.

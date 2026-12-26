@@ -219,5 +219,31 @@ return {
 			palace_east_edge = {from = 3},
 			south_west_outer = {to = -4},
 		},
+		-- Wall features (issue #549), placed by src/roman_wall_features.lua from
+		-- the catalog's `wall` metadata, so re-exporting an asset needs no edit
+		-- here. Gates and posterns name the street whose boundary exit they close;
+		-- the exit is already translated with the centre, so each opening is
+		-- centred on that street. Corner towers always stand at the four corners.
+		wall = {
+			-- Target distance between towers along a side (also from a gate or a
+			-- corner tower). Tune this one number; 30 to 40 reads well.
+			tower_spacing = 36,
+			corner = "roman_wall_corner",
+			tower = "roman_wall_tower",
+			-- Double gatehouses on the cardo; single gatehouses on the decumanus,
+			-- beyond the triumphal arches.
+			gates = {
+				{asset = "roman_wall_gatehouse_double", street = "cardo_north"},
+				{asset = "roman_wall_gatehouse_double", street = "cardo_south"},
+				{asset = "roman_wall_gatehouse", street = "decumanus_east_exit"},
+				{asset = "roman_wall_gatehouse", street = "decumanus_west_exit"},
+			},
+			-- The three ring streets that reach the boundary.
+			posterns = {
+				{asset = "roman_wall_postern", street = "ring_north"},
+				{asset = "roman_wall_postern", street = "ring_west"},
+				{asset = "roman_wall_postern", street = "ring_east"},
+			},
+		},
 	},
 }

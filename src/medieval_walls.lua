@@ -56,7 +56,12 @@ local function clearance_positions(c)
 	-- clears the one-node strip between it and the town; the middle row is
 	-- just itself.
 	if c.depth == 0 then
-		return {{x = c.x, z = c.z, k = 0}, {x = c.x - c.direction.x, z = c.z - c.direction.z, k = 1}}
+		local out = {{x = c.x, z = c.z, k = 0}}
+		-- The strip between the town and the wall: inner_offset - 1 nodes.
+		for i = 1, M.STYLES.roman.inner_offset - 1 do
+			out[#out + 1] = {x = c.x - c.direction.x * i, z = c.z - c.direction.z * i, k = i}
+		end
+		return out
 	elseif c.depth == 1 then
 		return {{x = c.x, z = c.z, k = 0}}
 	end
@@ -155,7 +160,8 @@ function M.plan(plan, force)
 	end
 	for _, columns in ipairs(roads.crossings(openings)) do
 		for _, gap in ipairs(columns) do
-			for distance = 0, 3 do
+			-- Wall rows lie 1 .. inner_offset + thickness - 1 nodes from the exit.
+			for distance = 0, math.max(3, style.inner_offset + style.thickness - 2) do
 				cells[key(gap.x + gap.direction.x * distance, gap.z + gap.direction.z * distance)] = nil
 			end
 		end
@@ -468,10 +474,17 @@ M.STAIR = "mcl_stairs:stair_stonebrick"
 M.STYLES = {
 	medieval = {inner_offset = 1, thickness = 1, envelope_top = M.ENVELOPE_TOP,
 		nodes = {M.BRICK, M.STAIR}, foundation = M.BRICK},
-	roman = {inner_offset = 2, thickness = 3, envelope_top = roman.ENVELOPE_TOP,
+	roman = {inner_offset = 3, thickness = 3, envelope_top = roman.ENVELOPE_TOP,
 		nodes = roman.NODES, foundation = roman.FOUNDATION},
 }
 local function envelope_top(wall) return M.STYLES[wall.style or "medieval"].envelope_top end
+
+-- The farthest node beyond the town rectangle that a wall of this style
+-- writes: its outer row plus the five-node apron (6 medieval, 10 Roman).
+function M.outer_reach(style_name)
+	local style = M.STYLES[style_name or "medieval"]
+	return style.inner_offset + style.thickness - 1 + M.CLEARANCE
+end
 
 -- Chebyshev distance from (x,z) to the footprint rectangle r (0 inside it).
 local function rect_distance(r, x, z)

@@ -198,6 +198,7 @@ function M.walled_layout(layout)
 	for k, val in pairs(layout) do out[k] = val end
 	out.walled_variant = nil
 	out.walled = true
+	out.wall = v.wall
 	out.arms = {}
 	for name, spec in pairs(layout.arms) do out.arms[name] = (v.arms or {})[name] or spec end
 	out.blocks = {}
@@ -437,6 +438,8 @@ function M.build(layout, center, seed, row_depth)
 		sites = sites, site_order = order,
 		streets = streets, blocks = {}, frontage = {},
 		walled = layout.walled == true or nil,
+		-- Wall feature list (issue #549), read by src/roman_wall_features.lua.
+		wall_layout = layout.walled == true and layout.wall or nil,
 	}
 	add_blocks(layout, plan, row_depth, dx, dz)
 	-- Colonnade (issue #342): nodes drawn by rule after the buildings; the

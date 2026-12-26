@@ -1,0 +1,406 @@
+-- Roman wall features (#549): the listed placements of gates, posterns, corner
+-- towers and inline towers around a walled Roman plan, on flat ground. Sizes,
+-- passages and insets come from the catalog, so these checks derive what they
+-- need from the entries and survive a re-export of an asset.
+local eq = ...
+local catalog = dofile("src/catalog.lua")
+local planner = dofile("src/roman_planner.lua")
+local walls = dofile("src/medieval_walls.lua")
+local features = dofile("src/medieval_wall_features.lua")
+local roman = dofile("src/roman_wall_features.lua")
+local profile = dofile("src/roman_wall_profile.lua")
+
+local G = 10
+local BASE = walls.STYLES.roman.inner_offset -- distance of the inner wall row (3)
+local SEED = 5
+local function vk(x, y, z) return x .. ":" .. y .. ":" .. z end
+local function node_info(name)
+	if name == "air" then return {walkable = false} end
+	return {walkable = true}
+end
+local function flat(_, y) return y <= G and "mcl_core:stone" or "air" end
+local function never() return false end
+local function overlap(a, b)
+	return a.x1 <= b.x2 and b.x1 <= a.x2 and a.z1 <= b.z2 and b.z1 <= a.z2
+end
+local function rect_of(c) return {x1 = c.min.x, z1 = c.min.z, x2 = c.max.x, z2 = c.max.z} end
+
+local plan = assert(planner.plan({x = 0, z = 0}, SEED, nil, 9, true))
+local R = plan.boundary.rects[1]
+local wall = walls.plan(plan)
+local function candidates(p, w, entries)
+	return roman.candidates(p or plan, w or wall, G, entries or catalog.entries, walls)
+end
+local list = candidates()
+
+-- What is placed, by kind.
+local by_asset, towers = {}, {}
+for _, c in ipairs(list) do
+	by_asset[c.asset] = (by_asset[c.asset] or 0) + 1
+	if c.asset == "roman_wall_tower" then towers[#towers + 1] = c end
+end
+eq(by_asset.roman_wall_gatehouse_double, 2, "double gatehouses on both cardo ends")
+eq(by_asset.roman_wall_gatehouse, 2, "single gatehouses on both decumanus ends")
+eq(by_asset.roman_wall_postern, 3, "posterns at the three ring-street exits")
+eq(by_asset.roman_wall_corner, 4, "four corner towers")
+eq(#towers >= 4 and #towers <= 12, true, "inline towers every 30 to 40 blocks (" .. #towers .. ")")
+eq(#list, 2 + 2 + 3 + 4 + #towers, "nothing else is listed")
+
+-- The same candidates for a translated plan (the layout is data around the centre).
+do
+	local moved = assert(planner.plan({x = 1000, z = -500}, SEED, nil, 9, true))
+	local mw = walls.plan(moved)
+	local ml = candidates(moved, mw)
+	eq(#ml, #list, "a translated plan lists the same features")
+	for i, c in ipairs(list) do
+		eq(ml[i].min.x - 1000, c.min.x, "translated feature " .. i .. " x")
+		eq(ml[i].min.z + 500, c.min.z, "translated feature " .. i .. " z")
+		eq(ml[i].rotation, c.rotation, "translated feature " .. i .. " rotation")
+	end
+end
+
+-- Unwalled plans and missing assets list nothing / leave features out.
+do
+	local open = assert(planner.plan({x = 0, z = 0}, SEED, nil, 9, false))
+	eq(#roman.candidates(open, wall, G, catalog.entries, walls), 0, "an unwalled plan lists no features")
+	local entries = {}
+	for k, v in pairs(catalog.entries) do entries[k] = v end
+	entries.roman_wall_tower = nil
+	local notes = {}
+	local fewer = roman.candidates(plan, wall, G, entries, walls, function(m) notes[#notes + 1] = m end)
+	eq(#fewer, #list - #towers, "a missing tower asset leaves out the inline towers only")
+	eq(#notes, 1, "the missing tower asset is reported once")
+end
+
+-- Orientation, read from the catalog: the passage and the wall rows of every
+-- gate and postern land on the exit and on distances 3..5 of the boundary.
+local function exit_columns(street_id, d)
+	local lo, hi
+	for _, o in ipairs(wall.openings) do
+		if o.street == street_id then
+			local s = d.x ~= 0 and o.z or o.x
+			lo, hi = math.min(lo or s, s), math.max(hi or s, s)
+		end
+	end
+	return lo, hi
+end
+local function edge_distance(c, x, z)
+	local d = c.direction
+	local e = d.x > 0 and R.x2 or d.x < 0 and -R.x1 or d.z > 0 and R.z2 or -R.z1
+	return (x * d.x + z * d.z) - e
+end
+for _, c in ipairs(list) do
+	local entry = catalog.entries[c.asset]
+	local w = entry.wall
+	local size = entry.size
+	local rotated_x = (c.rotation == 90 or c.rotation == 270) and size.z or size.x
+	local rotated_z = (c.rotation == 90 or c.rotation == 270) and size.x or size.z
+	eq(c.max.x - c.min.x + 1, rotated_x, c.asset .. " footprint width follows the catalog size")
+	eq(c.max.z - c.min.z + 1, rotated_z, c.asset .. " footprint depth follows the catalog size")
+	eq(c.max.y - c.min.y + 1, size.y, c.asset .. " footprint height follows the catalog size")
+	eq(c.min.y, G - (entry.ground_offset or 0), c.asset .. " ground is the finished ground level")
+	if w.axis then
+		-- File-local (run, across) of a cell, rotated into the world.
+		local function world(run, across)
+			local lx, lz = across, run
+			if w.axis == "z" then lx, lz = run, across end
+			local x, z = lx, lz
+			if c.rotation == 90 then x, z = lz, size.x - 1 - lx
+			elseif c.rotation == 180 then x, z = size.x - 1 - lx, size.z - 1 - lz
+			elseif c.rotation == 270 then x, z = size.z - 1 - lz, lx end
+			return c.min.x + x, c.min.z + z
+		end
+		for _, row in ipairs({{w.inner, BASE}, {w.middle, BASE + 1}, {w.outer, BASE + 2}}) do
+			local x, z = world(0, row[1])
+			eq(edge_distance(c, x, z), row[2], c.asset .. " wall row " .. row[1] .. " sits at distance " .. row[2])
+		end
+		if c.street then
+			local lo, hi = exit_columns(c.street, c.direction)
+			local pmin, pmax
+			for _, p in ipairs(w.passages) do
+				pmin, pmax = math.min(pmin or p.min, p.min), math.max(pmax or p.max, p.max)
+			end
+			local ax, az = world(pmin, w.middle)
+			local bx, bz = world(pmax, w.middle)
+			local a, b = c.direction.x ~= 0 and az or ax, c.direction.x ~= 0 and bz or bx
+			local plo, phi = math.min(a, b), math.max(a, b)
+			eq(plo >= lo and phi <= hi, true, c.asset .. " passages stay inside the street exit")
+			-- Centred as well as the parity allows.
+			eq(math.abs((plo + phi) - (lo + hi)) <= 1, true, c.asset .. " passages are centred on the street")
+			eq(c.min[c.direction.x ~= 0 and "z" or "x"] <= lo and c.max[c.direction.x ~= 0 and "z" or "x"] >= hi,
+				true, c.asset .. " footprint spans the whole exit")
+		end
+		eq(c.inset.cw, w.inset.cw, c.asset .. " passes the clockwise inset through")
+		eq(c.inset.ccw, w.inset.ccw, c.asset .. " passes the counter-clockwise inset through")
+	end
+end
+
+-- Every exit is covered by one gate or postern, so the wall inspector leaves
+-- none to grade (checked after selection, once masks_of exists).
+-- Placement flags the wall inspector reads.
+for _, c in ipairs(list) do
+	local postern = c.asset == "roman_wall_postern"
+	eq(c.postern == true, postern, c.asset .. " postern flag")
+	eq(c.tower == true, not postern, c.asset .. " tower flag")
+	eq((c.corner ~= nil), c.asset == "roman_wall_corner", c.asset .. " corner attachment")
+	eq((c.direction ~= nil), c.asset ~= "roman_wall_corner", c.asset .. " side normal")
+end
+
+-- Selection on flat ground: nothing overlaps, every feature is accepted and
+-- every inspection (foundation, obstruction) passes.
+-- Landmarks and the forum stand in for the buildings of a real town.
+local structures = {}
+for name, site in pairs(plan.sites) do structures[#structures + 1] = {name = name, rect = site.rect} end
+-- The wall inspector sees the footprints, plus the exits a postern covers.
+local footprints = {}
+local function masks_of(list_)
+	local out = {}
+	for _, c in ipairs(list_) do
+		out[#out + 1] = features.footprint(c)
+		for _, r in ipairs(c.mask_rects or {}) do out[#out + 1] = r end
+	end
+	return out
+end
+local selected, _, rejected = features.select(list, structures, plan.streets, never)
+eq(#rejected, 0, "no listed feature is rejected on open ground")
+eq(#selected, #list, "every listed feature is selected")
+footprints = masks_of(selected)
+do
+	local remaining = features.remaining_wall(wall, footprints)
+	eq(#remaining.openings, 0, "every exit is covered by a placed gate or postern")
+	eq(#wall.openings, 34, "the walled plan has seven exits (34 columns)")
+end
+local region = {get = flat}
+for _, c in ipairs(selected) do
+	local ok, detail = features.inspect(c, region, node_info, never, walls.natural)
+	eq(ok, true, ("%s at (%d,%d) inspects on flat ground: %s"):format(c.asset, c.min.x, c.min.z, tostring(detail)))
+end
+
+-- With the wall rows at distances 3..5 no footprint reaches the town's edge
+-- rows except a corner tower's innermost row, so nothing overlaps a block, a
+-- site or (apart from its own exit street) a street.
+for _, c in ipairs(list) do
+	for _, b in ipairs(plan.blocks) do
+		eq(overlap(rect_of(c), b.rect), false, c.asset .. " at (" .. c.min.x .. "," .. c.min.z .. ") clear of block " .. b.name)
+	end
+	for _, st in ipairs(plan.streets) do
+		if st.id ~= c.street then
+			eq(overlap(rect_of(c), st.rect), false, c.asset .. " at (" .. c.min.x .. "," .. c.min.z .. ") clear of street " .. st.name)
+		end
+	end
+	-- Inside the town rectangle only the corner towers' inner edge row.
+	local inside = overlap(rect_of(c), R) and not (c.corner ~= nil)
+	eq(inside, false, c.asset .. " at (" .. c.min.x .. "," .. c.min.z .. ") stays outside the town")
+end
+
+-- The strip before a postern door is paved across the passage.
+for _, c in ipairs(list) do
+	if c.postern then
+		eq(#c.strip, 2 * (BASE - 1), "postern strip: passage width times strip depth")
+		for _, p in ipairs(c.strip) do
+			local d = edge_distance(c, p.x, p.z)
+			eq(d >= 1 and d <= BASE - 1, true, "strip cell lies between the street end and the postern")
+			eq(p.material, "mcl_core:gravel", "strip uses the street material")
+		end
+		local changes = roman.strip_changes(c, G, {get = flat}, node_info, never)
+		local paved = 0
+		for _, ch in ipairs(changes) do if ch.y == G and ch.name == "mcl_core:gravel" then paved = paved + 1 end end
+		eq(paved, #c.strip, "every strip cell is paved at ground level")
+	elseif c.tower then
+		eq(c.strip == nil or #c.strip == 0, true, "gates and towers need no strip")
+	end
+end
+
+-- Stairwells: k = 1 .. 8 beyond the body wall, across the three wall rows,
+-- on the clockwise side. Nothing else may stand in one.
+local function cw_run(c)
+	if c.corner then
+		local d = c.corner.direction
+		return d.x == d.z and {x = d.x, z = 0} or {x = 0, z = d.z}
+	end
+	return c.direction
+end
+local function stairwell(c)
+	local m = cw_run(c)
+	local t = {x = m.z, z = -m.x}
+	local e = math.max(c.min.x * t.x + c.min.z * t.z, c.max.x * t.x + c.min.z * t.z,
+		c.min.x * t.x + c.max.z * t.z, c.max.x * t.x + c.max.z * t.z)
+	local b = e - c.inset.cw
+	local edge = m.x > 0 and R.x2 or m.x < 0 and -R.x1 or m.z > 0 and R.z2 or -R.z1
+	local cells = {}
+	for k = 1, profile.STAIRWELL_LENGTH do
+		for dist = BASE, BASE + 2 do
+			local s = b + k
+			local x = m.x * (edge + dist) + t.x * s
+			local z = m.z * (edge + dist) + t.z * s
+			cells[#cells + 1] = {x = x, z = z}
+		end
+	end
+	return cells, m
+end
+local wall_cell = {}
+for _, cell in ipairs(wall.cells) do wall_cell[cell.x .. ":" .. cell.z] = cell end
+local tower_count = 0
+for i, c in ipairs(list) do
+	if c.tower then
+		tower_count = tower_count + 1
+		local cells, m = stairwell(c)
+		for _, p in ipairs(cells) do
+			for j, other in ipairs(list) do
+				local cell = {x1 = p.x, z1 = p.z, x2 = p.x, z2 = p.z}
+				local inside = overlap(cell, rect_of(other))
+					or (other.reserve_rect ~= nil and overlap(cell, other.reserve_rect))
+				-- Its own footprint holds the first stations (the inset rows).
+				if j ~= i then
+					eq(inside, false, ("%s at (%d,%d): stairwell cell (%d,%d) is clear of %s at (%d,%d)"):format(
+						c.asset, c.min.x, c.min.z, p.x, p.z, other.asset, other.min.x, other.min.z))
+				end
+			end
+			-- Beyond the footprint the stairwell runs along planned straight wall.
+			if not overlap({x1 = p.x, z1 = p.z, x2 = p.x, z2 = p.z}, rect_of(c)) then
+				local cell = wall_cell[p.x .. ":" .. p.z]
+				eq(cell ~= nil and not cell.corner and cell.direction.x == m.x and cell.direction.z == m.z, true,
+					("%s at (%d,%d): stairwell cell (%d,%d) is straight wall"):format(c.asset, c.min.x, c.min.z, p.x, p.z))
+			end
+		end
+	end
+end
+eq(tower_count, #list - 3, "every tower, gate and corner has a stairwell to check")
+
+-- Full pass through the wall inspector: every stairwell is actually built
+-- (the stairs at k = 8 on the middle row), every gate and postern keeps its
+-- passage, and nothing is omitted on flat ground.
+do
+	local remaining = features.remaining_wall(wall, footprints)
+	remaining.placed_features = selected
+	local changes, omissions = walls.inspect(remaining, G, region, node_info, never)
+	eq(#omissions, 0, "flat ground builds the whole Roman wall around the features")
+	local grid = {}
+	for _, ch in ipairs(changes) do grid[vk(ch.x, ch.y, ch.z)] = ch end
+	for _, c in ipairs(selected) do
+		if c.tower then
+			local cells, m = stairwell(c)
+			local last = cells[#cells - 1] -- k = 8, middle row
+			local node = grid[vk(last.x, G + 4, last.z)]
+			eq(node and node.name, profile.STAIR, ("%s at (%d,%d): the stairwell is built"):format(c.asset, c.min.x, c.min.z))
+		end
+	end
+	-- Gallery over a postern is rewritten, not left to the template.
+	for _, c in ipairs(selected) do
+		if c.postern then
+			local mx = c.direction.x ~= 0 and (c.direction.x > 0 and R.x2 + BASE + 1 or R.x1 - BASE - 1) or nil
+			local mz = c.direction.z ~= 0 and (c.direction.z > 0 and R.z2 + BASE + 1 or R.z1 - BASE - 1) or nil
+			local x = mx or math.floor((c.min.x + c.max.x) / 2)
+			local z = mz or math.floor((c.min.z + c.max.z) / 2)
+			eq(grid[vk(x, G + 7, z)] ~= nil, true, "the cap runs over the postern")
+		end
+	end
+end
+
+-- Fallbacks. A gate that cannot be placed leaves its exit to the graded
+-- opening; a tower that cannot be placed leaves plain wall and gallery.
+do
+	local gate
+	local function free_of(list_, drop)
+		local out = {}
+		for _, c in ipairs(list_) do if c ~= drop then out[#out + 1] = c end end
+		return out
+	end
+	for _, c in ipairs(selected) do
+		if c.asset == "roman_wall_gatehouse" and c.direction.x == 1 then gate = c end
+	end
+	local without = free_of(selected, gate)
+	local remaining = features.remaining_wall(wall, masks_of(without))
+	remaining.placed_features = without
+	remaining.road_openings = wall.openings
+	local count = 0
+	for _, o in ipairs(remaining.openings) do
+		if o.x >= gate.min.x and o.x <= gate.max.x and o.z >= gate.min.z and o.z <= gate.max.z then count = count + 1 end
+	end
+	eq(count > 0, true, "an unplaced gate leaves its exit open")
+	local changes, _, failures = walls.inspect_graded(remaining, G, region, node_info, never)
+	eq(#failures, 0, "the exit is graded on flat ground")
+	local ramp = 0
+	for _, ch in ipairs(changes) do
+		if ch.x > R.x2 and ch.z >= -2 and ch.z <= 1 and ch.name:find("cobble", 1, true) then ramp = ramp + 1 end
+	end
+	eq(ramp > 0, true, "an unplaced gate is replaced by a graded opening")
+
+	-- A tower left out: plain curtain and a continuous gallery through its site.
+	local tower = towers[1]
+	local rest = free_of(selected, tower)
+	local rw = features.remaining_wall(wall, masks_of(rest))
+	rw.placed_features = rest
+	local ch2, om2 = walls.inspect(rw, G, region, node_info, never)
+	eq(#om2, 0, "a missing tower leaves no omissions")
+	local grid = {}
+	for _, ch in ipairs(ch2) do grid[vk(ch.x, ch.y, ch.z)] = ch end
+	local d = tower.direction
+	local edge = d.x > 0 and R.x2 or d.x < 0 and -R.x1 or d.z > 0 and R.z2 or -R.z1
+	for s = tower.min[d.x ~= 0 and "z" or "x"], tower.max[d.x ~= 0 and "z" or "x"] do
+		local mx = d.x ~= 0 and d.x * (edge + BASE + 1) or s
+		local mz = d.x ~= 0 and s or d.z * (edge + BASE + 1)
+		local sx, sz = d.x ~= 0 and d.x * (edge + BASE + 2) or s, d.x ~= 0 and s or d.z * (edge + BASE + 2)
+		eq(grid[vk(mx, G + 5, mz)], nil, "gallery stays open where the tower would stand")
+		eq(grid[vk(sx, G + 7, sz)] ~= nil, true, "plain curtain stands where the tower would")
+	end
+end
+
+-- Style rules the wiring depends on.
+eq(walls.outer_reach("medieval"), 6, "medieval wall reach is the placement margin")
+eq(walls.outer_reach("roman"), 10, "Roman wall reach is the outer row plus the apron")
+eq(walls.selected(plan), true, "a walled Roman plan selects walls")
+eq(walls.selected(plan, false), false, "walls=off removes them")
+
+-- The double gatehouse with a two-node pier (20 long, passages 7..8 and 11..12)
+-- fills the six-node cardo exactly, and nothing else needs to change.
+do
+	local entries = {}
+	for k, v in pairs(catalog.entries) do entries[k] = v end
+	local wide = {}
+	for k, v in pairs(catalog.entries.roman_wall_gatehouse_double) do wide[k] = v end
+	wide.size = {x = 20, y = wide.size.y, z = wide.size.z}
+	wide.wall = {}
+	for k, v in pairs(catalog.entries.roman_wall_gatehouse_double.wall) do wide.wall[k] = v end
+	wide.wall.passages = {{min = 7, max = 8}, {min = 11, max = 12}}
+	entries.roman_wall_gatehouse_double = wide
+	local wl = roman.candidates(plan, wall, G, entries, walls)
+	eq(#wl >= #list - 2, true, "the wider gate keeps the other features")
+	for _, c in ipairs(wl) do
+		if c.asset == "roman_wall_gatehouse_double" then
+			eq(c.max.x - c.min.x + 1, 20, "the wide gate is 20 long")
+			-- Passages 7..8 and 11..12 span 6 nodes: on the north gate (clockwise
+			-- toward +x) index 7 is at x = min.x + 7 and index 12 at min.x + 12.
+			if c.side == "north" then
+				eq(c.min.x + 7, -3, "the wide gate's first passage starts at the cardo's west edge")
+				eq(c.min.x + 12, 2, "and its last passage ends at the cardo's east edge")
+				local covered = {}
+				for _, a in ipairs(c.outside_approach) do covered[a.x] = true end
+				for _, idx in ipairs({7, 8, 11, 12}) do
+					eq(covered[c.min.x + idx], true, "the approach covers passage column " .. idx)
+				end
+			end
+		end
+	end
+end
+
+-- Every gate's and postern's approach covers its whole passage span.
+for _, c in ipairs(list) do
+	local w = catalog.entries[c.asset].wall
+	if c.street and w.passages then
+		local lo, hi
+		for _, a in ipairs(c.outside_approach) do
+			local s = c.direction.x ~= 0 and a.z or a.x
+			lo, hi = math.min(lo or s, s), math.max(hi or s, s)
+		end
+		local f_lo = c.direction.x ~= 0 and c.min.z or c.min.x
+		-- Run index to world is monotonic along the footprint; check both ends of the span.
+		local first, last = w.passages[1].min, w.passages[#w.passages].max
+		local ends = {first, last}
+		for _, idx in ipairs(ends) do
+			local pos_low, pos_high = f_lo + idx, (c.direction.x ~= 0 and c.max.z or c.max.x) - idx
+			eq((pos_low >= lo and pos_low <= hi) or (pos_high >= lo and pos_high <= hi), true,
+				c.asset .. " approach covers a passage end")
+		end
+	end
+end
