@@ -649,6 +649,14 @@ do
 	for _, n in pairs(placed_ids) do total = total + n end
 	eq(total, #list, "every listed feature is placed")
 	eq(placed_ids.roman_wall_gatehouse_double, 2, "both double gatehouses are placed")
+	-- Every recorded exit is narrow enough to publish, the double gatehouses too (#568).
+	local too_wide, gate_exits = 0, 0
+	for _, c in ipairs(roman_result.exit_candidates or {}) do
+		if #c.columns > 4 then too_wide = too_wide + 1 end
+		if c.source == "wall_gatehouse" and #c.columns == 4 then gate_exits = gate_exits + 1 end
+	end
+	eq(too_wide, 0, "no recorded Roman exit is wider than four columns")
+	eq(gate_exits, 4, "all four main gates are recorded as four-wide exits")
 	eq(placed_ids.roman_wall_postern, 9, "all nine posterns are placed")
 	eq(placed_ids.roman_wall_corner, 4, "all four corner towers are placed")
 	eq(summary.wall.placed > 0, true, "Roman wall nodes are counted")
