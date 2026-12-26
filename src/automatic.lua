@@ -306,6 +306,11 @@ return function(towns, core, vars)
 					st.wall = towns.medieval_walls.plan(result.plan, result.force_walls)
 					if st.wall then st.wall_features = towns.medieval_wall_features.candidates(st.wall,
 						result.ground_y, towns.catalog.entries, towns.medieval_walls) end
+				elseif descriptor.town_type == "roman" and result.plan.walled then
+					-- A walled Roman town (#546): the listed placements (#549).
+					st.wall = towns.medieval_walls.plan(result.plan, result.force_walls)
+					if st.wall then st.wall_features = towns.roman_wall_features.candidates(result.plan,
+						st.wall, result.ground_y, towns.catalog.entries, towns.medieval_walls) end
 				end
 				local envelope, why, code = env.plan_envelope(st)
 				if envelope then job.snapshot_voxels = envelope.snapshot_voxels end

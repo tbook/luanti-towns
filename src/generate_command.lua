@@ -26,9 +26,10 @@ local function profile()
 end
 
 -- Use the same asset validation before population and again before placement.
-local function valid_wall_entries()
+local MEDIEVAL_WALL_ASSETS = {"wall_gatehouse", "wall_postern", "wall_postern_nostairs", "wall_tower", "wall_tower_inline", "wall_tower_inline_alt"}
+local function valid_wall_entries(ids)
  local valid_entries = {}
- for _, id in ipairs({"wall_gatehouse", "wall_postern", "wall_postern_nostairs", "wall_tower", "wall_tower_inline", "wall_tower_inline_alt"}) do
+ for _, id in ipairs(ids or MEDIEVAL_WALL_ASSETS) do
   local entry = towns.catalog.entries[id]
   local ok, valid = pcall(function()
    local sc = assert(core.read_schematic(towns.modpath .. "/" .. entry.path, {}))
@@ -104,7 +105,8 @@ end
 -- Exit source for a wall feature's approach (#479): the stairless postern is a
 -- postern for exit purposes.
 local function exit_source(asset)
-	return (asset == "wall_postern" or asset == "wall_postern_nostairs") and "wall_postern" or "wall_gatehouse"
+	return (asset == "wall_postern" or asset == "wall_postern_nostairs" or asset == "roman_wall_postern")
+		and "wall_postern" or "wall_gatehouse"
 end
 
 -- Record every ramp of a town_roads.grade / inspect_graded `graded` list.
@@ -331,7 +333,9 @@ end
 local function build_urban(result, automatic_context, done, publication)
 	local walls = towns.medieval_walls
 	if automatic_context then result.automatic_wall_omission = nil end
-	if walls and result.plan.town_type == "medieval" then
+	-- Medieval towns are walled by seed; a Roman town only when its layout is
+	-- the walled variant (walls.plan returns nil otherwise).
+	if walls and (result.plan.town_type == "medieval" or result.plan.town_type == "roman") then
 		result.wall = walls.plan(result.plan, result.force_walls)
 		if result.wall and automatic_context then
 			local b = walls.bounds(result.wall, result.ground_y)
@@ -345,10 +349,14 @@ local function build_urban(result, automatic_context, done, publication)
 		if result.wall then
 			local wall_bounds = walls.bounds(result.wall, result.ground_y)
 			if wall_bounds then
-				-- A boundary wall sits one node beyond town; its five-node apron
-				-- therefore needs six nodes of placement room.
+				-- A medieval boundary wall sits one node beyond town; its five-node
+				-- apron therefore needs six nodes of placement room. A Roman wall
+				-- reaches farther (outer row plus apron): its apron bands are kept
+				-- clear of outskirts separately (outskirts_footprints), so the check
+				-- allows the style's own reach.
 				local b = result.plan.bounds
 				local margin = towns.outskirts.CONSTANTS.PROTECT_MARGIN
+				margin = math.max(margin, walls.outer_reach(result.wall.style))
 				if wall_bounds.min.x < b.x1 - margin or wall_bounds.max.x > b.x2 + margin
 						or wall_bounds.min.z < b.z1 - margin or wall_bounds.max.z > b.z2 + margin then
 					return nil, "Wall clearance exceeds the town boundary margin", "inspection_failed"
@@ -363,7 +371,7 @@ local function build_urban(result, automatic_context, done, publication)
 			if not automatic_context and type(core.is_protected) ~= "function" then
 				return nil, "Wall protection API is unavailable", "inspection_failed"
 			end
-			for _, node in ipairs({walls.BRICK, walls.STAIR}) do
+			for _, node in ipairs(walls.STYLES[result.wall.style or "medieval"].nodes) do
 				if not core.registered_nodes[node] then
 					return nil, "Wall node is not registered: " .. node, "inspection_failed"
 				end
@@ -412,9 +420,22 @@ local function build_urban(result, automatic_context, done, publication)
 	if result.wall and towns.medieval_wall_features then
 		local features = towns.medieval_wall_features
 		local valid_entries = valid_wall_entries()
-  local candidates = features.candidates(result.wall, result.ground_y, valid_entries, walls,
-   function(candidate) core.log("warning", "towns: " .. candidate.asset
-		.. " omitted: missing adjoining wall columns") end)
+		local candidates
+		if result.wall.style == "roman" then
+			-- Listed placements (roman_civic_plan.lua), not the medieval search.
+			-- A listed asset that fails validation is left out like a missing one.
+			local layout = result.plan.wall_layout or {}
+			local ids = {layout.corner, layout.tower}
+			for _, list in ipairs({layout.gates or {}, layout.posterns or {}}) do
+				for _, spec in ipairs(list) do ids[#ids + 1] = spec.asset end
+			end
+			candidates = towns.roman_wall_features.candidates(result.plan, result.wall, result.ground_y,
+				valid_wall_entries(ids), walls, function(message) core.log("warning", message) end)
+		else
+			candidates = features.candidates(result.wall, result.ground_y, valid_entries, walls,
+				function(candidate) core.log("warning", "towns: " .. candidate.asset
+					.. " omitted: missing adjoining wall columns") end)
+		end
 		if automatic_context then
 			local bounded = {}
 			for _, feature in ipairs(candidates) do
@@ -712,6 +733,20 @@ local function build(result, done, automatic_context)
 	local function outskirts_footprints()
 		local out = {}
 		for _, r in ipairs(result.wall_feature_footprints or {}) do out[#out + 1] = r end
+		-- A Roman wall's apron reaches past the placement margin outskirts keep
+		-- from the town; keep the extra bands clear as well.
+		if result.wall and result.wall.style == "roman" then
+			local margin = towns.outskirts.CONSTANTS.PROTECT_MARGIN
+			local reach = towns.medieval_walls.outer_reach("roman")
+			for _, b in ipairs(result.plan.boundary.rects) do
+				if reach > margin then
+					out[#out + 1] = {x1 = b.x1 - reach, z1 = b.z1 - reach, x2 = b.x1 - margin - 1, z2 = b.z2 + reach}
+					out[#out + 1] = {x1 = b.x2 + margin + 1, z1 = b.z1 - reach, x2 = b.x2 + reach, z2 = b.z2 + reach}
+					out[#out + 1] = {x1 = b.x1 - margin, z1 = b.z1 - reach, x2 = b.x2 + margin, z2 = b.z1 - margin - 1}
+					out[#out + 1] = {x1 = b.x1 - margin, z1 = b.z2 + margin + 1, x2 = b.x2 + margin, z2 = b.z2 + reach}
+				end
+			end
+		end
 		for _, r in ipairs(towns.town_exits.corridor_rects(result.exit_candidates)) do out[#out + 1] = r end
 		return out
 	end
@@ -955,6 +990,9 @@ local function build(result, done, automatic_context)
 			end
 			local placed_features, placed_footprints, wall_masks, placed_candidates = {}, {}, {}, {}
 			local feature_api = towns.medieval_wall_features
+			local style = walls.STYLES[wall.style or "medieval"]
+			local wall_nodes = {}
+			for _, node in ipairs(style.nodes) do wall_nodes[node] = true end
 			for _, feature in ipairs(result.wall_features or {}) do
 				local entry = towns.catalog.entries[feature.asset]
 				local read_ok, eligible, detail, feature_region, approach_changes, feature_clearance = pcall(function()
@@ -989,12 +1027,19 @@ local function build(result, done, automatic_context)
 				else
 					-- Read overwritten cathedral/castle nodes before the tower writes them.
 					local overwritten = feature_api.overwritten_nodes(feature, feature_region, detail)
+					local strip_changes = {}
 					local foundation_ok, foundation_error = pcall(function()
 						for _, p in ipairs(feature_clearance or {}) do feature_region.set(p.x, p.y, p.z, p.name, p.param2) end
-						for _, p in ipairs(detail) do feature_region.set(p.x, p.y, p.z, walls.BRICK, 0) end
+						for _, p in ipairs(detail) do feature_region.set(p.x, p.y, p.z, style.foundation, 0) end
 						for _, c in ipairs(approach_changes or {}) do feature_region.set(c.x, c.y, c.z, c.name, c.param2) end
+						-- Roman strip between the street end and a postern door.
+						if feature.strip and #feature.strip > 0 then
+							strip_changes = towns.roman_wall_features.strip_changes(feature, result.ground_y,
+								feature_region, env.node_info, function(pos) return protection_check(automatic_context, pos) end)
+							for _, c in ipairs(strip_changes) do feature_region.set(c.x, c.y, c.z, c.name, c.param2) end
+						end
 						if #detail > 0 or (feature_clearance and #feature_clearance > 0)
-								or (approach_changes and #approach_changes > 0) then feature_region.commit() end
+								or (approach_changes and #approach_changes > 0) or #strip_changes > 0 then feature_region.commit() end
 					end)
 					if not foundation_ok then
 						return fail_writer("tower foundation failed: " .. tostring(foundation_error), nil,
@@ -1004,6 +1049,7 @@ local function build(result, done, automatic_context)
 						local metadata_ok, metadata_err = pcall(walls.clear_metadata, core, feature_clearance)
 						if not metadata_ok then warning(summary, "wall feature clearance metadata cleanup failed: " .. tostring(metadata_err)) end
 					end
+					if #strip_changes > 0 then pcall(walls.clear_metadata, core, strip_changes) end
 					if approach_changes and #approach_changes > 0 then
 						local road_metadata_ok, road_metadata_err = pcall(walls.clear_metadata, core, approach_changes)
 						if not road_metadata_ok then warning(summary, "wall approach metadata cleanup failed: " .. tostring(road_metadata_err)) end
@@ -1028,6 +1074,7 @@ local function build(result, done, automatic_context)
 					end
 					placed_features[#placed_features + 1] = st
 					wall_masks[#wall_masks + 1] = st.rect
+					for _, r in ipairs(feature.mask_rects or {}) do wall_masks[#wall_masks + 1] = r end
 					placed_footprints[#placed_footprints + 1] = feature.reserve_rect or st.rect
 					if feature.approach_length then
 						placed_footprints[#placed_footprints + 1] = walls.approach_rect(feature.outside_approach, feature.approach_length)
@@ -1072,7 +1119,7 @@ local function build(result, done, automatic_context)
 			report.placed, report.clearance = 0, #preclear
 			for _, change in ipairs(changes) do
 				if change.clearance then report.clearance = report.clearance + 1
-				elseif change.name == walls.BRICK or change.name == walls.STAIR then
+				elseif wall_nodes[change.name] then
 					report.placed = report.placed + 1
 				end
 			end
