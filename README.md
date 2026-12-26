@@ -20,17 +20,19 @@ entrance choices, and inventory/decoration data.
 
 ## Town command
 
-`/towns_generate [medieval|roman] [seed]` (needs the `server` privilege)
-searches near you for a site and builds a populated town there. The town
-type is optional and defaults to `medieval`, so `/towns_generate` and
-`/towns_generate 42` behave as before. The medieval town has the real
+`/towns_generate [roman|medieval] [walled|unwalled] [seed]` (needs the `server`
+privilege) searches near you for a site and builds a populated town there.
+Every option is optional and may come in any order. Omitted options are chosen
+at random with the standard probabilities: the type from the seed (50% Roman,
+50% medieval), and the walls by the existing selection (medieval about 80%
+walled, Roman about 50%). The medieval town has the real
 cathedral and its parvis, a market square with a central fountain and the city hall, the castle, a
 jail, taverns, wells and chapels, ordinary houses, shops and workshops on the
 street frontage, initialized functional nodes (chests,
 item frames, jukebox, well), and then one villager spawned and bed-claimed
 per valid bed.
 
-`/towns_generate roman [seed]` builds the first-version Roman town through
+`/towns_generate roman` builds the first-version Roman town through
 the same search, build, node setup and resident stages. Its civic layout is
 authored in `src/roman_civic_plan.lua`: a forum square with a central bell fountain, arches at the
 ends of the two decumanus streets, an inhabited palace at the south end of the cardo, the Temple of Jupiter
@@ -41,8 +43,10 @@ basilica, with paved blocks and street frontage. Ordinary houses, shops, worksho
 services and the jail come from the shared catalog where they fit,
 and any shortfall is reported. The Roman layout has no cathedral, castle,
 city hall or market square; the Roman report names only the sites it
-actually has. The layout is the same for every seed, so the seed only
-changes the surrounding content and is recorded for repeat instructions.
+actually has. The civic layout is the same for every seed unless the town is
+walled: a walled Roman town (`walled`, or chosen by the seed when omitted)
+omits the Temple of Jupiter and the palace. The seed otherwise changes only
+the surrounding content, and is recorded for repeat instructions.
 
 The former opt-in `/towns_place_town` command and its
 `towns_enable_place_town` setting were removed; `/towns_generate` is the one
@@ -67,13 +71,15 @@ production path.
 - A site that overlaps the reserved land of an already completed town (manual
   or automatic) is refused and nothing is changed; move further away. Land of a
   failed or interrupted town can be built over.
-- `medieval` or `roman` (case-insensitive) may come first; anything else
-  before the seed is rejected. `seed` is an integer from -1073741823 to
-  1073741823. If omitted, a seed is generated and printed. The same type,
-  seed and chosen centre reproduce the same town. The success report repeats
-  the type and seed, e.g. `/towns_generate roman 42`. Anything else
-  (unknown types, decimals, words, extra arguments, or a larger number such
-  as a 64-bit world seed) is rejected with the usage and nothing is changed.
+- `roman` or `medieval`, `walled` or `unwalled` (case-insensitive), and a
+  seed may each be given at most once, in any order. Unknown words (including
+  the former `walls=on|walls=off`), repeated or contradictory options,
+  decimals, and seeds outside the range are rejected with the usage and
+  nothing is changed. `seed` is an integer from -1073741823 to 1073741823. If
+  omitted, a seed is generated and printed. The same arguments and chosen
+  centre reproduce the same town, and the seed alone fixes the omitted type
+  and walls. The success report repeats every choice, e.g.
+  `/towns_generate roman walled 42`.
 - On success it reports and logs the seed, centre, ground level, bounds,
   cathedral, parvis, market, castle and city hall coordinates (for a Roman
   town, each named monument and square it has), building,

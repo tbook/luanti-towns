@@ -19,104 +19,118 @@ eq(has(generate.HELP, "server"), true, "help: privilege")
 eq(has(generate.HELP, tostring(LIMIT)), true, "help: seed range")
 
 ------------------------------------------------------------------------
--- parse_args
+-- parse_args: every argument is optional and may come in any order. Kinds:
+-- a type word, a wall word and an integer seed; each kind at most once.
 ------------------------------------------------------------------------
-local a = generate.parse_args("")
-eq(a.seed, nil, "empty: no seed")
-eq(generate.parse_args("   ").seed, nil, "blank: no seed")
-eq(generate.parse_args(nil).seed, nil, "nil param: no seed")
-eq(generate.parse_args("42").seed, 42, "plain seed")
-eq(generate.parse_args("  -17 ").seed, -17, "negative seed with spaces")
-eq(generate.parse_args("+5").seed, 5, "plus sign")
-eq(generate.parse_args("007").seed, 7, "leading zeros")
-eq(generate.parse_args("-0").seed, 0, "negative zero")
-eq(1 / generate.parse_args("-0").seed, math.huge, "negative zero normalised")
-eq(generate.parse_args(tostring(LIMIT)).seed, LIMIT, "upper limit accepted")
-eq(generate.parse_args(tostring(-LIMIT)).seed, -LIMIT, "lower limit accepted")
-eq(generate.parse_args("medieval 42 walls=on").force_walls, true, "command forces walls on")
-eq(generate.parse_args("walls=off").force_walls, false, "command forces walls off without a seed")
-
-for _, bad in ipairs({"abc", "1.5", "1e3", "0x10", "--1", "1,2", "NaN", "inf", "5x", "."}) do
-	local r, msg = generate.parse_args(bad)
-	eq(r, nil, "rejects '" .. bad .. "'")
-	eq(has(msg, "integer"), true, "message for '" .. bad .. "' says integer")
-	eq(has(msg, "Usage"), true, "message for '" .. bad .. "' has usage")
+local function parsed(p) -- compact view of a parse result for equality checks
+	if not p then return "nil" end
+	return tostring(p.town_type) .. "/" .. tostring(p.force_walls) .. "/" .. tostring(p.seed)
+end
+local function parse_eq(param, want, label)
+	eq(parsed(generate.parse_args(param)), want, label)
 end
 
-local r, msg = generate.parse_args("1 2")
-eq(r, nil, "rejects extra arguments")
-eq(has(msg, "Too many"), true, "extra args message")
-r = generate.parse_args("12 abc")
-eq(r, nil, "rejects seed plus word")
+-- Every subset, in every order, with and without case changes.
+parse_eq("", "nil/nil/nil", "empty: everything omitted")
+parse_eq("   ", "nil/nil/nil", "blank: everything omitted")
+parse_eq(nil, "nil/nil/nil", "nil param: everything omitted")
+parse_eq("roman", "roman/nil/nil", "type only")
+parse_eq("medieval", "medieval/nil/nil", "medieval only")
+parse_eq("walled", "nil/true/nil", "walled only")
+parse_eq("unwalled", "nil/false/nil", "unwalled only")
+parse_eq("42", "nil/nil/42", "seed only")
+parse_eq("roman walled", "roman/true/nil", "type and wall")
+parse_eq("walled roman", "roman/true/nil", "wall then type")
+parse_eq("roman 42", "roman/nil/42", "type and seed")
+parse_eq("42 roman", "roman/nil/42", "seed then type")
+parse_eq("unwalled 42", "nil/false/42", "wall and seed")
+parse_eq("42 unwalled", "nil/false/42", "seed then wall")
+parse_eq("roman unwalled 42", "roman/false/42", "all three in order")
+parse_eq("42 unwalled roman", "roman/false/42", "all three reversed")
+parse_eq("unwalled 42 medieval", "medieval/false/42", "all three mixed")
+parse_eq("MEDIEVAL Walled -7", "medieval/true/-7", "case-insensitive, negative seed")
+parse_eq("  Roman   \t UNWALLED  ", "roman/false/nil", "case and whitespace")
+parse_eq("roman " .. LIMIT, "roman/nil/" .. LIMIT, "upper limit accepted")
+parse_eq(tostring(-LIMIT), "nil/nil/" .. -LIMIT, "lower limit accepted")
+parse_eq("007", "nil/nil/7", "leading zeros")
+parse_eq("+5", "nil/nil/5", "plus sign")
+parse_eq("-0", "nil/nil/0", "negative zero")
+eq(1 / generate.parse_args("-0").seed, math.huge, "negative zero normalised")
 
--- Legacy error strings (pre-#151) pinned exactly. USAGE itself gained the
--- type syntax; the legacy prefix/wording must not change.
-eq(generate.USAGE, "Usage: /towns_generate [medieval|roman] [seed] [walls=on|walls=off], where seed is an integer from -"
-	.. LIMIT .. " to " .. LIMIT .. ".", "usage text")
-local _, legacy = generate.parse_args("abc")
-eq(legacy, "Invalid seed 'abc': it must be an integer. " .. generate.USAGE, "legacy: word seed")
-_, legacy = generate.parse_args("1.5")
-eq(legacy, "Invalid seed '1.5': it must be an integer. " .. generate.USAGE, "legacy: fractional seed")
-_, legacy = generate.parse_args("1 2")
-eq(legacy, "Too many arguments (2). " .. generate.USAGE, "legacy: two numbers")
-_, legacy = generate.parse_args("abc def")
-eq(legacy, "Too many arguments (2). " .. generate.USAGE, "legacy: two words")
-_, legacy = generate.parse_args("1.5 2")
-eq(legacy, "Too many arguments (2). " .. generate.USAGE, "legacy: fractional then number")
-_, legacy = generate.parse_args("12 abc")
-eq(legacy, "Too many arguments (2). " .. generate.USAGE, "legacy: seed then word")
-_, legacy = generate.parse_args("roman 1 2")
-eq(legacy, "Too many arguments (3). " .. generate.USAGE, "type plus two numbers counts the type")
-
--- Out of range (including a 64-bit world seed): rejected, never folded, and
--- the message shows the allowed range from planner.check_seed.
+-- Rejected inputs: a short specific message with usage.
+local function rejected(param, want_fragment, label)
+	local r, msg = generate.parse_args(param)
+	eq(r, nil, label .. ": rejected")
+	eq(has(msg, want_fragment), true, label .. ": message names the problem")
+	eq(has(msg, generate.USAGE), true, label .. ": message has usage")
+end
+rejected("roman medieval", "Only one town type", "contradictory types")
+rejected("medieval roman 1", "Only one town type", "two types plus seed")
+rejected("roman roman", "Only one town type", "repeated type")
+rejected("walled walled", "Only one wall option", "repeated wall")
+rejected("walled unwalled", "Only one wall option", "contradictory walls")
+rejected("1 2", "Only one seed", "two seeds")
+rejected("1 roman 2", "Only one seed", "two seeds around a type")
+rejected("castle", "Unknown argument 'castle'", "unknown word")
+rejected("roman castle", "Unknown argument 'castle'", "unknown word after type")
+rejected("walls=on", "Unknown argument 'walls=on'", "walls=on removed")
+rejected("walls=off", "Unknown argument 'walls=off'", "walls=off removed")
+rejected("medieval walls=on 42", "Unknown argument 'walls=on'", "walls=on removed with type and seed")
+rejected("abc", "Unknown argument 'abc'", "word that is not a kind")
+for _, bad in ipairs({"1.5", "1e3", "0x10", "--1", "1,2", "NaN", "inf", "5x", "."}) do
+	rejected(bad, "must be an integer", "invalid seed '" .. bad .. "'")
+end
+rejected("roman 1.5", "must be an integer", "fractional seed with type")
 for _, big in ipairs({tostring(LIMIT + 1), tostring(-LIMIT - 1), "9223372036854775807",
 		"-9223372036854775808", "99999999999999999999999999"}) do
-	r, msg = generate.parse_args(big)
-	eq(r, nil, "rejects out-of-range " .. big)
-	eq(has(msg, tostring(LIMIT)), true, "range in message for " .. big)
-	eq(has(msg, big), true, "message echoes " .. big)
-	eq(has(msg, "-" .. LIMIT), true, "lower bound in message for " .. big)
+	rejected(big, tostring(LIMIT), "out-of-range seed " .. big)
+	eq(has(select(2, generate.parse_args(big)), big), true, "message echoes " .. big)
 end
+rejected("walled " .. (LIMIT + 1), tostring(LIMIT), "out-of-range seed with wall")
 
--- Town type (leading token): legacy forms unchanged, default medieval.
+-- The legacy 'Too many arguments' wording is gone with the old syntax.
+eq(has(generate.USAGE, "[roman|medieval] [walled|unwalled] [seed]"), true, "usage: all options")
+eq(has(generate.USAGE, "walls="), false, "usage: no walls= syntax")
+eq(has(generate.USAGE, "any order"), true, "usage: order is free")
+
+-- Type when omitted: a separate hash, uncorrelated with the wall hashes.
+-- Sweep (compact): about 50% Roman over consecutive seeds and random_seed
+-- outputs, and the wall rates hold within each selected type (about 80%
+-- medieval, 50% Roman). Full sweep only with TOWNS_TEST_FULL.
 do
-	local p = generate.parse_args("")
-	eq(p.town_type, "medieval", "legacy: empty means medieval")
-	eq(generate.parse_args("42").town_type, "medieval", "legacy: plain seed means medieval")
-	eq(generate.parse_args("42").seed, 42, "legacy: plain seed kept")
-	eq(generate.parse_args("medieval").town_type, "medieval", "explicit medieval")
-	eq(generate.parse_args("medieval").seed, nil, "explicit medieval: no seed")
-	eq(generate.parse_args("roman").town_type, "roman", "explicit roman")
-	eq(generate.parse_args("  roman  ").seed, nil, "roman alone: seed omitted")
-	eq(generate.parse_args("roman 42").town_type, "roman", "roman with seed: type")
-	eq(generate.parse_args("roman 42").seed, 42, "roman with seed: seed")
-	eq(generate.parse_args("medieval -7").seed, -7, "medieval with seed")
-	eq(generate.parse_args("ROMAN 3").town_type, "roman", "type is case-insensitive")
-	eq(generate.parse_args("roman " .. LIMIT).seed, LIMIT, "roman with upper limit")
-	local r, msg = generate.parse_args("castle")
-	eq(r, nil, "unknown single word rejected")
-	eq(has(msg, "integer") and has(msg, "roman"), true, "single word message names the types")
-	r, msg = generate.parse_args("castle 5")
-	eq(r, nil, "unknown type with seed rejected")
-	eq(msg, "Too many arguments (2). " .. generate.USAGE, "castle 5: legacy too-many message")
-	eq(has(msg, "[medieval|roman]"), true, "usage shows the types")
-	r, msg = generate.parse_args("roman abc")
-	eq(r, nil, "roman with non-integer seed rejected")
-	eq(has(msg, "integer"), true, "roman bad seed message")
-	r, msg = generate.parse_args("roman roman")
-	eq(r, nil, "type word as seed rejected")
-	r, msg = generate.parse_args("roman 1 2")
-	eq(r, nil, "roman with two seeds rejected")
-	eq(has(msg, "Too many"), true, "roman extra args message")
-	r, msg = generate.parse_args("roman 1.5")
-	eq(r, nil, "roman with fractional seed rejected")
-	r, msg = generate.parse_args("roman " .. (LIMIT + 1))
-	eq(r, nil, "roman with out-of-range seed rejected")
-	eq(has(msg, tostring(LIMIT)), true, "roman out-of-range message shows range")
-	r, msg = generate.parse_args("medieval roman 1")
-	eq(r, nil, "two types rejected")
-	eq(has(msg, "Too many"), true, "two types: too many")
+	local walls = dofile("src/medieval_walls.lua")
+	local roman_planner = dofile("src/roman_planner.lua")
+	local n = os.getenv("TOWNS_TEST_FULL") and 200000 or 20000
+	local function sweep(seeds, label)
+		local count = {roman = 0, medieval = 0}
+		local walled = {roman = 0, medieval = 0}
+		for _, seed in ipairs(seeds) do
+			local t = generate.type_for_seed(seed)
+			count[t] = count[t] + 1
+			local w
+			if t == "roman" then
+				w = roman_planner.selected_walled(seed)
+			else
+				w = walls.selected({town_type = "medieval", seed = seed})
+			end
+			if w then walled[t] = walled[t] + 1 end
+		end
+		local rf = count.roman / #seeds
+		local mr = walled.medieval / count.medieval
+		local rr = walled.roman / count.roman
+		eq(math.abs(rf - 0.5) < 0.02, true, label .. ": about 50% Roman (" .. rf .. ")")
+		eq(math.abs(mr - 0.8) < 0.03, true, label .. ": medieval walled about 80% (" .. mr .. ")")
+		eq(math.abs(rr - 0.5) < 0.03, true, label .. ": Roman walled about 50% (" .. rr .. ")")
+	end
+	local consecutive, generated = {}, {}
+	for i = 1, n do consecutive[i] = i end
+	for i = 1, n do generated[i] = generate.random_seed(i * 7919 + 17) end
+	sweep(consecutive, "consecutive seeds")
+	sweep(generated, "random_seed outputs")
+	-- Deterministic per seed, and a fixed sample so a change is noticed.
+	eq(generate.type_for_seed(42), generate.type_for_seed(42), "type: deterministic")
+	eq(generate.type_for_seed(42), "medieval", "type: seed 42 is medieval")
+	eq(generate.type_for_seed(1), "roman", "type: seed 1 is Roman")
 end
 
 ------------------------------------------------------------------------
@@ -266,6 +280,7 @@ local function fakes(opts)
 	f.pos = opts.pos ~= nil and opts.pos or {x = 10.4, y = 21, z = -5.6}
 	f.deps = {
 		lock = opts.lock,
+		walled = opts.walled or function(_, force) return force == true end,
 		get_player_pos = function(name)
 			if f.offline then return nil end
 			if name == "ghost" then return nil end
@@ -298,7 +313,7 @@ end
 do
 	local legacy_generate = dofile("src/generate.lua")(planner)
 	local f = fakes({generate = legacy_generate})
-	local ok = f.c.run("legacy", "20")
+	local ok = f.c.run("legacy", "medieval 20")
 	eq(ok, true, "legacy generate factory signature starts")
 	eq(f.c.busy(), true, "legacy generate factory has a local lock")
 	f.searches[1].done(nil, "no site")
@@ -340,14 +355,14 @@ do
 	local lock = lock_factory()
 	local automatic = assert(lock.acquire("auto-site-1", "loading", 10))
 	local f = fakes({lock = lock})
-	local ok, msg = f.c.run("alice", "11")
+	local ok, msg = f.c.run("alice", "medieval 11")
 	eq(ok, false, "command declines while automatic loading owns shared lock")
 	eq(has(msg, "auto-site-1"), true, "command contention names automatic owner")
 	eq(#f.searches, 0, "command contention starts no search")
 	eq(lock.set_phase(automatic, "build"), true, "automatic owner can enter build phase")
 	eq(lock.current().phase, "build", "shared phase is visible")
 	lock.release(automatic)
-	ok = f.c.run("alice", "11")
+	ok = f.c.run("alice", "medieval 11")
 	eq(ok, true, "command starts after automatic terminal release")
 	eq(lock.current().owner, "alice", "command owns the shared lock")
 	eq(lock.current().phase, "search", "command begins in search phase")
@@ -360,12 +375,12 @@ end
 do
 	local lock = lock_factory()
 	local f = fakes({lock = lock})
-	f.c.run("alice", "12")
+	f.c.run("alice", "medieval 12")
 	local denied, owner = lock.acquire("auto-site-2", "loading", 1)
 	eq(denied, nil, "automatic site declines while command search owns lock")
 	eq(owner, "alice", "automatic contention identifies command owner")
 	f.t = generate.STALE_SECONDS + 1
-	f.c.run("bob", "13")
+	f.c.run("bob", "medieval 13")
 	eq(lock.current().owner, "bob", "stale search is replaced by new command")
 	f.searches[1].done({})
 	eq(#f.builds, 0, "replaced search callback constructs nothing")
@@ -384,7 +399,7 @@ end
 do
 	local shared = lock_factory()
 	local first = fakes({lock = shared, build_delay = true})
-	first.c.run("alice", "14")
+	first.c.run("alice", "medieval 14")
 	first.searches[1].done({})
 	eq(shared.current().phase, "build", "async build keeps shared token in build phase")
 	eq(shared.current().owner, "alice", "async build retains command owner")
@@ -392,15 +407,15 @@ do
 	eq(shared.current(), nil, "zero-write build rejection releases shared token")
 	local second = fakes()
 	local third = fakes()
-	second.c.run("one", "1")
-	third.c.run("two", "2")
+	second.c.run("one", "medieval 1")
+	third.c.run("two", "medieval 2")
 	eq(second.c.busy(), true, "local default controller remains busy")
 	eq(third.c.busy(), true, "local default is independent across controllers")
 end
 
 do
 	local f = fakes()
-	f.c.run("alice", "1 walls=off")
+	f.c.run("alice", "1 unwalled")
 	f.searches[1].done({})
 	eq(f.builds[1].force_walls, false, "wall override reaches the build result")
 end
@@ -408,9 +423,9 @@ end
 -- A late success from a search replaced as stale must never enter build.
 do
 	local f = fakes()
-	f.c.run("alice", "1")
+	f.c.run("alice", "medieval 1")
 	f.t = generate.STALE_SECONDS + 1
-	f.c.run("bob", "2")
+	f.c.run("bob", "medieval 2")
 	local built = #f.builds
 	f.searches[1].done({build_bounds = summary.bounds}, nil, {})
 	eq(#f.builds, built, "stale search success never starts a build")
@@ -421,7 +436,7 @@ end
 -- build after the first callback entered the build phase.
 do
 	local f = fakes({build_delay = true})
-	f.c.run("alice", "5")
+	f.c.run("alice", "medieval 5")
 	local result = {}
 	f.searches[1].done(result, nil, {})
 	f.searches[1].done(result, nil, {})
@@ -434,10 +449,10 @@ end
 -- only reported outcome.
 do
 	local f = fakes({build_raises_after_done = "late builder error"})
-	f.c.run("alice", "5")
+	f.c.run("alice", "medieval 5")
 	f.searches[1].done({}, nil, {})
 	eq(f.c.busy(), false, "raise after callback releases lock")
-	eq(has(sent_text(f), "Town built"), true, "raise after callback keeps completion")
+	eq(has(sent_text(f), "Unwalled medieval town built"), true, "raise after callback keeps completion")
 	eq(has(sent_text(f), "late builder error"), false, "raise after callback is not reported twice")
 end
 
@@ -457,18 +472,19 @@ end
 do
 	local f = fakes()
 	f.c.run("alice", "31337")
-	eq(f.searches[1].town_type, "medieval", "controller passes the default town type")
+	eq(f.searches[1].town_type, generate.type_for_seed(31337),
+		"controller: omitted type reaches the search as the seed-selected type")
 end
 
 -- The build callback owns the lock until its final completion, even after the
 -- stale-search timeout. Duplicate completion is ignored.
 do
 	local f = fakes({build_delay = true})
-	f.c.run("alice", "5")
+	f.c.run("alice", "medieval 5")
 	f.searches[1].done({}, nil, {})
 	eq(f.c.busy(), true, "delayed build retains the lock")
 	f.t = generate.STALE_SECONDS + 1
-	local ok, msg = f.c.run("bob", "6")
+	local ok, msg = f.c.run("bob", "medieval 6")
 	eq(ok, false, "active delayed build cannot be replaced as stale")
 	eq(has(msg, "already in progress") and has(msg, "alice"), true,
 		"delayed build refusal names its owner")
@@ -483,7 +499,7 @@ end
 -- Offline player.
 do
 	local f = fakes()
-	local ok, m = f.c.run("ghost", "5")
+	local ok, m = f.c.run("ghost", "medieval 5")
 	eq(ok, false, "offline player refused")
 	eq(has(m, "in game"), true, "offline message")
 	eq(#f.searches, 0, "offline: no search")
@@ -493,7 +509,7 @@ end
 -- then success is reported to the player and logged.
 do
 	local f = fakes()
-	local ok, m = f.c.run("alice", "  31337 ")
+	local ok, m = f.c.run("alice", "  medieval   31337 ")
 	eq(ok, true, "explicit seed starts")
 	eq(has(m, "31337"), true, "started message prints the seed")
 	eq(has(m, "OVERWRITING"), true, "started message repeats the warning")
@@ -509,15 +525,15 @@ do
 	eq(f.builds[1], result, "builder receives the accepted result")
 	eq(f.c.busy(), false, "released after success")
 	local s = sent_text(f)
-	eq(has(s, "Town built"), true, "player told of success")
+	eq(has(s, "Unwalled medieval town built"), true, "player told of success")
 	eq(has(s, "Centre (3000,2952)"), true, "player gets the centre")
-	eq(has(logs_text(f), "Town built"), true, "success logged")
+	eq(has(logs_text(f), "Unwalled medieval town built"), true, "success logged")
 	eq(has(logs_text(f), "Cathedral:"), true, "log has landmark coordinates")
 	eq(has(logs_text(f), "write bounds"), true, "log has write bounds")
 	eq(has(logs_text(f), "Streets"), true, "log has counts")
 	eq(f.sent[1][1], "alice", "report addressed to the player by name")
 	-- A new run is possible again.
-	eq((f.c.run("alice", "1")), true, "can run again after completion")
+	eq((f.c.run("alice", "medieval 1")), true, "can run again after completion")
 end
 
 -- Missing seed: generated through the injected RNG, printed, and the same
@@ -539,18 +555,18 @@ end
 -- first is unaffected and the guard is released on failure too.
 do
 	local f = fakes()
-	f.c.run("alice", "1")
-	local ok, m = f.c.run("bob", "2")
+	f.c.run("alice", "medieval 1")
+	local ok, m = f.c.run("bob", "medieval 2")
 	eq(ok, false, "second concurrent run refused")
 	eq(has(m, "already in progress") and has(m, "alice"), true, "refusal names the owner")
 	eq(#f.searches, 1, "no second search started")
 	f.searches[1].done(nil, "No suitable town site within 160 nodes", {})
 	eq(f.c.busy(), false, "released after search failure")
-	eq((f.c.run("bob", "2")), true, "bob can run after failure")
+	eq((f.c.run("bob", "medieval 2")), true, "bob can run after failure")
 	eq(#f.searches, 2, "second search ran")
 	-- Stale start (done never arrived): replaced after STALE_SECONDS.
 	f.t = generate.STALE_SECONDS + 1
-	local ok2 = f.c.run("alice", "3")
+	local ok2 = f.c.run("alice", "medieval 3")
 	eq(ok2, true, "stale search replaced")
 	eq(#f.searches, 3, "third search ran")
 	eq(has(logs_text(f), "stale"), true, "stale logged")
@@ -573,7 +589,7 @@ end
 -- Search failure: reason + nothing changed, builder never called.
 do
 	local f = fakes()
-	f.c.run("alice", "5")
+	f.c.run("alice", "medieval 5")
 	f.searches[1].done(nil, "No suitable town site within 160 nodes of (1,2): 40 candidates "
 		.. "checked; rejected: too_uneven x30. Nothing was changed.", {})
 	eq(#f.builds, 0, "search failure: builder not called")
@@ -590,7 +606,7 @@ do
 	local f = fakes({sync_search = function(done)
 		done(nil, "You must be standing on solid ground (found 'air' below you).")
 	end})
-	local ok, m = f.c.run("alice", "5")
+	local ok, m = f.c.run("alice", "medieval 5")
 	eq(ok, false, "sync failure not ok")
 	eq(has(m, "solid ground"), true, "sync failure reason surfaced")
 	eq(has(m, "Nothing was changed"), true, "sync failure says nothing changed")
@@ -603,9 +619,9 @@ end
 -- the command call, preserving the existing command behavior.
 do
 	local f = fakes({sync_search = function(done) done({}, nil, {}) end})
-	local ok, message = f.c.run("alice", "5")
+	local ok, message = f.c.run("alice", "medieval 5")
 	eq(ok, true, "synchronous search and build succeed")
-	eq(has(message, "Town built"), true, "synchronous completion is returned")
+	eq(has(message, "Unwalled medieval town built"), true, "synchronous completion is returned")
 	eq(#f.sent, 0, "synchronous completion is not also sent in chat")
 	eq(f.c.busy(), false, "synchronous completion releases lock")
 end
@@ -613,7 +629,7 @@ end
 -- search raising (programmer error) is reported, guard released.
 do
 	local f = fakes({search_raises = "boom"})
-	local ok, m = f.c.run("alice", "5")
+	local ok, m = f.c.run("alice", "medieval 5")
 	eq(ok, false, "search raise fails")
 	eq(has(m, "boom") and has(m, "Nothing was changed"), true, "search raise reported")
 	eq(f.c.busy(), false, "search raise releases the guard")
@@ -622,7 +638,7 @@ end
 -- Builder failures: each code reported; only write_failed is "partial".
 for _, code in ipairs({"bad_result", "invalid_plan", "invalid_palette", "inspection_failed"}) do
 	local f = fakes({build_result = function() return nil, "reason for " .. code, code end})
-	f.c.run("alice", "5")
+	f.c.run("alice", "medieval 5")
 	f.searches[1].done({build_bounds = summary.bounds}, nil, {})
 	local s = sent_text(f)
 	eq(has(s, code) and has(s, "reason for " .. code), true, code .. " reported")
@@ -632,7 +648,7 @@ for _, code in ipairs({"bad_result", "invalid_plan", "invalid_palette", "inspect
 end
 do
 	local f = fakes({build_result = function() return nil, "engine said no", "write_failed" end})
-	f.c.run("alice", "5")
+	f.c.run("alice", "medieval 5")
 	f.searches[1].done({build_bounds = summary.bounds}, nil, {})
 	local s = sent_text(f)
 	eq(has(s, "PARTIALLY written") and has(s, "Site bounds ("), true, "write_failed: honest partial report")
@@ -642,7 +658,7 @@ do
 end
 do -- builder raising is treated as a possibly partial write
 	local f = fakes({build_raises = "kaboom"})
-	f.c.run("alice", "5")
+	f.c.run("alice", "medieval 5")
 	f.searches[1].done({build_bounds = summary.bounds}, nil, {})
 	eq(has(sent_text(f), "PARTIALLY"), true, "builder raise reported as partial")
 	eq(has(sent_text(f), "extend a few nodes below"), true, "builder raise: region may extend below")
@@ -654,11 +670,11 @@ end
 -- core layer drops it) and logs; nothing raises.
 do
 	local f = fakes()
-	f.c.run("alice", "5")
+	f.c.run("alice", "medieval 5")
 	f.offline = true
 	f.searches[1].done({}, nil, {})
 	eq(#f.builds, 1, "build still happens for an offline starter")
-	eq(has(logs_text(f), "Town built"), true, "offline starter: result logged")
+	eq(has(logs_text(f), "Unwalled medieval town built"), true, "offline starter: result logged")
 end
 
 -- write_failed with a result that knows write_bounds, and with builder bounds.
@@ -675,13 +691,13 @@ end
 do
 	local f = fakes()
 	f.deps.send = function() error("chat down") end
-	f.c.run("alice", "5")
+	f.c.run("alice", "medieval 5")
 	local ok = pcall(f.searches[1].done, {}, nil, {})
 	eq(ok, true, "throwing send does not raise out of done")
 	eq(f.c.busy(), false, "throwing send: guard released")
 	eq(#f.builds, 1, "throwing send: town still built")
 	eq(has(logs_text(f), "could not send chat"), true, "throwing send logged")
-	eq((f.c.run("alice", "6")), true, "can run again after a send failure")
+	eq((f.c.run("alice", "medieval 6")), true, "can run again after a send failure")
 end
 
 ------------------------------------------------------------------------
@@ -710,7 +726,7 @@ do -- complete report
 	local s = populated()
 	eq(#generate.report_problems(s), 0, "populated: no problems")
 	local t = table.concat(generate.format_report(s), "\n")
-	eq(has(t, "Town built. Seed 11"), true, "populated: success header")
+	eq(has(t, "Medieval town built. Seed 11"), true, "populated: success header")
 	eq(has(t, "City hall: x 20..25, z 0..5"), true, "populated: city hall")
 	eq(has(t, "Buildings: 3 landmarks/city hall/jail, 1 services, 2 houses/shops/workshops."),
 		true, "populated: counts")
@@ -753,7 +769,7 @@ do -- outskirts counts, partial skips, warnings and terraform stats
 	eq(has(t, "Outskirts skipped v02: terraform_incomplete (unloaded blocks: 2)."), true, "outskirts skip reason")
 	eq(has(t, "Outskirts skipped f03: terraform_declined (terrain API declined)."), true, "outskirts decline reason")
 	eq(has(t, "Outskirts warning h02: door_unreachable (no route)."), true, "outskirts warning")
-	eq(has(t, "Town built but INCOMPLETE"), false, "outskirts omissions do not fail the urban build")
+	eq(has(t, "medieval town built but INCOMPLETE"), false, "outskirts omissions do not fail the urban build")
 	eq(has(t, "Outskirts terraform: 17 changed columns (5 cut, 12 filled), steepest 4, 4 steps over one, walls 3 (max 5), 0 unloaded blocks."), true,
 		"outskirts counters sum and peak stats use Living Villages fields")
 	local empty = populated()
@@ -776,7 +792,7 @@ end
 
 do -- success through the controller releases the lock
 	local f = fakes({build_result = function() return populated() end})
-	f.c.run("alice", "5")
+	f.c.run("alice", "medieval 5")
 	f.searches[1].done({}, nil, {})
 	eq(has(sent_text(f), "Catalog ids:"), true, "controller: report sent")
 	eq(has(sent_text(f), "Error:"), false, "controller: success not an error")
@@ -786,7 +802,7 @@ end
 do -- zero-write planning/preflight failure says nothing changed
 	local f = fakes({build_result = function() return nil, "node 'x' not registered", "inspection_failed",
 		{reason = "missing_node"} end})
-	f.c.run("alice", "5")
+	f.c.run("alice", "medieval 5")
 	f.searches[1].done({}, nil, {})
 	eq(has(sent_text(f), "Nothing was changed"), true, "preflight failure: nothing changed")
 	eq(has(sent_text(f), "PARTIALLY"), false, "preflight failure: not partial")
@@ -797,14 +813,14 @@ do -- late-stage partial failure (node setup after schematics) is not "nothing c
 	local wb = {min = {x = 1, y = 2, z = 3}, max = {x = 4, y = 5, z = 6}}
 	local f = fakes({build_result = function() return nil, "node setup failed", "write_failed",
 		{bounds = wb, reason = "node_setup_failed", building = {id = "tavern_a"}, placed = 4, total = 9} end})
-	f.c.run("alice", "5")
+	f.c.run("alice", "medieval 5")
 	f.searches[1].done({}, nil, {})
 	local s = sent_text(f)
 	eq(has(s, "PARTIALLY written"), true, "late failure: partial")
 	eq(has(s, "Nothing was changed"), false, "late failure: no false reassurance")
 	eq(has(s, "node_setup_failed") and has(s, "tavern_a") and has(s, "4 of 9"), true,
 		"late failure: stage, building and progress")
-	eq(has(s, "Town built"), false, "late failure: no success claim")
+	eq(has(s, "Unwalled medieval town built"), false, "late failure: no success claim")
 	eq(f.c.busy(), false, "late failure: lock released")
 end
 
@@ -814,7 +830,7 @@ do -- resident stage failure after a placed town: written, flagged, not full suc
 				interrupted = 0}},
 			{beds = false, beds_error = "nope", residents = false}}) do
 		local f = fakes({build_result = function() return populated(extra) end})
-		f.c.run("alice", "5")
+		f.c.run("alice", "medieval 5")
 		f.searches[1].done({}, nil, {})
 		local s = sent_text(f)
 		eq(has(s, "INCOMPLETE"), true, "resident stage failure: flagged incomplete")
@@ -826,10 +842,10 @@ end
 
 do -- builder raising after the search keeps the lock honest
 	local f = fakes({build_raises = "kaboom"})
-	f.c.run("alice", "5")
+	f.c.run("alice", "medieval 5")
 	f.searches[1].done({}, nil, {})
 	eq(f.c.busy(), false, "raise: lock released")
-	eq((f.c.run("bob", "6")), true, "raise: next command allowed")
+	eq((f.c.run("bob", "medieval 6")), true, "raise: next command allowed")
 end
 
 ------------------------------------------------------------------------
@@ -837,7 +853,7 @@ end
 ------------------------------------------------------------------------
 -- Help and usage name both types.
 eq(has(generate.HELP, "roman"), true, "help: roman type")
-eq(has(generate.USAGE, "[medieval|roman] [seed]"), true, "usage: type syntax")
+eq(has(generate.USAGE, "[roman|medieval] [walled|unwalled] [seed]"), true, "usage: all options")
 
 -- Invalid type/seed/extra argument combinations never search or build.
 for _, bad in ipairs({"castle", "castle 5", "roman abc", "roman 1 2", "roman " .. (LIMIT + 1),
@@ -879,7 +895,7 @@ do -- report names the Roman sites, no medieval sites, repeat includes the type
 	eq(#generate.report_problems(s), 0, "roman: no problems")
 	local t = table.concat(generate.format_report(s), "\n")
 	eq(has(t, "Roman town built. Seed 11 (repeat it with /towns_generate roman 11 from the same place)."),
-		true, "roman: header and repeat instruction")
+		true, "roman: header and repeat instruction names no wall word when unknown")
 	local forum = rplan.sites.forum.rect
 	eq(has(t, ("Forum: x %d..%d, z %d..%d."):format(forum.x1, forum.x2, forum.z1, forum.z2)), true,
 		"roman: forum square listed")
@@ -906,8 +922,8 @@ do -- report names the Roman sites, no medieval sites, repeat includes the type
 	eq(has(table.concat(generate.format_report(seedless, "/towns_generate"), "\n"), "/towns_generate roman 11"),
 		true, "roman: repeat with the explicit command")
 	local med = make_summary()
-	eq(has(table.concat(generate.format_report(med), "\n"), "Town built. Seed 11 (repeat it with /towns_generate 11 from the same place)."),
-		true, "medieval: header and repeat unchanged")
+	eq(has(table.concat(generate.format_report(med), "\n"), "Medieval town built. Seed 11 (repeat it with /towns_generate medieval 11 from the same place)."),
+		true, "medieval: header and repeat name the type; no wall word when unknown")
 end
 
 do -- controller: roman passed to the search; success reaches build and reports
@@ -939,7 +955,7 @@ do -- controller: omitted Roman seed is generated, printed and repeated with the
 	eq(f.searches[1].seed, 2468, "roman without seed: generated seed")
 	eq(has(m, "2468") and has(m, "generated"), true, "roman without seed: printed")
 	f.searches[1].done({build_bounds = summary.bounds}, nil, {})
-	eq(has(sent_text(f), "repeat it with /towns_generate roman 2468"), true,
+	eq(has(sent_text(f), "repeat it with /towns_generate roman unwalled 2468"), true,
 		"roman without seed: repeat instruction")
 end
 
@@ -999,7 +1015,7 @@ end
 
 do
  local f = fakes()
- f.c.run("alice", "medieval 2 walls=off")
+ f.c.run("alice", "medieval 2 unwalled")
  eq(f.searches[1].force_walls, false, "wall override reaches search before planning")
 end
 
@@ -1096,4 +1112,111 @@ do
 	eq(exit_source("wall_postern_nostairs"), "wall_postern", "stairless postern exit source matches postern")
 	eq(exit_source("wall_gatehouse"), "wall_gatehouse", "gatehouse exit source")
 	eq(exit_source("wall_tower"), "wall_gatehouse", "tower exit source falls back to gatehouse")
+end
+
+------------------------------------------------------------------------
+-- Type and wall choices: report repeat command (issue #556)
+------------------------------------------------------------------------
+do -- all four type/wall combinations; the repeat command parses back to them
+	local combos = {
+		{town = "medieval", walled = false, title = "Unwalled medieval town built"},
+		{town = "medieval", walled = true, title = "Walled medieval town built"},
+		{town = "roman", walled = false, title = "Unwalled Roman town built"},
+		{town = "roman", walled = true, title = "Walled Roman town built"},
+	}
+	for _, c in ipairs(combos) do
+		local s = make_summary()
+		s.town_type = c.town
+		s.walled = c.walled
+		local words = c.town .. " " .. (c.walled and "walled" or "unwalled")
+		local t = table.concat(generate.format_report(s), "\n")
+		local want = c.title .. ". Seed 11 (repeat it with /towns_generate " .. words .. " 11 from the same place)."
+		eq(has(t, want), true, "report: " .. words .. " header and repeat")
+		local cmd = t:match("repeat it with /towns_generate ([^%)]+) from the same place")
+		local got = generate.parse_args(cmd)
+		eq(parsed(got), c.town .. "/" .. tostring(c.walled) .. "/11",
+			"report: repeat command " .. cmd .. " parses back to the same choices")
+	end
+	local s = roman_summary({residents = false, residents_error = "boom"})
+	s.walled = true
+	local t = table.concat(generate.format_report(s), "\n")
+	eq(has(t, "Walled Roman town built but INCOMPLETE"), true, "report: incomplete variant names the wall choice")
+	eq(has(t, "repeat it with /towns_generate roman walled 11 from the same place"), true,
+		"report: incomplete variant gets the same repeat command")
+end
+
+do -- controller: omitted type is the seed-selected type; explicit words override it
+	local seed = 31337
+	local f = fakes()
+	f.c.run("alice", tostring(seed))
+	eq(f.searches[1].town_type, generate.type_for_seed(seed), "omitted type: seed-selected type reaches search")
+	local g = fakes()
+	g.c.run("alice", "roman " .. seed)
+	eq(g.searches[1].town_type, "roman", "explicit roman overrides the seed")
+	local h = fakes()
+	h.c.run("alice", "medieval " .. seed)
+	eq(h.searches[1].town_type, "medieval", "explicit medieval overrides the seed")
+	local m = select(2, fakes().c.run("alice", "41"))
+	local word = generate.type_for_seed(41) == "roman" and "Roman" or "medieval"
+	eq(has(m, "a " .. word .. " town site"), true, "searching message names the seed-selected type")
+end
+
+do -- controller: omitted walls keep the plan's resolved choice (random or forced)
+	local function walled_fake(plan, force)
+		if force ~= nil then return force end
+		return true -- stands in for the random selection
+	end
+	local f = fakes({walled = walled_fake, build_result = function() return roman_summary() end})
+	f.c.run("alice", "roman 11")
+	eq(f.searches[1].force_walls, nil, "random walls: force_walls stays nil for the search")
+	f.searches[1].done({build_bounds = summary.bounds}, nil, {})
+	eq(has(sent_text(f), "Walled Roman town built. Seed 11 (repeat it with /towns_generate roman walled 11"), true,
+		"random walls: resolved walled reported and repeated")
+	local g = fakes({walled = walled_fake, build_result = function() return roman_summary() end})
+	g.c.run("alice", "roman unwalled 11")
+	eq(g.searches[1].force_walls, false, "forced unwalled: reaches the search")
+	g.searches[1].done({build_bounds = summary.bounds}, nil, {})
+	eq(has(sent_text(g), "Unwalled Roman town built. Seed 11 (repeat it with /towns_generate roman unwalled 11"), true,
+		"forced unwalled: reported and repeated")
+end
+
+do -- a throwing wall selection releases the lock before any build starts
+	local function boom() error("wall selection exploded") end
+	local f = fakes({walled = boom})
+	f.c.run("alice", "medieval 5")
+	f.searches[1].done({})
+	eq(f.c.busy(), false, "async: a throwing walled releases the lock")
+	eq(#f.builds, 0, "async: build not called after a throwing walled")
+	eq(has(sent_text(f), "Town not built: "), true, "async: failure delivered to the player")
+	eq(has(sent_text(f), "wall selection exploded"), true, "async: failure names the error")
+	eq(has(sent_text(f), "Nothing was changed."), true, "async: says nothing changed")
+
+	local g = fakes({walled = boom, sync_search = function(done) done({}) end})
+	local ok, message = g.c.run("alice", "medieval 5")
+	eq(ok, false, "sync: a throwing walled is returned as the command result")
+	eq(has(message, "Town not built: "), true, "sync: failure message")
+	eq(has(message, "Nothing was changed."), true, "sync: says nothing changed")
+	eq(g.c.busy(), false, "sync: a throwing walled releases the lock")
+	eq(#g.builds, 0, "sync: build not called after a throwing walled")
+end
+
+do -- the wall choice matches the plan's resolved choice (real plans, issue #556)
+	local walls = dofile("src/medieval_walls.lua")
+	local roman_planner = dofile("src/roman_planner.lua")
+	local center = {x = 3000, z = 2952}
+	for _, seed in ipairs({11, 12}) do
+		for _, force in ipairs({false, true, nil}) do
+			local label = "seed " .. seed .. " force " .. tostring(force)
+			local mp = assert(planner.plan(center, seed, {landmarks = medieval_profile}))
+			local want_m = force
+			if want_m == nil then want_m = walls.selected({town_type = "medieval", seed = seed}) end
+			eq(walls.selected(mp, force), want_m, "medieval wall choice matches (" .. label .. ")")
+
+			local rp = assert(planner.plan(center, seed, {town_type = "roman", force_walls = force}))
+			local want_r = force
+			if want_r == nil then want_r = roman_planner.selected_walled(seed) end
+			eq(rp.walled == true, want_r, "roman plan records the resolved wall choice (" .. label .. ")")
+			eq(walls.selected(rp, force), want_r, "roman wall choice matches (" .. label .. ")")
+		end
+	end
 end

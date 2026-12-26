@@ -9,7 +9,9 @@
 -- Creative worlds only.
 --
 --   local generate = dofile(".../generate.lua")(planner)
---   generate.parse_args(param)         -> {town_type, seed = n|nil} | nil, message
+--   generate.parse_args(param)         -> {town_type, force_walls, seed} | nil, message
+--                                         (each field nil when omitted)
+--   generate.type_for_seed(seed)       -> "medieval" | "roman" (omitted type)
 --   generate.random_seed(entropy, rng) -> integer seed in 1..SEED_LIMIT
 --   generate.format_report(summary, command) -> {lines}   (success)
 --   generate.format_search_failure(message) -> string
@@ -26,6 +28,8 @@
 --   get_player_pos(name) -> {x,y,z} | nil   nil when the player is not online
 --   search(pos, seed, town_type, done)      "medieval" | "roman"; done(result,
 --                                           nil, details) / done(nil, msg, details)
+--   walled(plan, force) -> boolean           the plan's resolved wall choice
+--                                           (medieval_walls.selected in production)
 --   build(result, done)                    done(summary, message, code, extra)
 --   send(name, msg)    chat to the player; must tolerate an offline player
 --   log(level, msg)
@@ -76,78 +80,73 @@ local LIMIT = planner.SEED_LIMIT
 M.SEED_LIMIT = LIMIT
 M.STALE_SECONDS = 600
 
-M.USAGE = "Usage: /towns_generate [medieval|roman] [seed] [walls=on|walls=off], where seed is an integer from -"
-	.. LIMIT .. " to " .. LIMIT .. "."
+M.USAGE = "Usage: /towns_generate [roman|medieval] [walled|unwalled] [seed], options in any order, "
+	.. "each optional; seed is an integer from -" .. LIMIT .. " to " .. LIMIT .. "."
 
--- Town types selectable with the leading argument; medieval is the default.
-M.TOWN_TYPES = {medieval = true, roman = true}
+-- Words accepted by the command (case-insensitive). Omitted options are chosen
+-- at random: the type from the seed (M.type_for_seed), the walls by the
+-- existing selection in medieval_walls / roman_planner.
+local TYPE_WORDS = {medieval = "medieval", roman = "roman"}
+local WALL_WORDS = {walled = true, unwalled = false}
+local KIND_NAME = {type = "town type", wall = "wall option", seed = "seed"}
 
 M.HELP = "WARNING: builds a town on the chosen site immediately, OVERWRITING it "
 	.. "with no preview and no confirmation; for disposable Creative worlds "
-	.. "only. Builds a populated medieval town (the default), or a Roman town "
-	.. "with 'roman': the medieval town has cathedral, castle, city hall, jail, "
-	.. "services and houses/shops/workshops from the catalog; the Roman town "
-	.. "(first version) has the forum, two arches, the palace, the Temple of Jupiter, temple, amphitheatre, "
-	.. "theatre, bath, domus and basilica monuments on authored streets, with blocks and "
-	.. "frontage, and the catalog's ordinary content where it fits (no "
-	.. "cathedral, castle or city hall). Both get initialized nodes and one "
-	.. "Living Villages resident per valid bed. "
-	.. "Searches near you (you must stand on solid ground) for a site "
-	.. "with no lava or deep water (shallow water and ice up to 6 nodes deep "
-	.. "is landfilled, over at most 25% of the footprint), a middle 95% "
-	.. "height range of at most 16 nodes, and "
-	.. "at most 24 nodes of cut/fill per column. Searches within 320 nodes and "
-	.. "inspects heights within 48 nodes above/below your ground level, flattens "
-	.. "it and builds the "
-	.. "town at once. The seed is an integer from -" .. LIMIT .. " to " .. LIMIT
-	.. "; when omitted one is generated and printed. The same seed at the "
-	.. "same centre reproduces the layout. Refuses a site that overlaps an "
-	.. "already completed town. Requires the 'server' privilege. "
-	.. "Use walls=on or walls=off to override wall selection (medieval and Roman; "
-	.. "a walled Roman town omits the Temple of Jupiter and the palace). "
-	.. "Usage: /towns_generate [medieval|roman] [seed] [walls=on|walls=off]"
+	.. "only. Searches near you for a suitable site (you must stand on solid "
+	.. "ground) and builds a populated town there at once. Options, in any order: "
+	.. "'roman' or 'medieval', 'walled' or 'unwalled', and a seed (an integer from -"
+	.. LIMIT .. " to " .. LIMIT .. "). Omitted options are chosen at random with the "
+	.. "standard probabilities, and a generated seed is printed. The same arguments "
+	.. "at the same centre reproduce the same town. Requires the 'server' privilege. "
+	.. "Usage: /towns_generate [roman|medieval] [walled|unwalled] [seed]"
 
--- Parses the command parameter: an optional leading town type (medieval or
--- roman, case-insensitive; medieval when omitted), then an optional seed.
--- Returns {town_type, seed = integer or nil} or nil plus a message. Rejects
--- unknown types, non-integers (1.5, 1e3, 0x10, words), more than the allowed
--- arguments, and seeds outside planner.check_seed's range (never folded).
+-- Parses the command parameter: up to one town type, one wall option and one
+-- seed, in any order, case-insensitive. Returns {town_type, force_walls, seed}
+-- where each field is nil when omitted (town_type is "medieval" or "roman";
+-- force_walls is true, false or nil), or nil plus a message. Rejects unknown
+-- words, a repeated kind (including contradictory types or wall options), and
+-- seeds that are not integers or are outside planner.check_seed's range.
 function M.parse_args(param)
 	local s = tostring(param or ""):gsub("^%s+", ""):gsub("%s+$", "")
-	local tokens = {}
-	for t in s:gmatch("%S+") do tokens[#tokens + 1] = t end
-	local count = #tokens -- legacy count, including a leading type word
-	local town_type = "medieval"
-	if count > 0 and M.TOWN_TYPES[tokens[1]:lower()] then
-		town_type = tokens[1]:lower()
-		table.remove(tokens, 1)
-	end
-	local force_walls
-	if #tokens > 0 then
-		local last = tokens[#tokens]:lower()
-		if last == "walls=on" or last == "walls=off" then
-			force_walls = last == "walls=on"
-			table.remove(tokens)
+	local out, seen = {}, {}
+	for tok in s:gmatch("%S+") do
+		local word = tok:lower()
+		local kind, seed
+		if TYPE_WORDS[word] then
+			kind = "type"
+		elseif WALL_WORDS[word] ~= nil then
+			kind = "wall"
+		elseif word:match("^[%+%-%.%d]") or tonumber(word) then
+			kind = "seed"
+			if not word:match("^[+-]?%d+$") then
+				return nil, "Invalid seed '" .. tok .. "': it must be an integer. " .. M.USAGE
+			end
+			seed = tonumber(word) + 0 -- turns -0 into 0
+			local ok, msg = planner.check_seed(seed)
+			if not ok then
+				return nil, "Invalid seed '" .. tok .. "': " .. msg .. ". " .. M.USAGE
+			end
+		else
+			return nil, "Unknown argument '" .. tok .. "'. " .. M.USAGE
 		end
+		if seen[kind] then
+			return nil, ("Only one %s allowed: '%s' and '%s'. %s"):format(
+				KIND_NAME[kind], seen[kind], tok, M.USAGE)
+		end
+		seen[kind] = tok
+		if kind == "type" then out.town_type = TYPE_WORDS[word]
+		elseif kind == "wall" then out.force_walls = WALL_WORDS[word]
+		else out.seed = seed end
 	end
-	if #tokens > 1 then
-		return nil, "Too many arguments (" .. count .. "). " .. M.USAGE
-	end
-	if #tokens == 0 then return {town_type = town_type, force_walls = force_walls} end
-	local tok = tokens[1]
-	if not tok:match("^[+-]?%d+$") then
-		return nil, "Invalid seed '" .. tok .. "': it must be an integer. " .. M.USAGE
-	end
-	local n = tonumber(tok)
-	if not n then
-		return nil, "Invalid seed '" .. tok .. "'. " .. M.USAGE
-	end
-	n = n + 0 -- turns -0 into 0
-	local ok, msg = planner.check_seed(n)
-	if not ok then
-		return nil, "Invalid seed '" .. tok .. "': " .. msg .. ". " .. M.USAGE
-	end
-	return {town_type = town_type, seed = n, force_walls = force_walls}
+	return out
+end
+
+-- Town type when the type word is omitted: Roman about half the time, chosen
+-- from the seed (after a generated seed, too). A separate multiplicative hash:
+-- the wall hashes (medieval_walls.selected, roman_planner.selected_walled) use
+-- other multipliers and stay uncorrelated with it (sweep in tests/generate_tests.lua).
+function M.type_for_seed(seed)
+	return ((seed + 1073741824) * 16807 % 2147483647) % 2 == 0 and "roman" or "medieval"
 end
 
 -- A generated seed in 1..SEED_LIMIT. `entropy` is any number (clock/world
@@ -214,14 +213,24 @@ end
 -- `command` (optional) is the chat command name shown for repeating the
 -- seed; the town placement entry point (ticket #45) passes its own.
 -- `summary.town_type` (set by the controller; medieval when absent) selects
--- the title, the named sites listed and the repeat instruction, which names
--- the type unless it is the default.
+-- the title, the named sites listed. `summary.walled` (set by the controller
+-- from the plan's resolved wall choice; unwalled when absent) selects the
+-- title. The repeat instruction spells out both choices and the seed.
 function M.format_report(summary, command)
 	local s = summary
 	local town = s.town_type or "medieval"
-	command = command or "/towns_generate"
-	if town ~= "medieval" then command = command .. " " .. town end
-	local title = town == "roman" and "Roman town" or "Town"
+	-- The wall word is omitted (title and repeat command) when the choice is
+	-- unknown (summary.walled nil), rather than claiming unwalled.
+	local wall_word = s.walled == nil and "" or (s.walled and "walled" or "unwalled")
+	command = (command or "/towns_generate") .. " " .. town
+		.. (wall_word ~= "" and " " .. wall_word or "")
+	local wall = s.walled == nil and "" or (s.walled and "Walled " or "Unwalled ")
+	local title
+	if wall == "" then
+		title = (town == "roman" and "Roman" or "Medieval") .. " town"
+	else
+		title = wall .. (town == "roman" and "Roman" or "medieval") .. " town"
+	end
 	local g = s.ground_y
 	local lines = {}
 	local function add(fmt, ...) lines[#lines + 1] = fmt:format(...) end
@@ -567,7 +576,7 @@ function M.new(deps)
 		local function release()
 			lock.release(mine)
 		end
-		local pos, seed, generated
+		local pos, seed, generated, town
 		local initialized, init_err = pcall(function()
 			if before then
 				deps.log("warning", "towns_generate: dropping stale search started by "
@@ -581,8 +590,9 @@ function M.new(deps)
 				seed = M.random_seed(deps.entropy and deps.entropy() or 0, deps.rng)
 				generated = true
 			end
+			town = args.town_type or M.type_for_seed(seed)
 			deps.log("action", ("towns_generate (%s): %s seed %d%s, searching near (%.1f,%.1f,%.1f)"):format(
-				name, args.town_type, seed, generated and " (generated)" or "", pos.x, pos.y, pos.z))
+				name, town, seed, generated and " (generated)" or "", pos.x, pos.y, pos.z))
 		end)
 		if not initialized then
 			release()
@@ -593,7 +603,6 @@ function M.new(deps)
 			return false, "You must be in game to use this command."
 		end
 
-		local town = args.town_type
 		local returning, sync_ok, sync_msg = true
 		local function finish(ok, lines)
 			deps.log(ok and "action" or "warning", "towns_generate (" .. name .. "): "
@@ -627,6 +636,12 @@ function M.new(deps)
 				return finish(false, {M.format_search_failure(message)})
 			end
 			result.force_walls = args.force_walls
+			local walled_ok, walled = pcall(deps.walled, result.plan, args.force_walls)
+			if not walled_ok then
+				release()
+				return finish(false, {"Town not built: " .. tostring(walled)
+					.. ". Nothing was changed."})
+			end
 			lock.set_phase(mine, "build")
 			local build_done = false
 			local function on_build(summary, bmsg, code, extra)
@@ -637,6 +652,7 @@ function M.new(deps)
 					return finish(false, {M.format_build_failure(bmsg, code, result, extra)})
 				end
 				summary.town_type = town
+				summary.walled = walled
 				if type(summary.write_bounds) == "table" then
 					deps.log("action", "towns_generate (" .. name .. "): write bounds "
 						.. bounds_str(summary.write_bounds))
@@ -661,10 +677,10 @@ function M.new(deps)
 		if sync_msg then
 			return sync_ok, sync_msg
 		end
-		return true, ("Searching for a %stown site near you with seed %d%s. This can take a "
+		return true, ("Searching for a %s town site near you with seed %d%s. This can take a "
 			.. "while; you will be told when it is done. It builds immediately on the "
 			.. "first suitable site, OVERWRITING it with no preview or confirmation."):format(
-			town == "roman" and "Roman " or "", seed, generated and " (generated)" or "")
+			town == "roman" and "Roman" or "medieval", seed, generated and " (generated)" or "")
 	end
 
 	return C
