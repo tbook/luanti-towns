@@ -325,7 +325,7 @@ def compare(world, engine, allow_open, ids=None, margin=SCAN_MARGIN, keep=False,
             if e['outside_scan']:
                 # clip_to_capture entries (wall assets) deliberately keep only the box, so their
                 # wall arms leaving the box are expected, not a missed part of the building.
-                e['outside_scan']['expected'] = reg[e['id']].get('clip', False)
+                e['outside_scan']['expected'] = scan_expected(e['outside_scan'], reg[e['id']])
         report = {'world': str(world), 'excluded': EXCLUDED, 'buildings': entries,
                   'scratch': str(scratch) if keep else None}
         return report
@@ -493,6 +493,11 @@ def geometry_of(repo, reg, i):
     return {'size': list(read_mts(mts)['size'])} if mts.exists() else None
 
 
+def scan_expected(scan, registered):
+    """Wall arms beside a clip_to_capture box are expected; a top cut off above it never is."""
+    return bool(registered.get('clip')) and not scan.get('above', 0)
+
+
 def apply(ids, world, engine, repo=ROOT, validate=True, allow_clipped=False, margin=SCAN_MARGIN):
     world = Path(world)
     if world_is_open(world):
@@ -506,7 +511,7 @@ def apply(ids, world, engine, repo=ROOT, validate=True, allow_clipped=False, mar
         scratch = Path(tempfile.mkdtemp(prefix='towns-reimport-scan-'))
         try:
             clipped = [r for r in run_scan(snapshot_world(world, scratch), boxes, engine, margin, only=set(ids))
-                       if r['touching'] and not reg[r['id']].get('clip')]
+                       if r['touching'] and not scan_expected(r, reg[r['id']])]
         finally:
             shutil.rmtree(scratch, ignore_errors=True)
         if clipped:
