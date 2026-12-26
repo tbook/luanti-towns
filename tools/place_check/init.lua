@@ -289,6 +289,7 @@ core.register_on_mods_loaded(function() core.after(0, function()
   local controller
   controller = towns.generate.new({
    command_name = '/towns_generate',
+   walled = function(plan, force) return towns.medieval_walls.selected(plan, force) end,
    get_player_pos = function() return {x = 0, y = 9, z = 0} end,
    search = function(pos, s, o, done)
     return search_then(function(result, msg)
@@ -1300,7 +1301,7 @@ core.register_on_mods_loaded(function() core.after(0, function()
    end)
    if not ok2 then check(false, 'verification error: ' .. tostring(err2)); finish() end
   end
-  local started = controller.run('place_check', tostring(seed))
+  local started = controller.run('place_check', 'medieval ' .. seed)
   check(started == true, 'controller accepted /towns_generate ' .. seed)
   end)
  end)

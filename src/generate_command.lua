@@ -1241,6 +1241,7 @@ local controller = towns.generate.new({
 	end,
 	search = search,
 	build = build,
+	walled = function(plan, force) return towns.medieval_walls.selected(plan, force) end,
 	send = function(name, msg)
 		-- The player may have left during the asynchronous search.
 		if core.get_player_by_name(name) then
@@ -1259,7 +1260,7 @@ local controller = towns.generate.new({
 towns.generate_run = controller.run
 
 core.register_chatcommand("towns_generate", {
-	params = "[medieval|roman] [seed]",
+	params = "[roman|medieval] [walled|unwalled] [seed]",
 	description = towns.generate.HELP,
 	privs = {server = true},
 	func = function(name, param)
