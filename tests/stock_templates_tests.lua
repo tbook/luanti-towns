@@ -168,7 +168,7 @@ eq(tavern.node(6, 2, 7), "air", "jukebox west side open")
 eq(tavern.node(7, 2, 6), "air", "jukebox north side open")
 eq(te.entrance.y, 2, "tavern door sits on floor row 1 above the ground row")
 eq(te.ground_offset or 0, 0, "tavern ground row is row 0")
-eq(tavern.node(te.entrance.x, 0, te.entrance.z - 1), "mcl_core:dirt", "tavern ground row is dirt outside the door")
+eq(tavern.node(te.entrance.x, 0, te.entrance.z - 1), "mcl_core:dirt_with_grass", "tavern ground row is grass outside the door")
 eq(tavern.node(te.entrance.x, te.entrance.y, te.entrance.z), "mcl_doors:wooden_door_b_1", "tavern entrance is the door")
 eq(tavern.node(te.entrance.x, te.entrance.y, te.entrance.z - 1), "air", "tavern outside the door is open")
 eq(tavern.node(2, 3, 5), "mcl_itemframes:plate", "tavern plate on a table")
@@ -190,7 +190,7 @@ for _, c in ipairs({{1, 3}, {1, 4}, {4, 3}, {4, 4}, {2, 2}, {3, 2}, {2, 5}, {3, 
 end
 eq(well.node(we.entrance.x, we.entrance.y, we.entrance.z), "air", "well entrance cell is air")
 eq(well.node(we.entrance.x, we.entrance.y + 1, we.entrance.z), "air", "well entrance head room")
-eq(well.node(we.entrance.x, we.entrance.y - 1, we.entrance.z), "mcl_core:dirt", "well entrance has ground")
+eq(well.node(we.entrance.x, we.entrance.y - 1, we.entrance.z), "mcl_core:dirt_with_grass", "well entrance has ground")
 
 -- Library and blacksmith (#112): stock 12 x 9 x 12 and 8 x 8 x 11, door/opening
 -- on the stock -X side (rotation 270), dirt ground row kept as row 0.
