@@ -58,4 +58,35 @@ for _, town_type in ipairs({"medieval", "roman"}) do
 	eq(#failures > 0 and #graded == 0 and #piers == 0 and #footprints == 0, true,
 		town_type .. ": nothing is graded or docked through a closed crossing")
 	eq(open_count(closed), 0, town_type .. ": no open wall column at a closed crossing")
+
+	-- The closing columns are the ordinary wall: the same nodes, heights, crenellation
+	-- and foundation as the full ring (a plan with no street) builds in the same world.
+	local ring = walls.plan({town_type = town_type, seed = 5, walled = true, boundary = {rects = {R}}, streets = {}}, true)
+	local ring_changes = walls.inspect(ring, G, {get = flooded}, node_info, never)
+	local function column(list, x, z)
+		local out = {}
+		for _, c in ipairs(list) do
+			if c.x == x and c.z == z and not c.clearance then out[#out + 1] = c.y .. "=" .. c.name .. "/" .. (c.param2 or 0) end
+		end
+		table.sort(out)
+		return table.concat(out, ",")
+	end
+	for _, o in ipairs(failed_columns) do
+		for distance = style.inner_offset - 1, style.inner_offset + style.thickness - 2 do
+			local x, z = o.x + o.direction.x * distance, o.z + o.direction.z * distance
+			local expected = column(ring_changes, x, z)
+			eq(expected ~= "", true, town_type .. ": the reference wall has a column at " .. x .. "," .. z)
+			eq(column(changes, x, z), expected, town_type .. ": closed column " .. x .. "," .. z .. " matches the wall")
+			local lowest, highest = math.huge, -math.huge
+			for _, c in ipairs(changes) do
+				if c.x == x and c.z == z and not c.clearance then
+					lowest, highest = math.min(lowest, c.y), math.max(highest, c.y)
+				end
+			end
+			eq(lowest <= G + 1 and highest >= G + 4, true, town_type .. ": closed column stands on the ground to full height")
+			if town_type == "roman" then
+				eq(lowest < G - 1, true, "roman: the closed column is founded down through the water")
+			end
+		end
+	end
 end
