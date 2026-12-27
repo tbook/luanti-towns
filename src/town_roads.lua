@@ -145,12 +145,12 @@ end
 -- a failed crossing is absent. The fifth lists the gate piers built instead of
 -- a ramp ({boat, columns}); they are not road exits. These are plans, not proof
 -- that the writes landed.
-function M.grade(openings, ground, region, node_info, protected)
+function M.grade(openings, ground, region, node_info, protected, no_pier)
 	local changes, failures, footprints, graded, piers = {}, {}, {}, {}, {}
 	for _, columns in ipairs(M.crossings(openings)) do
 		local ramp, omissions, length, profile = M.approach(columns, ground, region, node_info, protected)
 		if #omissions > 0 then
-			local pier = omissions[1].reason == "approach: water in approach"
+			local pier = not no_pier and omissions[1].reason == "approach: water in approach"
 				and M.pier(columns, ground, region, node_info, protected)
 			if pier then
 				for _, c in ipairs(pier.changes) do changes[#changes + 1] = c end
@@ -160,6 +160,7 @@ function M.grade(openings, ground, region, node_info, protected)
 			else
 				local d = columns[1].direction
 				omissions[1].direction = {x = d.x, z = d.z}
+				if no_pier then omissions[1].columns = columns end
 				failures[#failures + 1] = omissions[1]
 			end
 		else
@@ -316,9 +317,12 @@ end
 -- water; a torch stands on the tip corner, and the boat's water cell is beside
 -- the landing. If the water is at deck height minus one there is no ladder and
 -- the tip is the landing.
+-- With `span`, the deck is exactly as wide as `columns` (a wall gate's dock,
+-- lined up with its passages) instead of PIER_WIDTH; the water margin is
+-- measured from the deck's edges either way.
 -- Returns {changes, boat, columns, footprint_length} or nil, reason. Unknown
 -- nodes and protected nodes fail the whole pier; nothing is planned partially.
-function M.pier(columns, ground, region, node_info, protected)
+function M.pier(columns, ground, region, node_info, protected, span)
 	local base, dir = columns[1], columns[1].direction
 	local along = dir.x ~= 0
 	local function at(n, t)
@@ -332,6 +336,8 @@ function M.pier(columns, ground, region, node_info, protected)
 	end
 	local mid = math.floor((lo + hi) / 2)
 	local half = math.floor(M.PIER_WIDTH / 2)
+	local dlo, dhi = mid - half, mid + half
+	if span then dlo, dhi = lo, hi end
 	-- Node name and class, or nil when the node is unknown (not loaded).
 	local function look(x, y, z)
 		local name = region.get(x, y, z)
@@ -360,7 +366,7 @@ function M.pier(columns, ground, region, node_info, protected)
 	end
 	local function open_water(n, y)
 		for m = 0, M.PIER_BEYOND do
-			for t = mid - M.PIER_SIDE, mid + M.PIER_SIDE do
+			for t = dlo - (M.PIER_SIDE - half), dhi + (M.PIER_SIDE - half) do
 				local x, z = at(n + m, t)
 				if look(x, y, z) ~= M.PIER_WATER then return false end
 			end
@@ -372,7 +378,7 @@ function M.pier(columns, ground, region, node_info, protected)
 	-- headroom node on the way must be free air (vegetation is cleared).
 	local tip, water_y
 	for n = 0, M.PIER_MAX_LENGTH - 1 do
-		for t = mid - half, mid + half do
+		for t = dlo, dhi do
 			local x, z = at(n, t)
 			for y = ground, ground + 2 do
 				local name, k = look(x, y, z)
@@ -407,7 +413,7 @@ function M.pier(columns, ground, region, node_info, protected)
 
 	-- Deck and headroom.
 	for n = 0, tip do
-		for t = mid - half, mid + half do
+		for t = dlo, dhi do
 			local x, z = at(n, t)
 			if not put(x, ground, z, M.PIER_DECK) then return nil, "protected" end
 			for y = ground + 1, ground + 2 do
@@ -430,7 +436,7 @@ function M.pier(columns, ground, region, node_info, protected)
 	end
 	for n = 0, tip do
 		if n % M.PIER_POST_SPACING == 0 or n == tip then
-			for _, t in ipairs({mid - half, mid + half}) do
+			for _, t in ipairs({dlo, dhi}) do
 				local x, z = at(n, t)
 				local ok, why = post(x, z)
 				if not ok then return nil, why end
@@ -455,12 +461,12 @@ function M.pier(columns, ground, region, node_info, protected)
 	end
 
 	-- Light on the outer tip corner, standing on the deck.
-	local lx, lz = at(tip, mid + half)
+	local lx, lz = at(tip, dhi)
 	if not put(lx, ground + 1, lz, M.PIER_LIGHT, 1) then return nil, "protected" end
 
 	local bx, bz = at(tip + 1, mid - half)
 	local cols = {}
-	for t = mid - half, mid + half do
+	for t = dlo, dhi do
 		local x, z = at(0, t)
 		cols[#cols + 1] = {x = x, z = z, direction = {x = dir.x, z = dir.z}}
 	end
