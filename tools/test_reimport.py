@@ -62,6 +62,11 @@ class GateTests(unittest.TestCase):
            'shepherd_hut': {'kind': 'outskirts', 'files': ['schematics/outskirts/small_house.mts',
                                                            'schematics/outskirts/small_house.lua']}}
 
+    def test_scan_expects_wall_arms_but_not_a_clipped_top(self):
+        self.assertTrue(reimport.scan_expected({'touching': 9, 'above': 0}, {'clip': True}))
+        self.assertFalse(reimport.scan_expected({'touching': 9, 'above': 4}, {'clip': True}))
+        self.assertFalse(reimport.scan_expected({'touching': 9, 'above': 0}, {'clip': False}))
+
     def test_allowed_files(self):
         self.assertEqual(reimport.allowed_files(self.REG, ['chapel']), {
             'schematics/templates/chapel.mts', 'schematics/templates/chapel.lua',

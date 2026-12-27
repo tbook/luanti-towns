@@ -831,7 +831,7 @@
       "scan_max": {"x": 319, "y": 22, "z": 196},
       "floor_y": 7,
       "capture_min": {"x": 311, "y": 7, "z": 188},
-      "capture_max": {"x": 316, "y": 19, "z": 193},
+      "capture_max": {"x": 316, "y": 20, "z": 193},
       "ground_y": 8,
       "clip_to_capture": true,
       "rotation": 0,

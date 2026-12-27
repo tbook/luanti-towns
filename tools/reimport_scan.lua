@@ -65,7 +65,7 @@ core.register_on_mods_loaded(function() core.after(0, function()
 		end end
 		local ground, best = b.min.y, 0
 		for y, n in pairs(tops) do if n > best then ground, best = y, n end end
-		local r = {id = b.id, ground_y = ground, touching = 0, other_above_ground = 0, names = {}, samples = {}}
+		local r = {id = b.id, ground_y = ground, touching = 0, above = 0, other_above_ground = 0, names = {}, samples = {}}
 		local bb = {min = {x = 31000, y = 31000, z = 31000}, max = {x = -31000, y = -31000, z = -31000}}
 		local dirs = {{1, 0, 0}, {-1, 0, 0}, {0, 1, 0}, {0, -1, 0}, {0, 0, 1}, {0, 0, -1}}
 		for z = lo.z, hi.z do for y = math.max(lo.y, ground + 1), hi.y do for x = lo.x, hi.x do
@@ -86,6 +86,8 @@ core.register_on_mods_loaded(function() core.after(0, function()
 						end
 						if touches then
 							r.touching = r.touching + 1
+							-- Above the box: a cut-off top, never an expected wall arm.
+							if y > b.max.y then r.above = r.above + 1 end
 							local name = core.get_name_from_content_id(c)
 							r.names[name] = (r.names[name] or 0) + 1
 							for k, v in pairs({x = x, y = y, z = z}) do

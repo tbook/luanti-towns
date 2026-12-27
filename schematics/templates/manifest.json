@@ -2,20 +2,7 @@
   "world": "TownsWorkshop",
   "snapshot_sha256": "89004666a537699f5ee3f4ed3a22d51559b79c06e40e42c17f849ae2087ad3f8",
   "last_export_buildings": [
-    "wall_tower_inline",
-    "wall_tower_inline_alt",
-    "gaboo_house",
-    "butcher_shop",
-    "tavern",
-    "well",
-    "library",
-    "roman_wall_corner",
-    "roman_wall_tower",
-    "roman_wall_gatehouse",
-    "roman_wall_gatehouse_double",
-    "roman_palace",
-    "fletcher",
-    "roman_odeon"
+    "roman_wall_corner"
   ],
   "buildings": [
     {
@@ -3071,12 +3058,12 @@
       "rotation": 0,
       "size": {
         "x": 6,
-        "y": 13,
+        "y": 14,
         "z": 6
       },
       "source_max": {
         "x": 316,
-        "y": 19,
+        "y": 20,
         "z": 193
       },
       "source_min": {
@@ -3086,10 +3073,10 @@
       },
       "source_size": {
         "x": 6,
-        "y": 13,
+        "y": 14,
         "z": 6
       },
-      "verified_nodes": 468,
+      "verified_nodes": 504,
       "wall_count": 0,
       "wall_mismatches": 0,
       "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f",
@@ -3184,7 +3171,7 @@
   "runtime_validation": {
     "inventory_lists": 2976,
     "metadata_nodes": 6056,
-    "non_air_nodes": 610924,
+    "non_air_nodes": 610972,
     "placements": 224
   }
 }
