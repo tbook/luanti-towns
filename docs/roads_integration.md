@@ -199,8 +199,7 @@ side bank steps by at most one node per column. The apron runs 12 rows, or
 fewer when a long ramp leaves less room in the reserved approach (19 rows).
 Trunks standing on a changed column are cleared whole. The apron is not part
 of `profile` and is not verified. Water, buildings, unknown nodes and
-protected nodes are never touched, and road nodes of another crossing win over
-an apron. Only the first 4 rows (the seam row and the landing cap Roads needs)
+protected nodes are never touched. Only the first 4 rows (the seam row and the landing cap Roads needs)
 are required: if one of the road's width columns there meets such a node, if it
 needs more than 4 nodes of cut or fill, or if a 16-row ramp leaves fewer than 4
 rows of the reserved approach, the stub is kept and the exit is **not

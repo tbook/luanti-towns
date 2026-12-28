@@ -158,9 +158,6 @@ function M.crossings(openings)
 	return out
 end
 
--- Changes that belong to an apron rather than a ramp (weak, so not serialised).
-local APRON_CHANGE = setmetatable({}, {__mode = "k"})
-
 -- Grade each crossing with the outside-road ramp. Returns the ramp changes
 -- and a list of failed omissions (each also carries the crossing's direction); graded columns are flagged. A failed
 -- crossing is left as it is (the street just ends at the boundary). The third
@@ -197,16 +194,7 @@ function M.grade(openings, ground, region, node_info, protected, no_pier)
 				length = length, profile = profile, unpublished = unpublished}
 		end
 	end
-	-- Road nodes win: an apron never overwrites another crossing's ramp or pier.
-	local road = {}
-	for _, c in ipairs(changes) do
-		if not APRON_CHANGE[c] then road[c.x .. ":" .. c.y .. ":" .. c.z] = true end
-	end
-	local kept = {}
-	for _, c in ipairs(changes) do
-		if not APRON_CHANGE[c] or not road[c.x .. ":" .. c.y .. ":" .. c.z] then kept[#kept + 1] = c end
-	end
-	return kept, failures, footprints, graded, piers
+	return changes, failures, footprints, graded, piers
 end
 
 
@@ -426,7 +414,7 @@ function M.approach(columns, ground, region, node_info, protected)
 		for i = #profile, length + 1, -1 do profile[i] = nil end
 		local extra, why = M.apron(columns, length, e, ground, region, node_info, protected)
 		if not extra then return changes, omissions, length, profile, why end
-		for _, c in ipairs(extra) do changes[#changes + 1] = c; APRON_CHANGE[c] = true end
+		for _, c in ipairs(extra) do changes[#changes + 1] = c end
 		return changes, omissions, length, profile
 	end
 	local function run()

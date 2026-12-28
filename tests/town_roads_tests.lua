@@ -609,6 +609,22 @@ do
 	-- Early stop: the ground drops away at x = 22, past what the apron may fill.
 	end_step(function(x) return x >= 22 and -9 or -math.floor((x - 10) / 2) end, nil, "early stop")
 
+	-- Early stop: a drop of 6 at x = 22 is past what the apron may fill, so the
+	-- apron ends before it. Trimming keeps the last eased row from standing taller
+	-- above the far side than the natural ground did.
+	do
+		local height = function(x) return math.floor(-(x - 10) * 2 / 3) + (x >= 22 and -6 or 0) end
+		local rr = plan(function(x) return height(x) end)
+		eq(#rr.omissions == 0 and rr.unpublished == nil, true, "early stop keeps the exit")
+		local ground = after(rr.region, rr.changes)
+		local worst, natural = 0, 0
+		for x = 10 + rr.length, 29 do
+			worst = math.max(worst, math.abs(ground(x + 1, 20) - ground(x, 20)))
+			natural = math.max(natural, math.abs(height(x + 1) - height(x)))
+		end
+		eq(worst <= natural, true, "the apron adds no step beyond the natural ground's own (" .. worst .. " vs " .. natural .. ")")
+	end
+
 	-- Trunks standing on a changed apron column are cleared whole.
 	do
 		local function tinfo(name)
@@ -625,24 +641,6 @@ do
 		for _, c in ipairs(changes) do if c.x == 20 and c.z == 20 then touched = true end end
 		if touched then for y = 6, 10 do eq(cleared[y], true, "trunk node " .. y .. " is cleared with its column") end end
 		eq(touched, true, "the trunk column is changed by the test terrain")
-	end
-
-	-- Road nodes win: an apron planned beside another crossing's ramp never
-	-- overwrites it.
-	do
-		local both = {}
-		for _, z in ipairs({20, 21, 23, 24}) do
-			both[#both + 1] = {x = 10, z = z, direction = {x = 1, z = 0}, street = z < 22 and 1 or 2, kind = "secondary"}
-		end
-		local region = world(function(x, z) return z >= 23 and (x >= 11 and 7 or 0) or math.floor((x - 10) / 2) end)
-		local changes = roads.grade(both, 0, region, info, none)
-		local seen, bad = {}, 0
-		for _, c in ipairs(changes) do
-			local key = c.x .. ":" .. c.y .. ":" .. c.z
-			if seen[key] and seen[key] ~= c.name then bad = bad + 1 end
-			seen[key] = c.name
-		end
-		eq(bad, 0, "no change is overwritten by a different one")
 	end
 
 	-- Every published exit has the seam and landing rows flush with the ramp end.
