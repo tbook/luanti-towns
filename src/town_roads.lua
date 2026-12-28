@@ -36,6 +36,7 @@ M.APRON_LANDING_ROWS = 4
 -- A ramp that would end on a lip keeps going while the next row is up to this
 -- much higher, or this much lower, than its last node.
 M.LIP_REACH = 2
+M.LIP_ROWS = 3
 
 -- Gate piers (#511): where the approach fails because of water, a level
 -- deck at gate height runs out over open water on posts, with a ladder down
@@ -157,6 +158,9 @@ function M.crossings(openings)
 	return out
 end
 
+-- Changes that belong to an apron rather than a ramp (weak, so not serialised).
+local APRON_CHANGE = setmetatable({}, {__mode = "k"})
+
 -- Grade each crossing with the outside-road ramp. Returns the ramp changes
 -- and a list of failed omissions (each also carries the crossing's direction); graded columns are flagged. A failed
 -- crossing is left as it is (the street just ends at the boundary). The third
@@ -193,7 +197,16 @@ function M.grade(openings, ground, region, node_info, protected, no_pier)
 				length = length, profile = profile, unpublished = unpublished}
 		end
 	end
-	return changes, failures, footprints, graded, piers
+	-- Road nodes win: an apron never overwrites another crossing's ramp or pier.
+	local road = {}
+	for _, c in ipairs(changes) do
+		if not APRON_CHANGE[c] then road[c.x .. ":" .. c.y .. ":" .. c.z] = true end
+	end
+	local kept = {}
+	for _, c in ipairs(changes) do
+		if not APRON_CHANGE[c] or not road[c.x .. ":" .. c.y .. ":" .. c.z] then kept[#kept + 1] = c end
+	end
+	return kept, failures, footprints, graded, piers
 end
 
 
@@ -257,6 +270,15 @@ function M.apron(columns, first, e, ground, region, node_info, protected)
 		-- Everything stays inside approach_bounds.
 		local ymax = ground + M.RAMP_MAX + 4
 		if t > ymax then return nil, "ground too high" end
+		local function trunk(y)
+			-- Clear the rest of a trunk that stood on the changed column.
+			while y <= ymax do
+				local info = node_info(region.get(x, y, z))
+				if not (info and info.tree) or protected({x = x, y = y, z = z}) then return end
+				out[#out + 1] = {x = x, y = y, z = z, name = "air", param2 = 0, clear_metadata = true}
+				y = y + 1
+			end
+		end
 		local function put(y, name)
 			if protected({x = x, y = y, z = z}) then return false end
 			out[#out + 1] = {x = x, y = y, z = z, name = name, param2 = 0,
@@ -271,6 +293,7 @@ function M.apron(columns, first, e, ground, region, node_info, protected)
 				if have ~= "air" and not put(y, "air") then return nil, "protected" end
 			end
 			if dirt_like(top) and not put(t, top) then return nil, "protected" end
+			trunk(math.min(math.max(s, t + 3), ymax) + 1)
 		else
 			local filler = dirt_like(top) and "mcl_core:dirt" or top
 			for y = s + 1, t do
@@ -284,24 +307,38 @@ function M.apron(columns, first, e, ground, region, node_info, protected)
 				if kind(have) == "other" or kind(have) == "liquid" then return nil, "obstruction" end
 				if have ~= "air" and not put(y, "air") then return nil, "protected" end
 			end
+			trunk(math.min(t + 3, ymax) + 1)
 		end
 		return out
 	end
 	-- Rows 0 .. LANDING_ROWS - 1 (the seam row and the landing cap Roads needs)
 	-- must be eased, or the exit is not published. A problem in a later row just
 	-- ends the apron there.
+	if rows < M.APRON_LANDING_ROWS then return nil, "no room past the ramp to ease a landing" end
 	local kept, stopped = {}, nil
+	local prev = {}
+	for t = lo, hi do prev[t] = e end
 	for k = 0, rows - 1 do
 		local n = first + k
 		local rise = math.floor(k / M.APRON_RISE_ROWS)
 		local row, target, natural, hard, why = {}, {}, {}, k < M.APRON_LANDING_ROWS, nil
-		local function column(t, ref, limit)
+		-- Landing rows are flush with the ramp end. After them the natural ground
+		-- is left alone while it is within the 1 in 4 band; otherwise the apron
+		-- moves toward it by at most a node per row, so it rejoins the ground
+		-- without a wall.
+		local function column(t, ref, limit, from)
 			local x = along and columns[1].x + dir.x * n or t
 			local z = along and t or columns[1].z + dir.z * n
 			local s, y, name, reason = surface(x, z)
 			if not s then return nil, (reason or "unsupported drop") .. " (" .. tostring(name) .. ")" end
 			natural[t] = s
-			local want = math.max(ref - limit, math.min(ref + limit, s))
+			local want
+			if from then
+				if math.abs(s - e) <= rise then want = s
+				else want = from + math.max(-1, math.min(1, s - from)) end
+			else
+				want = math.max(ref - limit, math.min(ref + limit, s))
+			end
 			if math.abs(s - want) > M.APRON_EARTH_MAX then return nil, "ground differs too much" end
 			local out, bad = plan(x, z, s, want)
 			if not out then return nil, bad end
@@ -309,7 +346,9 @@ function M.apron(columns, first, e, ground, region, node_info, protected)
 			return want
 		end
 		for t = lo, hi do
-			local want, reason = column(t, e, rise)
+			local want, reason
+			if hard then want, reason = column(t, e, 0)
+			else want, reason = column(t, e, 0, prev[t]) end
 			if not want then why = reason; break end
 			target[t] = want
 		end
@@ -318,6 +357,7 @@ function M.apron(columns, first, e, ground, region, node_info, protected)
 			stopped = {natural = natural, k = k}
 			break
 		end
+		for t = lo, hi do prev[t] = target[t] end
 		for _, side in ipairs({-1, 1}) do
 			local ref = target[side < 0 and lo or hi]
 			for d = 1, M.APRON_SIDE do
@@ -386,10 +426,15 @@ function M.approach(columns, ground, region, node_info, protected)
 		for i = #profile, length + 1, -1 do profile[i] = nil end
 		local extra, why = M.apron(columns, length, e, ground, region, node_info, protected)
 		if not extra then return changes, omissions, length, profile, why end
-		for _, c in ipairs(extra) do changes[#changes + 1] = c end
+		for _, c in ipairs(extra) do changes[#changes + 1] = c; APRON_CHANGE[c] = true end
 		return changes, omissions, length, profile
 	end
+	local function run()
 	for n = 0, M.RAMP_MAX - 1 do
+		-- A lip is only worth a few more rows; a steady slope never ends cleanly.
+		if fallback and n >= fallback.length + M.LIP_ROWS then
+			return finish(fallback.length, fallback.count, fallback.top)
+		end
 		local surf, top = {}, nil
 		for i, c in ipairs(columns) do
 			local x, z = c.x + dir.x * n, c.z + dir.z * n
@@ -475,6 +520,15 @@ function M.approach(columns, ground, region, node_info, protected)
 	local c = columns[1]
 	return fail(c.x + dir.x * (M.RAMP_MAX - 1), ground, c.z + dir.z * (M.RAMP_MAX - 1),
 		"terrain not met within " .. M.RAMP_MAX .. " blocks", "unknown")
+	end
+	local result = {run()}
+	-- A continuation over a lip that then fails (water, an obstruction, a
+	-- protected node) falls back to the row that ended the ramp cleanly.
+	if fallback and #omissions > 0 then
+		omissions[1] = nil
+		return finish(fallback.length, fallback.count, fallback.top)
+	end
+	return unpack(result)
 end
 
 -- Wallmounted param2 for a ladder whose wall lies in direction (wx, wz).

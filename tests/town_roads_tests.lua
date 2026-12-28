@@ -428,8 +428,10 @@ do
 				local x = 10 + r.length + k
 				if x - 10 < roads.APPROACH_LENGTH then
 					local y = ground(x, z)
-					local rise = math.floor(k / roads.APRON_RISE_ROWS)
-					eq(y <= e + rise and y >= e - rise, true, label .. " apron row " .. k .. " is in its band")
+					-- Flush for the landing rows, then the apron may move a node a row.
+					local dev = math.max(math.floor(k / roads.APRON_RISE_ROWS), k - roads.APRON_LANDING_ROWS + 1)
+					if k < roads.APRON_LANDING_ROWS then dev = 0 end
+					eq(math.abs(y - e) <= dev, true, label .. " apron row " .. k .. " is in its band")
 				end
 			end
 		end
@@ -568,4 +570,96 @@ do
 		end
 	end
 	eq(checked > 0, true, "random terrain wrote something")
+
+	-- #576 review. A lip continuation that then meets water falls back to the
+	-- row that ended the ramp cleanly instead of losing the road.
+	r = plan(function(x) return x >= 14 and 2 or 0 end, function(x, y)
+		if x >= 16 and y <= 2 then return "mcl_core:water_source" end
+	end)
+	eq(#r.omissions, 0, "a lip followed by water keeps the short road")
+	eq(r.length, 4, "the road falls back to the clean ending")
+	for _, c in ipairs(r.changes) do
+		if c.name:match("cobble") then eq(c.x < 14, true, "fallback drops the continued rows") end
+	end
+
+	-- A ramp of the full 16 rows has no room for the landing rows in the
+	-- reserved approach: it is built but not published.
+	r = plan(function(x) return x >= 11 and 14 or 0 end)
+	eq(r.length, roads.RAMP_MAX, "steep terrain gives a 16 row ramp")
+	eq(#r.omissions, 0, "the long ramp is still built")
+	eq(type(r.unpublished), "string", "a ramp with no room for landing rows is not published")
+
+	-- Where the apron ends it meets the natural ground without a new wall: the
+	-- step to the row beyond is no more than the ground's own one node per row.
+	local function end_step(height, overrides, label)
+		local rr = plan(height, overrides)
+		eq(#rr.omissions, 0, label .. " is graded")
+		local ground = after(rr.region, rr.changes)
+		local last = 0
+		for _, c in ipairs(rr.changes) do
+			if c.x >= 10 + rr.length and c.z == 20 and c.name ~= "cobble" then last = math.max(last, c.x) end
+		end
+		eq(last > 0, true, label .. " has an apron")
+		for x = 10 + rr.length, last + 1 do
+			eq(math.abs(ground(x + 1, 20) - ground(x, 20)) <= 1, true, label .. " has no wall at " .. x)
+		end
+	end
+	end_step(function(x) return -math.floor((x - 10) / 2) end, nil, "1 in 2 down")
+	end_step(function(x) return math.floor((x - 10) / 2) end, nil, "1 in 2 up")
+	-- Early stop: the ground drops away at x = 22, past what the apron may fill.
+	end_step(function(x) return x >= 22 and -9 or -math.floor((x - 10) / 2) end, nil, "early stop")
+
+	-- Trunks standing on a changed apron column are cleared whole.
+	do
+		local function tinfo(name)
+			if name:match("trunk") then return {walkable = true, tree = true} end
+			return info(name)
+		end
+		local region = world(function(x) return math.floor((x - 10) / 2) end, function(x, y, z)
+			if x == 20 and z == 20 and y >= 6 and y <= 10 then return "mcl_trees:trunk" end
+		end)
+		local changes = roads.approach(cols(), 0, region, tinfo, none)
+		local cleared = {}
+		for _, c in ipairs(changes) do if c.x == 20 and c.z == 20 and c.name == "air" then cleared[c.y] = true end end
+		local touched = false
+		for _, c in ipairs(changes) do if c.x == 20 and c.z == 20 then touched = true end end
+		if touched then for y = 6, 10 do eq(cleared[y], true, "trunk node " .. y .. " is cleared with its column") end end
+		eq(touched, true, "the trunk column is changed by the test terrain")
+	end
+
+	-- Road nodes win: an apron planned beside another crossing's ramp never
+	-- overwrites it.
+	do
+		local both = {}
+		for _, z in ipairs({20, 21, 23, 24}) do
+			both[#both + 1] = {x = 10, z = z, direction = {x = 1, z = 0}, street = z < 22 and 1 or 2, kind = "secondary"}
+		end
+		local region = world(function(x, z) return z >= 23 and (x >= 11 and 7 or 0) or math.floor((x - 10) / 2) end)
+		local changes = roads.grade(both, 0, region, info, none)
+		local seen, bad = {}, 0
+		for _, c in ipairs(changes) do
+			local key = c.x .. ":" .. c.y .. ":" .. c.z
+			if seen[key] and seen[key] ~= c.name then bad = bad + 1 end
+			seen[key] = c.name
+		end
+		eq(bad, 0, "no change is overwritten by a different one")
+	end
+
+	-- Every published exit has the seam and landing rows flush with the ramp end.
+	for trial = 1, 150 do
+		local a, b, c = rnd(7) - 3, rnd(7) - 3, rnd(5)
+		local height = function(x, z) return math.floor((x - 10) * a / 3) + math.floor((z - 20) * b / 3) + ((x * 7 + z * 3 + trial) % (c + 1)) end
+		local rr = plan(height)
+		if #rr.omissions == 0 and not rr.unpublished then
+			local ground = after(rr.region, rr.changes)
+			local last = rr.profile[rr.length]
+			-- A descending stair (facing the town) sits one node above the ground it meets.
+			local e = last.y - (last.name == roads.RAMP_STAIR and last.param2 == 3 and 1 or 0)
+			for k = 0, roads.APRON_LANDING_ROWS - 1 do
+				for z = 20, 21 do
+					eq(ground(10 + rr.length + k, z), e, "random exit " .. trial .. " landing row " .. k .. " flush")
+				end
+			end
+		end
+	end
 end
