@@ -189,17 +189,21 @@ cleanly is used; if none does within 16 rows the first candidate is kept). Past
 the ramp the natural ground, over the exit's columns plus 2 nodes each side, is
 cut or filled with its own surface material (never cobble) to within a band of
 the landing level: row `k` past the ramp (`k = 0` is the seam) may differ from
-the landing by at most `floor((k + 1) / 4)` nodes up, and by that much, but at
-least 1, down. That is a short flat landing, then 1 in 4. The apron runs 12
-rows, or fewer when a long ramp leaves less room in the reserved approach
-(19 rows); the side bank steps by at most one node per column. The apron is not
-part of `profile` and is not verified. Water, buildings, unknown nodes and
-protected nodes are never touched: beside the road the apron simply stops
-there, but if one is within the road's width, or if any width column needs more
-than 4 nodes of cut or fill, the stub is kept and the exit is **not
-published** (logged as omitted, with the reason). Flat ground is not changed.
-The apron fits the access corridor below and the town's automatic-envelope
-approach bounds.
+the landing by at most `floor(k / 4)` nodes, up or down. So rows 0 to 3 are flush
+with the last ramp node (a one-node drop is filled level), then the ground may
+slope 1 in 4. The apron runs 12 rows, or fewer when a long ramp leaves less
+room in the reserved approach (19 rows); the side bank steps by at most one
+node per column. The apron is not part of `profile` and is not verified. Water,
+buildings, unknown nodes and protected nodes are never touched. Only the first
+4 rows (the seam row and the landing cap Roads needs) are required: if one of
+the road's width columns there meets such a node, or needs more than 4 nodes of
+cut or fill, the stub is kept and the exit is **not published** (logged as
+omitted, with the reason). A problem in a later row just ends the apron there,
+backing up a row at a time if stopping would leave a step of more than one node
+to the natural ground. Beside the road a blocked column is simply skipped.
+Mud (`mcl_mud:mud`) counts as natural ground in the apron, as it does for
+Roads; mangrove roots do not. Flat ground is not changed. The apron fits the
+access corridor below and the town's automatic-envelope approach bounds.
 
 **Access corridor (#481).** Towns keeps a strip beyond each published exit free
 of outskirts plots and outskirts terraforming. Its far end is at step `L`

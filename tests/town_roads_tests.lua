@@ -428,8 +428,8 @@ do
 				local x = 10 + r.length + k
 				if x - 10 < roads.APPROACH_LENGTH then
 					local y = ground(x, z)
-					local rise = math.floor((k + 1) / roads.APRON_RISE_ROWS)
-					eq(y <= e + rise and y >= e - math.max(1, rise), true, label .. " apron row " .. k .. " is in its band")
+					local rise = math.floor(k / roads.APRON_RISE_ROWS)
+					eq(y <= e + rise and y >= e - rise, true, label .. " apron row " .. k .. " is in its band")
 				end
 			end
 		end
@@ -446,10 +446,40 @@ do
 	check_walkable(r, "lip")
 	eq(r.length > 4, true, "the ramp is extended over the lip")
 	eq(r.profile[r.length].y, 1, "the extended ramp ends at the higher ground")
-	-- A one-node drop just past the ramp is a step down, not a lip.
-	r = plan(function(x) return x >= 14 and -1 or 0 end)
-	check_walkable(r, "step down")
-	eq(r.length, 4, "a one node step down keeps the short ramp")
+	-- A one-node drop just past the ramp (the usual real lip): the seam and the
+	-- landing rows are filled flush with the last ramp node, whether the drop
+	-- lasts or recovers.
+	local function flush(r, label)
+		check_walkable(r, label)
+		local ground = after(r.region, r.changes)
+		local e = r.profile[r.length].y
+		for k = 0, roads.APRON_LANDING_ROWS - 1 do
+			for z = 20, 21 do
+				eq(ground(10 + r.length + k, z), e, label .. " row " .. k .. " is flush with the ramp end")
+			end
+		end
+	end
+	flush(plan(function(x) return x >= 14 and -1 or 0 end), "lasting drop")
+	flush(plan(function(x) return (x >= 14 and x <= 16) and -1 or 0 end), "recovering drop")
+	flush(plan(function(x) return x >= 14 and 5 or 4 end), "drop on high ground")
+	-- Mud past the stub is natural ground to the apron (Roads accepts it).
+	r = plan(function(x) return x >= 14 and -1 or 0 end, function(x, y, z)
+		if x >= 14 and y == -1 then return "mcl_mud:mud" end
+	end)
+	flush(r, "mud drop")
+	-- Problems beyond the landing rows only end the apron; the exit stays published.
+	r = plan(function(x) return x >= 14 and -1 or 0 end, function(x, y, z)
+		if x >= 20 and y <= 0 then return "mcl_core:water_source" end
+	end)
+	eq(#r.omissions, 0, "late water keeps the stub")
+	eq(r.unpublished, nil, "water past the landing rows does not unpublish")
+	flush(r, "late water")
+	for _, c in ipairs(r.changes) do eq(c.x < 20, true, "apron stops before the water") end
+	-- No step is left where the apron stops: the natural ground there is 3 lower.
+	r = plan(function(x) return x >= 18 and -3 or 0 end, function(x, y, z)
+		if x >= 18 and y == -3 then return "mcl_core:water_source" end
+	end)
+	eq(r.unpublished, nil, "a drop to water past the landing rows keeps the exit")
 
 	-- Steady slopes of 1 in 4 up and down, and a steeper 1 in 2 that the apron
 	-- has to cut or fill back to the band.
