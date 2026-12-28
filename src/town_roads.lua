@@ -120,13 +120,21 @@ function M.approach_bounds(columns, ground)
 		max = {x = r.x2 + s, y = ground + M.RAMP_MAX + 4, z = r.z2 + s}}
 end
 
--- Width of every outside road, whatever the street width inside the town:
--- 4 for principal streets, 2 for secondary ones (the gate and postern widths).
-M.OUTSIDE_WIDTH = {principal = 4, secondary = 2}
+-- Widest outside road (the gate and postern stub width). A street wider than
+-- this is narrowed to it, or to one less when its width is odd, so the road
+-- stays centred on the street: 6 gives 4, 5 gives 3, and 4, 2 and 3 are kept.
+M.MAX_OUTSIDE_WIDTH = 4
+
+-- Outside road width for a street `n` columns wide inside the town.
+function M.outside_width(n)
+	if n <= M.MAX_OUTSIDE_WIDTH then return n end
+	return M.MAX_OUTSIDE_WIDTH - (n - M.MAX_OUTSIDE_WIDTH) % 2
+end
 
 -- Group openings into contiguous crossings (same street, direction and wall
 -- line) and return each crossing's columns, narrowed to the outside road
--- width and centred on the street's centreline, which is graded as a ramp.
+-- width (see outside_width) and centred on the street's centreline, which is
+-- graded as a ramp.
 function M.crossings(openings)
 	local groups, order = {}, {}
 	for _, o in ipairs(openings) do
@@ -148,8 +156,8 @@ function M.crossings(openings)
 		end
 	end
 	for i, run in ipairs(out) do
-		local width = M.OUTSIDE_WIDTH[run[1].kind]
-		if width and #run > width then
+		local width = M.outside_width(#run)
+		if #run > width then
 			local skip, narrowed = math.floor((#run - width) / 2), {}
 			for j = 1, width do narrowed[j] = run[skip + j] end
 			out[i] = narrowed

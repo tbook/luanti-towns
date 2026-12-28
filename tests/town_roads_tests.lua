@@ -21,9 +21,25 @@ local function widths(exits)
 	return out
 end
 
+-- Outside road width (#580): up to 4 keeps the street's width, wider streets
+-- lose the same number of columns on each side, so 6 gives 4 and 5 gives 3.
+-- Whatever the kind, the road is centred.
+for n, want in pairs({[1] = 1, [2] = 2, [3] = 3, [4] = 4, [5] = 3, [6] = 4, [7] = 3, [8] = 4}) do
+	eq(roads.outside_width(n), want, "outside width of a " .. n .. "-wide street")
+	for _, kind in ipairs({"principal", "secondary"}) do
+		local openings = {}
+		for t = 0, n - 1 do
+			openings[#openings + 1] = {x = 10, z = 20 + t, direction = {x = 1, z = 0}, street = 1, kind = kind}
+		end
+		local run = roads.crossings(openings)[1]
+		eq(#run, want, kind .. " crossing of a " .. n .. "-wide street")
+		eq(run[1].z - 20, n - 1 - (run[#run].z - 20), kind .. " crossing of a " .. n .. "-wide street is centred")
+	end
+end
+
 -- Unwalled-style medieval towns: seven road crossings, two principal and five
--- secondary (graded 4 and 2 wide; the fifth is the cathedral side's, #539),
--- for 32 exit columns in all.
+-- secondary (graded 4 wide, like the 4-wide streets they continue; the fifth
+-- is the cathedral side's, #539), for 32 exit columns in all.
 for _, seed in ipairs({1, 101}) do
 	local plan = assert(planner.plan({x = 0, z = 0}, seed, {landmarks = profile}))
 	eq(plan.town_type, "medieval", "seed " .. seed .. " is a medieval plan")
@@ -32,7 +48,7 @@ for _, seed in ipairs({1, 101}) do
 	local crossings = roads.crossings(exits)
 	eq(#crossings, 7, "seed " .. seed .. " exits form seven crossings")
 	local w = widths(exits)
-	eq(table.concat(w, ","), "2,2,2,2,2,4,4", "seed " .. seed .. " outside crossing widths")
+	eq(table.concat(w, ","), "4,4,4,4,4,4,4", "seed " .. seed .. " outside crossing widths")
 	local rects = plan.boundary.rects
 	for _, e in ipairs(exits) do
 		local label = "seed " .. seed .. " exit " .. e.x .. "," .. e.z
@@ -53,7 +69,7 @@ do
 	-- ring_north_outer on both sides): 11 crossings and 48 columns.
 	eq(#exits, 48, "Roman exit columns")
 	eq(#roads.crossings(exits), 11, "Roman exits form eleven crossings")
-	eq(table.concat(widths(exits), ","), "2,2,2,2,2,2,2,2,2,4,4", "Roman crossing widths")
+	eq(table.concat(widths(exits), ","), "2,3,3,3,3,3,3,4,4,4,4", "Roman crossing widths")
 	local dirs = {}
 	for _, e in ipairs(exits) do
 		dirs[e.direction.x .. "," .. e.direction.z] = true

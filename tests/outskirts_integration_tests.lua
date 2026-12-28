@@ -1628,8 +1628,8 @@ do
 	end
 	eq(zs[7] == nil and zs[8] == true and zs[11] == true and zs[12] == nil, true,
 		"principal exit is graded four wide, centred")
-	eq(xs[8] == nil and xs[9] == true and xs[10] == true and xs[11] == nil, true,
-		"secondary exit is graded two wide, centred")
+	eq(xs[7] == nil and xs[8] == true and xs[9] == true and xs[10] == true and xs[11] == true and xs[12] == nil, true,
+		"4-wide secondary exit keeps its four columns (#580)")
 	eq(#search_footprints, 8, "outskirts reserves each graded ramp and its access corridor (#481)")
 	eq(s.write_bounds.max.x >= 20 + towns.town_roads.RAMP_MAX - 1, true, "write envelope includes the road region")
 	eq(report_text(s, towns.generate):find("Outside roads: 4 of 4 road exits graded", 1, true) ~= nil, true,
