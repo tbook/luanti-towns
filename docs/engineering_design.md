@@ -410,7 +410,13 @@ countryside.
   to 4 wide keeps its width, and a wider one is narrowed to 4 (6 wide) or 3 (5
   wide), always centred, so an odd street gives an odd road and an even one an
   even road. In practice principal streets give 4, and side streets give 4, 3
-  (the 5-wide Roman streets) or 2. A postern's stub is the exception (#494): 4 wide and
+  (the 5-wide Roman streets) or 2. A 4-wide side street
+  whose road cannot be built or published across its full width falls back to
+  its two centre columns, as the 2-wide road always was (`town_roads.grade`,
+  with the same selection rule as the postern fallback below,
+  `prefer_narrow`); a walled town closes the two flank openings with wall
+  (`inspect_graded`). Principal and 5-wide streets have no fallback, because
+  nothing narrower is both centred and accepted by Roads. A postern's stub is the exception (#494): 4 wide and
   centred on its 2-wide door, on all four sides of Roman and medieval walls
   (`outside_approach`). When 4 columns do not fit, or only the door's own 2
   columns (`narrow_approach`) can be published to Roads, the stub and any dock

@@ -1466,6 +1466,46 @@ do
 	local roads = dofile("src/town_roads.lua")
 	local features = dofile("src/medieval_wall_features.lua")
 	local profile = assert(planner.landmark_profile(catalog.snapshot()))
+	-- #580: a 4-wide side street whose flank is blocked falls back to its two
+	-- centre columns, and the two flanks are closed with wall, not left as holes.
+	do
+		local plan = assert(planner.plan({x = 0, z = 0}, 1, {landmarks = profile}))
+		local wall = assert(walls.plan(plan, true))
+		local run
+		for _, columns in ipairs(roads.crossings(wall.openings)) do
+			if #columns == 4 and columns[1].kind == "secondary" and not run then run = columns end
+		end
+		assert(run, "a 4-wide secondary crossing")
+		local d = run[1].direction
+		local function at(o, k) return o.x + d.x * k, o.z + d.z * k end
+		local bx, bz = at(run[1], 1)
+		local G = 10
+		local region = {get = function(x, y, z)
+			if x == bx and z == bz and y == G + 1 then return "test:building" end
+			return y <= G and "mcl_core:stone" or "air"
+		end}
+		local function info(name) return {walkable = name ~= "air"} end
+		local changes, _, failures, _, graded = walls.inspect_graded(wall, G, region, info, function() return false end, true)
+		eq(#failures, 0, "a blocked flank is no failure")
+		local centre = {}
+		for _, g in ipairs(graded) do
+			if g.columns[1].x == run[1].x and g.columns[1].z == run[1].z or g.columns[1].x == run[2].x and g.columns[1].z == run[2].z then
+				centre = g.columns
+			end
+		end
+		eq(#centre, 2, "the road is the two centre columns")
+		local function walled(o)
+			for k = 0, 8 do
+				local x, z = at(o, k)
+				for _, c in ipairs(changes) do
+					if c.x == x and c.z == z and c.y > G + 1 and c.name ~= "air" and not c.name:find("cobble", 1, true) then return true end
+				end
+			end
+			return false
+		end
+		eq(walled(run[1]) and walled(run[4]), true, "wall stands on both flanks of the narrowed road")
+		eq(walled(run[2]) or walled(run[3]), false, "no wall across the road")
+	end
 	for _, seed in ipairs({1, 101}) do
 		local plan = assert(planner.plan({x = 0, z = 0}, seed, {landmarks = profile}))
 		local wall = assert(walls.plan(plan, true))
