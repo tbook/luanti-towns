@@ -374,3 +374,168 @@ do
 	eq(b.min.z <= 20 - roads.PIER_SIDE, true, "pier bounds reach the open-water margin")
 	eq(b.min.y <= -roads.PIER_POST_DEPTH, true, "pier bounds reach the post depth")
 end
+
+-- Apron past the ramp (#576): a road stub ends on ground a Country Roads road
+-- can start from. Terrain is a height function of (x, z); the stub leaves x = 10
+-- in +x, two columns wide at z = 20, 21.
+do
+	local function info(name) return {walkable = name ~= "air", liquid = name:match("water") ~= nil} end
+	local function cols()
+		local out = {}
+		for t = 0, 1 do out[#out + 1] = {x = 10, z = 20 + t, direction = {x = 1, z = 0}} end
+		return out
+	end
+	local none = function() return false end
+	-- height(x, z) -> top terrain y; overrides(x, y, z) -> node name or nil.
+	local function world(height, overrides)
+		return {get = function(x, y, z)
+			local o = overrides and overrides(x, y, z)
+			if o then return o end
+			local h = height(x, z)
+			if y > h then return "air" end
+			return y == h and "mcl_core:dirt_with_grass" or "mcl_core:dirt"
+		end}
+	end
+	-- Heights after applying changes: topmost solid node of a column.
+	local function after(region, changes)
+		local set = {}
+		for _, c in ipairs(changes) do set[c.x .. ":" .. c.y .. ":" .. c.z] = c.name end
+		return function(x, z)
+			for y = 40, -40, -1 do
+				local name = set[x .. ":" .. y .. ":" .. z] or region.get(x, y, z)
+				if name ~= "air" then return y end
+			end
+		end, set
+	end
+	local function plan(height, overrides, protected)
+		local region = world(height, overrides)
+		local changes, omissions, length, profile, unpublished = roads.approach(cols(), 0, region, info, protected or none)
+		return {region = region, changes = changes, omissions = omissions, length = length,
+			profile = profile, unpublished = unpublished}
+	end
+	-- The ground past the last ramp row never jumps up at the join, never rises
+	-- more than the apron allows, and a column's neighbour differs by at most 1
+	-- for the whole apron.
+	local function check_walkable(r, label)
+		eq(#r.omissions, 0, label .. " is graded")
+		eq(r.unpublished, nil, label .. " is published")
+		local ground = after(r.region, r.changes)
+		local e = r.profile[r.length].y
+		for z = 20, 21 do
+			local join = ground(10 + r.length, z)
+			eq(join <= e and join >= e - 1, true, label .. " has no jump at the join (z " .. z .. ")")
+			for k = 0, roads.APRON_LENGTH - 1 do
+				local x = 10 + r.length + k
+				if x - 10 < roads.APPROACH_LENGTH then
+					local y = ground(x, z)
+					local rise = math.floor((k + 1) / roads.APRON_RISE_ROWS)
+					eq(y <= e + rise and y >= e - math.max(1, rise), true, label .. " apron row " .. k .. " is in its band")
+				end
+			end
+		end
+	end
+
+	-- Flat ground does not change: only the four ramp rows are written.
+	local r = plan(function() return 0 end)
+	check_walkable(r, "flat")
+	eq(#r.changes, 8, "flat ground gets the ramp and no apron")
+
+	-- A lip: the first row past the minimum ramp is one node higher. The ramp
+	-- carries on to it instead of ending a block below.
+	r = plan(function(x) return x >= 14 and 1 or 0 end)
+	check_walkable(r, "lip")
+	eq(r.length > 4, true, "the ramp is extended over the lip")
+	eq(r.profile[r.length].y, 1, "the extended ramp ends at the higher ground")
+	-- A one-node drop just past the ramp is a step down, not a lip.
+	r = plan(function(x) return x >= 14 and -1 or 0 end)
+	check_walkable(r, "step down")
+	eq(r.length, 4, "a one node step down keeps the short ramp")
+
+	-- Steady slopes of 1 in 4 up and down, and a steeper 1 in 2 that the apron
+	-- has to cut or fill back to the band.
+	check_walkable(plan(function(x) return math.floor((x - 10) / 4) end), "1 in 4 up")
+	check_walkable(plan(function(x) return -math.floor((x - 10) / 4) end), "1 in 4 down")
+	r = plan(function(x) return math.floor((x - 10) / 2) end)
+	check_walkable(r, "1 in 2 up")
+	r = plan(function(x) return -math.floor((x - 10) / 2) end)
+	check_walkable(r, "1 in 2 down")
+	-- The eased bank is natural material, not cobble.
+	local extra = 0
+	for _, c in ipairs(r.changes) do
+		if c.x >= 10 + r.length and c.name ~= "air" then
+			extra = extra + 1
+			eq(c.name == "mcl_core:dirt_with_grass" or c.name == "mcl_core:dirt", true, "apron fill is natural")
+		end
+	end
+	eq(extra > 0, true, "a steep slope gets an apron")
+
+	-- A cliff cannot be eased: the stub is kept, the exit is not published and
+	-- nothing past the ramp is written.
+	r = plan(function(x) return x >= 14 and 12 or 0 end)
+	eq(#r.omissions, 0, "cliff keeps its stub")
+	eq(type(r.unpublished), "string", "cliff exit is not published")
+	for _, c in ipairs(r.changes) do eq(c.x < 14, true, "cliff apron writes nothing past the ramp") end
+	-- Neither is a drop-off.
+	r = plan(function(x) return x >= 14 and -8 or 0 end)
+	eq(type(r.unpublished), "string", "drop-off exit is not published")
+	-- The unpublished reason reaches grade's graded list.
+	local openings = {}
+	for t = 0, 1 do openings[#openings + 1] = {x = 10, z = 20 + t, direction = {x = 1, z = 0}, street = 1, kind = "secondary"} end
+	local _, failures, _, graded = roads.grade(openings, 0, world(function(x) return x >= 14 and 12 or 0 end), info, none)
+	eq(#failures == 0 and #graded == 1, true, "unpublished cliff exit is still graded")
+	eq(type(graded[1].unpublished), "string", "grade carries the unpublished reason")
+	_, failures, _, graded = roads.grade(openings, 0, world(function() return 0 end), info, none)
+	eq(graded[1].unpublished, nil, "a flat exit stays publishable")
+
+	-- Cross slope: ground tilting across the road, and the bank beside it steps
+	-- at most one node per column.
+	r = plan(function(x, z) return math.floor((z - 20) / 2) + math.floor((x - 10) / 4) end)
+	check_walkable(r, "cross slope")
+	do
+		local ground = after(r.region, r.changes)
+		for x = 10 + r.length, 10 + r.length + 6 do
+			for z = 18, 22 do
+				eq(math.abs(ground(x, z + 1) - ground(x, z)) <= 2, true, "cross slope bank is gentle at " .. x .. "," .. z)
+			end
+		end
+	end
+
+	-- Water beside the apron is left alone; water in the road's way unpublishes.
+	local slope = function(x) return math.floor((x - 10) / 2) end
+	r = plan(slope, function(x, y, z) if z == 22 and x >= 14 and y <= 12 then return "mcl_core:water_source" end end)
+	eq(#r.omissions, 0, "sloping ground beside water is still planned")
+	eq(r.unpublished, nil, "water beside the apron does not unpublish the exit")
+	for _, c in ipairs(r.changes) do eq(c.z ~= 22 and c.z ~= 23 or c.x < 14, true, "water column is never written") end
+	r = plan(slope, function(x, y, z) if z == 21 and x >= 16 and y <= 12 then return "mcl_core:water_source" end end)
+	eq(type(r.unpublished), "string", "water in the road's own width unpublishes the exit")
+	-- Buildings and protected nodes are never replaced.
+	r = plan(slope, function(x, y, z) if z == 22 and x >= 14 and y <= 12 then return "mcl_core:stonebrick" end end)
+	for _, c in ipairs(r.changes) do eq(c.z ~= 22 and c.z ~= 23 or c.x < 14, true, "building column is never written") end
+	r = plan(slope, nil, function(p) return p.z == 22 and p.x >= 14 end)
+	for _, c in ipairs(r.changes) do eq(c.z ~= 22 or c.x < 14, true, "protected column is never written") end
+	local ends = 10 + r.length
+	r = plan(slope, nil, function(p) return p.z == 20 and p.x >= ends end)
+	eq(type(r.unpublished), "string", "protected node in the road's width unpublishes the exit")
+
+	-- Every write stays inside approach_bounds, whatever the terrain.
+	local bounds = roads.approach_bounds(cols(), 0)
+	local state = 12345
+	local function rnd(n) state = (state * 1103515245 + 12345) % 2147483648; return state % n end
+	local checked = 0
+	for trial = 1, 150 do
+		local a, b, c = rnd(7) - 3, rnd(7) - 3, rnd(5)
+		local height = function(x, z) return math.floor((x - 10) * a / 3) + math.floor((z - 20) * b / 3) + ((x * 7 + z * 3 + trial) % (c + 1)) end
+		local ok, res = pcall(plan, height)
+		eq(ok, true, "random terrain " .. trial .. " plans")
+		if ok then
+			for _, ch in ipairs(res.changes) do
+				checked = checked + 1
+				if ch.x < bounds.min.x or ch.x > bounds.max.x or ch.y < bounds.min.y or ch.y > bounds.max.y
+						or ch.z < bounds.min.z or ch.z > bounds.max.z then
+					eq(ch.x .. "," .. ch.y .. "," .. ch.z, "inside", "write inside approach bounds (trial " .. trial .. ")")
+				end
+			end
+		end
+	end
+	eq(checked > 0, true, "random terrain wrote something")
+end

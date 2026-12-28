@@ -182,6 +182,25 @@ still reports `wall_postern`), `wall_opening` (a bare wall opening graded like a
 Planned openings from the planner are not exits: an exit exists only after its
 nodes were written and verified.
 
+**Apron (#576).** The ground at the connector seam is eased so a road can start
+there. A ramp does not end on a lip: while the next row is 1 or 2 nodes higher,
+or 2 lower, than its last node, it keeps grading (the first row that ends it
+cleanly is used; if none does within 16 rows the first candidate is kept). Past
+the ramp the natural ground, over the exit's columns plus 2 nodes each side, is
+cut or filled with its own surface material (never cobble) to within a band of
+the landing level: row `k` past the ramp (`k = 0` is the seam) may differ from
+the landing by at most `floor((k + 1) / 4)` nodes up, and by that much, but at
+least 1, down. That is a short flat landing, then 1 in 4. The apron runs 12
+rows, or fewer when a long ramp leaves less room in the reserved approach
+(19 rows); the side bank steps by at most one node per column. The apron is not
+part of `profile` and is not verified. Water, buildings, unknown nodes and
+protected nodes are never touched: beside the road the apron simply stops
+there, but if one is within the road's width, or if any width column needs more
+than 4 nodes of cut or fill, the stub is kept and the exit is **not
+published** (logged as omitted, with the reason). Flat ground is not changed.
+The apron fits the access corridor below and the town's automatic-envelope
+approach bounds.
+
 **Access corridor (#481).** Towns keeps a strip beyond each published exit free
 of outskirts plots and outskirts terraforming. Its far end is at step `L`
 (the connector seam) and it runs 12 nodes outward from there; across the
