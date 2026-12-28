@@ -1025,6 +1025,21 @@ local function build(result, done, automatic_context)
 						local is_protected = function(pos) return protection_check(automatic_context, pos) end
 						local changes, omissions, length, profile, unpublished = walls.approach(feature.outside_approach,
 							result.ground_y, r, env.node_info, is_protected)
+						-- A postern's 4-wide stub (#494) gives way to the door's own two
+						-- columns (and a dock) when it cannot be built, or when only the
+						-- narrow one can be published to Roads.
+						if feature.narrow_approach and (#omissions > 0 or unpublished) then
+							local n_changes, n_omissions, n_length, n_profile, n_unpublished = walls.approach(
+								feature.narrow_approach, result.ground_y, r, env.node_info, is_protected)
+							-- Whatever the narrow stub does is what a 2-wide postern did before
+							-- (road, dock or nothing); a wide stub that built is only replaced by
+							-- a narrow one that publishes.
+							if #omissions > 0 or (#n_omissions == 0 and not n_unpublished) then
+								feature.outside_approach = feature.narrow_approach
+								changes, omissions, length, profile, unpublished =
+									n_changes, n_omissions, n_length, n_profile, n_unpublished
+							end
+						end
 						if #omissions > 0 then
 							-- No road reaches the ground: the gate stands anyway (#572), with a
 							-- dock from its outer face when the water allows one, else going

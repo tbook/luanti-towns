@@ -658,6 +658,18 @@ do
 	eq(too_wide, 0, "no recorded Roman exit is wider than four columns")
 	eq(gate_exits, 4, "all four main gates are recorded as four-wide exits")
 	eq(placed_ids.roman_wall_postern, 9, "all nine posterns are placed")
+	-- Every postern's stub is four wide and published as such (#494); the main
+	-- gates stay as they were.
+	local postern_exits, odd_exits = 0, 0
+	for _, c in ipairs(roman_result.exit_candidates or {}) do
+		if c.source == "wall_postern" then postern_exits = postern_exits + 1 end
+		if #c.columns ~= 2 and #c.columns ~= 4 then odd_exits = odd_exits + 1 end
+	end
+	eq(postern_exits, 9, "all nine posterns are published exits")
+	eq(odd_exits, 0, "no recorded exit has an odd width")
+	for _, c in ipairs(roman_result.exit_candidates or {}) do
+		if c.source == "wall_postern" then eq(#c.columns, 4, "a postern exit is four columns wide") end
+	end
 	eq(placed_ids.roman_wall_corner, 4, "all four corner towers are placed")
 	eq(summary.wall.placed > 0, true, "Roman wall nodes are counted")
 	eq(#summary.wall.features, #list, "the report counts the placed features")
@@ -675,6 +687,65 @@ do
 		eq(covered(p[1], p[2]), true, ("apron band node (%d,%d) is reserved from outskirts"):format(p[1], p[2]))
 	end
 	eq(covered(b.x1 - margin, 0) and covered(b.x1 - margin, 20), false, "nodes inside the margin are not duplicated into the bands")
+
+	-- A postern whose four-wide stub does not fit (#494): an obstruction beside
+	-- the door, in the stub's outer columns only, leaves each postern its door's
+	-- two columns, still published.
+	do
+		local saved_roads = towns.town_roads
+		towns.town_roads = dofile("src/town_roads.lua")
+		defs["mcl_core:stonebrick"] = defs["mcl_core:stonebrick"] or {walkable = true}
+		local blocked = {}
+		for _, f in ipairs(roman_result.wall_features) do
+			if f.narrow_approach then
+				local keep = {}
+				for _, a in ipairs(f.narrow_approach) do keep[a.x .. ":" .. a.z] = true end
+				-- Original wide columns, rebuilt from the narrow ones.
+				local d = f.narrow_approach[1].direction
+				local across = d.x ~= 0 and "z" or "x"
+				local lo, hi = math.huge, -math.huge
+				for _, a in ipairs(f.narrow_approach) do lo, hi = math.min(lo, a[across]), math.max(hi, a[across]) end
+				for _, t in ipairs({lo - 1, hi + 1}) do
+					local a = {x = f.narrow_approach[1].x, z = f.narrow_approach[1].z}
+					a[across] = t
+					for n = 0, 2 do blocked[(a.x + d.x * n) .. ":" .. (a.z + d.z * n)] = true end
+				end
+			end
+		end
+		local saved_env = towns.builder.core_env
+		towns.builder.core_env = function(...)
+			local env = saved_env(...)
+			env.open_region = function() return {get = function(x, y, z)
+				if blocked[x .. ":" .. z] and y == 11 then return "mcl_core:stonebrick" end
+				return y <= 10 and "mcl_core:stone" or "air"
+			end, set = function() end, commit = function() end} end
+			return env
+		end
+		placed_ids = {}
+		local narrow = {plan = roman_plan, ground_y = 10, build_bounds = result.build_bounds,
+			build_volume = result.build_volume, player_pos = result.player_pos}
+		local narrow_summary, narrow_message
+		towns.populated.build(narrow, function(s, m) narrow_summary, narrow_message = s, m end)
+		eq(narrow_summary ~= nil, true, "a Roman town with obstructed postern stubs builds: " .. tostring(narrow_message))
+		eq(placed_ids.roman_wall_postern, 9, "no postern is lost when its wide stub is blocked")
+		local posterns = 0
+		for _, f in ipairs(narrow.wall_features) do
+			if f.narrow_approach then
+				posterns = posterns + 1
+				eq(#f.outside_approach, 2, "a blocked postern falls back to its door's two columns")
+			end
+		end
+		eq(posterns, 9, "all nine posterns were checked")
+		local exits = 0
+		for _, c in ipairs(narrow.exit_candidates or {}) do
+			if c.source == "wall_postern" then
+				exits = exits + 1
+				eq(#c.columns, 2, "the fallback stub is published two wide")
+			end
+		end
+		eq(exits, 9, "every fallback postern is still a published exit")
+		towns.builder.core_env, towns.town_roads = saved_env, saved_roads
+	end
 
 	-- Water outside every Roman gate and postern (#572): all are placed, each dock
 	-- starts directly beyond its footprint on the passage columns, none is an exit.

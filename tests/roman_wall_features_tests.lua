@@ -583,6 +583,43 @@ for _, c in ipairs(list) do
 	end
 end
 
+-- #494: every postern's stub is four wide and centred on its two door columns,
+-- on all four sides, whichever column the street crossing sits on; the door's
+-- own columns are kept as the fallback. Gates keep their widths.
+do
+	local sides = {}
+	for _, seed in ipairs({3, 5, 8, 13}) do
+		local p = assert(planner.plan({x = 0, z = 0}, seed, nil, 9, true))
+		local w = walls.plan(p)
+		for _, c in ipairs(roman.candidates(p, w, G, catalog.entries, walls)) do
+			local d = c.outside_approach and c.outside_approach[1] and c.outside_approach[1].direction
+			local function across(list)
+				local out = {}
+				for _, a in ipairs(list) do out[#out + 1] = d.x ~= 0 and a.z or a.x end
+				table.sort(out)
+				return out
+			end
+			if c.postern then
+				sides[d.x .. ":" .. d.z] = true
+				local wide, narrow = across(c.outside_approach), across(c.narrow_approach)
+				eq(#wide, 4, "postern stub is four wide")
+				eq(#narrow, 2, "postern fallback is the door's two columns")
+				eq(wide[2], narrow[1], "the stub is centred on the door: first door column")
+				eq(wide[3], narrow[2], "the stub is centred on the door: second door column")
+				eq(wide[4] - wide[1], 3, "postern stub columns are contiguous")
+			elseif c.asset == "roman_wall_gatehouse" then
+				eq(#across(c.outside_approach), 4, "a single gatehouse keeps its four-wide road")
+			elseif c.asset == "roman_wall_gatehouse_double" then
+				eq(#across(c.outside_approach), 6, "a double gatehouse keeps its six-wide road")
+			end
+			if c.asset ~= "roman_wall_postern" then eq(c.narrow_approach, nil, "only posterns carry a fallback stub") end
+		end
+	end
+	local n = 0
+	for _ in pairs(sides) do n = n + 1 end
+	eq(n, 4, "posterns face all four sides")
+end
+
 -- #558: a gate or postern at every crossing of the walled plan, one per exit
 -- of a street that leaves on two sides, and (over a range of seeds) no feature,
 -- stairwell, building or site overlapping another.

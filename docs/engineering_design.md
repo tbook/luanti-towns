@@ -407,8 +407,12 @@ countryside.
   road exits (`roads.exits(plan)`, the first column outside the boundary on
   every street that meets an edge) and grades them with a cobblestone ramp down
   to natural terrain. One width rule applies everywhere: 4 for principal
-  streets, 2 for secondary streets, centred on the street (the gate and postern
-  widths), whatever the street width inside the town. Walled towns grade bare
+  streets, 2 for secondary streets, centred on the street, whatever the street
+  width inside the town. A postern's stub is the exception (#494): 4 wide and
+  centred on its 2-wide door, on all four sides of Roman and medieval walls
+  (`outside_approach`). When 4 columns do not fit, or only the door's own 2
+  columns (`narrow_approach`) can be published to Roads, the stub and any dock
+  fall back to the door's 2 columns; a postern is never lost for its stub. Walled towns grade bare
   openings (those without a gatehouse or postern) after the wall stage; towns
   without a wall (unwalled medieval, and Roman, whose eleven crossings are the
   two arch exit strips and every ring street that reaches an edge) grade all exits in a stage between city margins and the outskirts
