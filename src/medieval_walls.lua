@@ -535,17 +535,23 @@ end
 
 function M.reserve_feature_clearance(feature, ground, protected)
  feature.clearance_protected = {}
- local positions = M.feature_clearance_positions(feature)
- -- The footprint is cleared above the feature too (#587).
- if feature.min and feature.max then for x = feature.min.x, feature.max.x do for z = feature.min.z, feature.max.z do
-  positions[#positions + 1] = {x=x,z=z}
- end end end
- for _, p in ipairs(positions) do
+ for _, p in ipairs(M.feature_clearance_positions(feature)) do
   for y = ground + 1, ground + M.CLEARANCE_TOP do
    if protected({x=p.x,y=y,z=p.z}) then
     feature.clearance_protected[p.x .. ":" .. y .. ":" .. p.z] = true
    end
   end
+ end
+ -- Footprint columns above the feature's own box (#587).
+ local bounds = M.feature_footprint_clearance_bounds(feature, ground)
+ if bounds then
+  for x = bounds.min.x, bounds.max.x do for z = bounds.min.z, bounds.max.z do
+   for y = bounds.min.y, bounds.max.y do
+    if protected({x=x,y=y,z=z}) then
+     feature.clearance_protected[x .. ":" .. y .. ":" .. z] = true
+    end
+   end
+  end end
  end
 end
 
@@ -559,10 +565,14 @@ function M.feature_clearance_bounds(feature, ground)
  return b
 end
 
--- The columns under a feature's footprint, from above ground up to
--- CLEARANCE_TOP, where its trees and vegetation are cleared (#587).
+-- Footprint columns are cleared only above the feature's own box, which its
+-- inspection already clears up to max.y; never below ground + 1 (#587).
+-- Returns nil when there is nothing above the box to clear.
 function M.feature_footprint_clearance_bounds(feature, ground)
- return {min={x=feature.min.x,y=ground+1,z=feature.min.z},max={x=feature.max.x,y=ground+M.CLEARANCE_TOP,z=feature.max.z}}
+ if not (feature.min and feature.max and feature.max.y) then return nil end
+ local bottom, top = math.max(ground + 1, feature.max.y + 1), ground + M.CLEARANCE_TOP
+ if bottom > top then return nil end
+ return {min={x=feature.min.x,y=bottom,z=feature.min.z},max={x=feature.max.x,y=top,z=feature.max.z}}
 end
 
 function M.reserve(wall, ground, protected)
@@ -1100,9 +1110,10 @@ function M.inspect(wall, ground, region, node_info, protected)
 		-- The footprint itself (#587): trees and vegetation above a placed feature
 		-- are cleared up to CLEARANCE_TOP, as above the wall. Liquids, other nodes
 		-- and protected voxels stay.
-		for x = feature.min and feature.min.x or 0, feature.max and feature.max.x or -1 do
-			for z = feature.min and feature.min.z or 0, feature.max and feature.max.z or -1 do
-				for y = ground + 1, ground + M.CLEARANCE_TOP do
+		local box = M.feature_footprint_clearance_bounds(feature, ground)
+		for x = box and box.min.x or 0, box and box.max.x or -1 do
+			for z = box and box.min.z or 0, box and box.max.z or -1 do
+				for y = box.min.y, box.max.y do
 					local vk = voxel_key(x, y, z)
 					local have = region.get(x, y, z)
 					local info = node_info(have)

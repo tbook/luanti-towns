@@ -453,8 +453,10 @@ local function build_urban(result, automatic_context, done, publication)
 			for _, feature in ipairs(candidates) do
 				local boxes = {{min = {x = feature.min.x,
 					y = feature.min.y - features.FOUNDATION_DEPTH, z = feature.min.z}, max = feature.max},
-					walls.feature_clearance_bounds(feature, result.ground_y),
-					walls.feature_footprint_clearance_bounds(feature, result.ground_y)}
+					walls.feature_clearance_bounds(feature, result.ground_y)}
+				if walls.feature_footprint_clearance_bounds(feature, result.ground_y) then
+					boxes[#boxes + 1] = walls.feature_footprint_clearance_bounds(feature, result.ground_y)
+				end
 				if feature.outside_approach then
 					boxes[#boxes + 1] = walls.approach_bounds(feature.outside_approach, result.ground_y)
 				end
@@ -947,7 +949,9 @@ local function build(result, done, automatic_context)
 		end
 		for _, feature in ipairs(result.wall_features or {}) do
 			boxes[#boxes + 1] = walls.feature_clearance_bounds(feature, result.ground_y)
-			boxes[#boxes + 1] = walls.feature_footprint_clearance_bounds(feature, result.ground_y)
+			if walls.feature_footprint_clearance_bounds(feature, result.ground_y) then
+				boxes[#boxes + 1] = walls.feature_footprint_clearance_bounds(feature, result.ground_y)
+			end
 			boxes[#boxes + 1] = {min = {x = feature.min.x,
 				y = feature.min.y - towns.medieval_wall_features.FOUNDATION_DEPTH, z = feature.min.z}, max = feature.max}
 			if feature.outside_approach then
