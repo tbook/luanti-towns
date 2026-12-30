@@ -658,6 +658,12 @@ do
 				eq(#across(c.outside_approach), 6, "a double gatehouse keeps its six-wide road")
 			end
 			if c.asset ~= "roman_wall_postern" then eq(c.narrow_approach, nil, "only posterns carry a fallback stub") end
+			-- #585: a postern's stub, wide or narrow, starts level; gates do not.
+			for _, list in ipairs({c.outside_approach, c.narrow_approach or {}}) do
+				for _, a in ipairs(list) do
+					eq(a.level_start, c.postern and true or nil, c.asset .. " stub level_start flag (#585)")
+				end
+			end
 		end
 	end
 	local n = 0

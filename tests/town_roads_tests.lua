@@ -391,6 +391,68 @@ do
 	eq(b.min.y <= -roads.PIER_POST_DEPTH, true, "pier bounds reach the post depth")
 end
 
+-- A postern's stub starts level (#585): the first row stays flat at ground
+-- level, and the steps begin from row 1. Lower and level ground are unchanged.
+do
+	local function info(name) return {walkable = name ~= "air", liquid = name:match("water") ~= nil} end
+	local none = function() return false end
+	local function cols(flag)
+		local out = {}
+		for t = 0, 1 do out[#out + 1] = {x = 10, z = 20 + t, direction = {x = 1, z = 0}, level_start = flag} end
+		return out
+	end
+	-- Ground at and beyond x = 10 is at height h; the stub leaves x = 10 in +x.
+	local function world(h)
+		return {get = function(x, y, z)
+			local top = x >= 10 and h or 0
+			if y > top then return "air" end
+			return y == top and "mcl_core:dirt_with_grass" or "mcl_core:dirt"
+		end}
+	end
+	local function run(h, flag)
+		local region = world(h)
+		local changes, omissions, length, profile = roads.approach(cols(flag), 0, region, info, none)
+		return {changes = changes, omissions = omissions, length = length, profile = profile}
+	end
+	local function dump(r)
+		local out = {"len " .. r.length, "om " .. #r.omissions}
+		for _, p in ipairs(r.profile) do out[#out + 1] = p.y .. "/" .. p.name .. "/" .. p.param2 end
+		for _, c in ipairs(r.changes) do
+			out[#out + 1] = c.x .. "," .. c.y .. "," .. c.z .. "," .. c.name .. "," .. c.param2
+		end
+		return table.concat(out, ";")
+	end
+	-- Node at (x, y, z) after the changes, or the world's own node.
+	local function node(r, h, x, y, z)
+		for _, c in ipairs(r.changes) do
+			if c.x == x and c.y == y and c.z == z then return c.name end
+		end
+		return world(h).get(x, y, z)
+	end
+	for _, h in ipairs({1, 2, 5}) do
+		local r = run(h, true)
+		eq(#r.omissions, 0, "raised " .. h .. ": a flagged stub is graded")
+		eq(r.profile[1].y, 0, "raised " .. h .. ": the first row is level with the ground")
+		eq(r.profile[1].name, roads.RAMP_FULL, "raised " .. h .. ": the first row is a full block")
+		eq(r.profile[2].y > 0, true, "raised " .. h .. ": the steps rise from row 1")
+		for z = 20, 21 do
+			for y = 1, 3 do
+				eq(node(r, h, 10, y, z), "air", "raised " .. h .. ": headroom above the first row at y " .. y)
+			end
+		end
+	end
+	-- The step from row 1 is a slab for one node up, a stair for two or more.
+	eq(run(1, true).profile[2].name, roads.RAMP_SLAB, "one node up: a slab from row 1")
+	eq(run(2, true).profile[2].name, roads.RAMP_STAIR, "two nodes up: a stair from row 1")
+	-- Without the flag the stub rises at once, as before.
+	eq(run(1, nil).profile[1].name, roads.RAMP_SLAB, "unflagged: a slab at the first row")
+	eq(run(2, nil).profile[1].name, roads.RAMP_STAIR, "unflagged: a stair at the first row")
+	-- Lower and level ground give exactly the same result with the flag.
+	for _, h in ipairs({0, -1, -2}) do
+		eq(dump(run(h, true)), dump(run(h, nil)), "flag leaves ground at " .. h .. " unchanged")
+	end
+end
+
 -- Apron past the ramp (#576): a road stub ends on ground a Country Roads road
 -- can start from. Terrain is a height function of (x, z); the stub leaves x = 10
 -- in +x, two columns wide at z = 20, 21.

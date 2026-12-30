@@ -242,7 +242,7 @@ local function exit_candidate(spec, kind, plan, wall, entries, ground, frames, w
 		for s = from or 0, to or -1 do
 			local x, z = to_world(f, s, g.d_hi + 1)
 			list[#list + 1] = {x = x, z = z, direction = {x = f.n.x, z = f.n.z},
-				material = first.material, pave_surface = true}
+				material = first.material, pave_surface = true, level_start = kind == "postern" or nil}
 		end
 		return list
 	end
