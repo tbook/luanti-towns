@@ -213,28 +213,43 @@ local function exit_candidate(spec, kind, plan, wall, entries, ground, frames, w
 	if kind == "postern" then c.postern = true else c.tower = true end
 	local first = openings[1]
 	c.street, c.kind, c.material, c.street_rect = street.id, first.kind, first.material, first.street_rect
-	-- The outside road continues past the footprint: the narrowed crossing,
-	-- widened to cover every passage column from the first to the last.
+	-- The outside road continues past the footprint. A gate's road is the
+	-- narrowed crossing, widened to cover every passage column. A postern's stub
+	-- is 4 wide and centred on its door passage (#494), whichever column the
+	-- street crossing sits on; `narrow_approach` is the door's own columns, the
+	-- fallback when 4 do not fit.
 	local s0 = g.sigma > 0 and c.s_lo or c.s_hi
 	local lo, hi
-	for _, columns in ipairs(walls.bare_crossings(openings)) do
-		for _, o in ipairs(columns) do
-			local s = o.x * f.t.x + o.z * f.t.z
-			lo, hi = math.min(lo or s, s), math.max(hi or s, s)
+	if kind ~= "postern" then
+		for _, columns in ipairs(walls.bare_crossings(openings)) do
+			for _, o in ipairs(columns) do
+				local s = o.x * f.t.x + o.z * f.t.z
+				lo, hi = math.min(lo or s, s), math.max(hi or s, s)
+			end
+			break
 		end
-		break
 	end
+	local plo, phi
 	for _, p in ipairs(g.w.passages or {}) do
 		for _, idx in ipairs({p.min, p.max}) do
 			local s = s0 + g.sigma * idx
 			lo, hi = math.min(lo or s, s), math.max(hi or s, s)
+			plo, phi = math.min(plo or s, s), math.max(phi or s, s)
 		end
 	end
-	c.outside_approach = {}
-	for s = lo or 0, hi or -1 do
-		local x, z = to_world(f, s, g.d_hi + 1)
-		c.outside_approach[#c.outside_approach + 1] = {x = x, z = z,
-			direction = {x = f.n.x, z = f.n.z}, material = first.material, pave_surface = true}
+	local function approach(from, to)
+		local list = {}
+		for s = from or 0, to or -1 do
+			local x, z = to_world(f, s, g.d_hi + 1)
+			list[#list + 1] = {x = x, z = z, direction = {x = f.n.x, z = f.n.z},
+				material = first.material, pave_surface = true}
+		end
+		return list
+	end
+	c.outside_approach = approach(lo, hi)
+	if kind == "postern" and plo and phi - plo + 1 == 2 then
+		c.narrow_approach = approach(plo, phi)
+		c.outside_approach = approach(plo - 1, phi + 1)
 	end
 	-- Reserve the footprint, the first road nodes and one column either side.
 	local r = {x1 = c.min.x, z1 = c.min.z, x2 = c.max.x, z2 = c.max.z}

@@ -159,10 +159,17 @@ do
 		eq(postern.rotation, case.rotation, "postern rotates along the crossing axis")
 		eq(postern.road_width_inside, 4, "postern keeps four-wide road inside")
 		eq(postern.road_width_gate, 2, "postern narrows the gate to two")
-		eq(postern.road_width_outside, 2, "postern keeps two-wide road outside")
+		eq(postern.road_width_outside, 4, "postern's outside road is four wide (#494)")
 		eq(postern.min.y, 11, "postern honors its captured foundation datum")
 		eq(#postern.door_cells, 2, "postern keeps both authored door leaves")
-		eq(#postern.outside_approach, 2, "postern extends only its two door columns outside")
+		eq(#postern.outside_approach, 4, "postern's outside stub is four columns wide")
+		eq(#postern.narrow_approach, 2, "postern keeps the door's two columns as the fallback")
+		local function across(list)
+			local out = {}
+			for _, a in ipairs(list) do out[#out + 1] = case.direction.x ~= 0 and a.z or a.x end
+			table.sort(out)
+			return table.concat(out, ",")
+		end
 		local transverse = {}
 		for _, cell in ipairs(postern.door_cells) do
 			transverse[#transverse + 1] = case.direction.x ~= 0 and cell.z or cell.x
@@ -173,6 +180,8 @@ do
 		table.sort(transverse)
 		eq(transverse[1], 11, "postern door pair begins at the crossing center")
 		eq(transverse[2], 12, "postern door pair ends at the crossing center")
+		eq(across(postern.outside_approach), "10,11,12,13", "the four-wide stub is centred on the door pair")
+		eq(across(postern.narrow_approach), "11,12", "the fallback stub is the door pair")
 		local facings = {
 			[0] = {x = -1, z = 0}, [90] = {x = 0, z = 1},
 			[180] = {x = 1, z = 0}, [270] = {x = 0, z = -1},
@@ -180,7 +189,11 @@ do
 		local facing = facings[postern.rotation]
 		eq(facing.x * case.direction.x + facing.z * case.direction.z, -1,
 			"authored door faces toward town after rotation")
-		for _, approach in ipairs(postern.outside_approach) do
+		local both = {}
+		for _, list in ipairs({postern.outside_approach, postern.narrow_approach}) do
+			for _, a in ipairs(list) do both[#both + 1] = a end
+		end
+		for _, approach in ipairs(both) do
 			eq((approach.x - postern.door_cells[1].x) * case.direction.x
 				+ (approach.z - postern.door_cells[1].z) * case.direction.z, 2,
 				"postern outside approach starts beyond its outer face")
@@ -188,7 +201,7 @@ do
 		local paved = walls.inspect({cells = {}, openings = postern.outside_approach}, 12,
 			{get = function(_, y) return y <= 12 and "mcl_core:stone" or "air" end},
 			function(name) return {walkable = name == "mcl_core:stone"} end, function() return false end)
-		eq(#paved, 8, "postern paves four outside nodes on each of two road columns")
+		eq(#paved, 16, "postern paves four outside nodes on each of four road columns")
 	end
 	eq(#walls.postern_candidates({openings = gate_openings(postern_cases[1], 4, "principal")}, 12, postern_entry),
 		0, "principal crossings stay reserved for gatehouses")

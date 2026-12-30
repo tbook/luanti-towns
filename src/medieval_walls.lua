@@ -420,7 +420,7 @@ function M.postern_candidates(wall, ground, entry)
 				street_rect = group.street_rect, wall_plane = d.x ~= 0 and {x = plane} or {z = plane},
 				openings = {unique[run[1]], unique[run[2]], unique[run[3]], unique[run[4]]},
 				passage = {first = 1, last = 2, width = 2},
-				road_width_inside = 4, road_width_gate = 2, road_width_outside = 2,
+				road_width_inside = 4, road_width_gate = 2, road_width_outside = 4,
 				ground_offset = entry.ground_offset or 0,
 			}
 			candidate.bounds = {min = candidate.min, max = candidate.max}
@@ -429,15 +429,23 @@ function M.postern_candidates(wall, ground, entry)
 				local rx, rz = rotate(local_door[1], local_door[2], rotation)
 				candidate.door_cells[#candidate.door_cells + 1] = {x = pos.x + rx, z = pos.z + rz}
 			end
-			candidate.outside_approach = {}
-			-- The asset extends one node past the wall plane on each side. Extend
-			-- the two door columns four more nodes outside the town.
-			for _, door in ipairs(candidate.door_cells) do
-				candidate.outside_approach[#candidate.outside_approach + 1] = {
-					x = door.x + d.x * 2, z = door.z + d.z * 2,
-					direction = d, material = group.material, pave_surface = true,
-				}
+			-- The asset extends one node past the wall plane on each side. The
+			-- stub outside starts two nodes beyond the door: four columns wide,
+			-- centred on the door pair (#494). `narrow_approach` is the door's own
+			-- two columns, the fallback when four do not fit.
+			candidate.outside_approach, candidate.narrow_approach = {}, {}
+			local function add(list, x, z)
+				list[#list + 1] = {x = x + d.x * 2, z = z + d.z * 2,
+					direction = d, material = group.material, pave_surface = true}
 			end
+			for _, door in ipairs(candidate.door_cells) do add(candidate.narrow_approach, door.x, door.z) end
+			local a, b = candidate.door_cells[1], candidate.door_cells[2]
+			local sx, sz = b.x - a.x, b.z - a.z
+			if sx < 0 or sz < 0 then a, b, sx, sz = b, a, -sx, -sz end
+			add(candidate.outside_approach, a.x - sx, a.z - sz)
+			add(candidate.outside_approach, a.x, a.z)
+			add(candidate.outside_approach, b.x, b.z)
+			add(candidate.outside_approach, b.x + sx, b.z + sz)
 			candidates[#candidates + 1] = candidate
 		end
 		for _, transverse in ipairs(values) do

@@ -658,6 +658,18 @@ do
 	eq(too_wide, 0, "no recorded Roman exit is wider than four columns")
 	eq(gate_exits, 4, "all four main gates are recorded as four-wide exits")
 	eq(placed_ids.roman_wall_postern, 9, "all nine posterns are placed")
+	-- Every postern's stub is four wide and published as such (#494); the main
+	-- gates stay as they were.
+	local postern_exits, odd_exits = 0, 0
+	for _, c in ipairs(roman_result.exit_candidates or {}) do
+		if c.source == "wall_postern" then postern_exits = postern_exits + 1 end
+		if #c.columns ~= 2 and #c.columns ~= 4 then odd_exits = odd_exits + 1 end
+	end
+	eq(postern_exits, 9, "all nine posterns are published exits")
+	eq(odd_exits, 0, "no recorded exit has an odd width")
+	for _, c in ipairs(roman_result.exit_candidates or {}) do
+		if c.source == "wall_postern" then eq(#c.columns, 4, "a postern exit is four columns wide") end
+	end
 	eq(placed_ids.roman_wall_corner, 4, "all four corner towers are placed")
 	eq(summary.wall.placed > 0, true, "Roman wall nodes are counted")
 	eq(#summary.wall.features, #list, "the report counts the placed features")
@@ -675,6 +687,86 @@ do
 		eq(covered(p[1], p[2]), true, ("apron band node (%d,%d) is reserved from outskirts"):format(p[1], p[2]))
 	end
 	eq(covered(b.x1 - margin, 0) and covered(b.x1 - margin, 20), false, "nodes inside the margin are not duplicated into the bands")
+
+	-- A postern whose four-wide stub does not fit or cannot be published (#494).
+	-- `rows` lists the distances from the stub's first node where a solid block
+	-- stands at ground+1; `columns` picks which columns it blocks: "outer" (the
+	-- two wide-only columns) or "all" (the door's columns too). Rows 0..3 are the
+	-- ramp, rows 4..7 the apron landing Roads needs.
+	do
+		local saved_roads = towns.town_roads
+		towns.town_roads = dofile("src/town_roads.lua")
+		defs["mcl_core:stonebrick"] = defs["mcl_core:stonebrick"] or {walkable = true}
+		local saved_env = towns.builder.core_env
+		local function scenario(rows, columns)
+			local blocked = {}
+			for _, f in ipairs(roman_result.wall_features) do
+				if f.narrow_approach then
+					-- The wide columns, rebuilt from the narrow ones.
+					local d = f.narrow_approach[1].direction
+					local across = d.x ~= 0 and "z" or "x"
+					local lo, hi = math.huge, -math.huge
+					for _, a in ipairs(f.narrow_approach) do lo, hi = math.min(lo, a[across]), math.max(hi, a[across]) end
+					local ts = columns == "all" and {lo - 1, lo, hi, hi + 1} or {lo - 1, hi + 1}
+					for _, t in ipairs(ts) do
+						local a = {x = f.narrow_approach[1].x, z = f.narrow_approach[1].z}
+						a[across] = t
+						for _, n in ipairs(rows) do blocked[(a.x + d.x * n) .. ":" .. (a.z + d.z * n)] = true end
+					end
+				end
+			end
+			towns.builder.core_env = function(...)
+				local env = saved_env(...)
+				env.open_region = function() return {get = function(x, y, z)
+					if blocked[x .. ":" .. z] and y == 11 then return "mcl_core:stonebrick" end
+					return y <= 10 and "mcl_core:stone" or "air"
+				end, set = function() end, commit = function() end} end
+				return env
+			end
+			placed_ids = {}
+			local r = {plan = roman_plan, ground_y = 10, build_bounds = result.build_bounds,
+				build_volume = result.build_volume, player_pos = result.player_pos}
+			local summary_out, message_out
+			towns.populated.build(r, function(s, m) summary_out, message_out = s, m end)
+			eq(summary_out ~= nil, true, "a Roman town with obstructed postern stubs builds: " .. tostring(message_out))
+			eq(placed_ids.roman_wall_postern, 9, "no postern is lost to its stub")
+			local posterns, exits, widths, omitted = 0, 0, {}, 0
+			for _, f in ipairs(r.wall_features) do
+				if f.narrow_approach then posterns = posterns + 1; widths[#widths + 1] = #f.outside_approach end
+			end
+			eq(posterns, 9, "all nine posterns were checked")
+			local cols = {}
+			for _, c in ipairs(r.exit_candidates or {}) do
+				if c.source == "wall_postern" then exits = exits + 1; cols[#cols + 1] = #c.columns end
+			end
+			for _, o in ipairs(r.exit_omissions or {}) do
+				if o.reason:find("not published", 1, true) then omitted = omitted + 1 end
+			end
+			return widths, exits, cols, omitted
+		end
+		local function all(list, n) for _, v in ipairs(list) do if v ~= n then return false end end return true end
+
+		-- Blocked in the ramp rows, outer columns only: the door's two columns are built and published.
+		local widths, exits, cols = scenario({0, 1, 2}, "outer")
+		eq(all(widths, 2), true, "a blocked postern falls back to its door's two columns")
+		eq(exits, 9, "every fallback postern is still a published exit")
+		eq(all(cols, 2), true, "the fallback stub is published two wide")
+
+		-- The wide stub builds but its landing is blocked in an outer column only:
+		-- it cannot be published, so the door's two columns replace it.
+		widths, exits, cols = scenario({5}, "outer")
+		eq(all(widths, 2), true, "an unpublishable wide stub gives way to the door's two columns")
+		eq(exits, 9, "the narrow stub is published")
+		eq(all(cols, 2), true, "the replacement exit is two wide")
+
+		-- Both landings blocked: the wide stub stays, built but not an exit, and the reason is recorded.
+		local omitted
+		widths, exits, cols, omitted = scenario({5}, "all")
+		eq(all(widths, 4), true, "when neither stub can be published the wide stub stays")
+		eq(exits, 0, "no unpublishable postern stub is an exit")
+		eq(omitted >= 9, true, "the unpublished stubs reach the exit omissions")
+		towns.builder.core_env, towns.town_roads = saved_env, saved_roads
+	end
 
 	-- Water outside every Roman gate and postern (#572): all are placed, each dock
 	-- starts directly beyond its footprint on the passage columns, none is an exit.
