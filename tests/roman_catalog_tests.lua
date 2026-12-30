@@ -78,7 +78,7 @@ for id, f in pairs(fixtures) do
 	end
 end
 eq(table.concat(catalog.ids_for_role("landmark"), ","),
-	"amphitheater,arch,basilica,bath,domus,hippodrome,insula,roman_odeon,roman_palace,roman_publican_office,small_domus,temple,temple_of_jupiter,temple_of_vesta,theatre,vespasianum", "fixed Roman templates")
+	"amphitheater,arch,basilica,bath,domus,hippodrome,insula,roman_flesh_market,roman_odeon,roman_palace,roman_publican_office,small_domus,temple,temple_of_jupiter,temple_of_vesta,theatre,vespasianum", "fixed Roman templates")
 local small = catalog.get("small_domus")
 eq(small.role, "landmark", "small domus is a fixed landmark")
 eq(small.size.x, 21, "small domus width")
@@ -100,6 +100,23 @@ do
 	eq(office.size.x == 12 and office.size.y == 9 and office.size.z == 8, true, "publican's office size")
 	eq(office.entrance.x == 6 and office.entrance.y == 2 and office.entrance.z == 1, true, "publican's office entrance")
 	eq(cache["./" .. office.path].at(6, 2, 1):find("_door_b_", 1, true) ~= nil, true, "publican's office front door")
+end
+-- The flesh market: a landmark whose door faces +X (entrance_facing, rotation 0).
+do
+	local market = catalog.get("roman_flesh_market")
+	eq(market.role, "landmark", "flesh market is a fixed landmark")
+	eq(market.size.x == 23 and market.size.y == 11 and market.size.z == 22, true, "flesh market size")
+	eq(market.ground_offset, 2, "flesh market foundation depth")
+	eq(market.entrance.x == 22 and market.entrance.y == 4 and market.entrance.z == 5, true, "flesh market entrance")
+	eq(market.entrance.facing, "+X", "flesh market door faces +X")
+	eq(cache["./" .. market.path].at(22, 4, 5):find("_door_b_", 1, true) ~= nil, true, "flesh market front door")
+	-- The door's outward front turns with the rotation: +x at 0, then clockwise.
+	local want = {[0] = {1, 0}, [90] = {0, -1}, [180] = {-1, 0}, [270] = {0, 1}}
+	for _, rotation in ipairs(geometry.ROTATIONS) do
+		local placed = geometry.place(market, {x = 0, y = 0, z = 0}, rotation)
+		eq(placed.front.x == want[rotation][1] and placed.front.z == want[rotation][2], true,
+			"flesh market front at rotation " .. rotation)
+	end
 end
 eq(catalog.entries.villa, nil, "villa remains outside the urban catalog")
 eq(catalog.entries.aqueduct, nil, "aqueduct remains import only")

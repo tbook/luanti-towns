@@ -111,7 +111,7 @@ for _, seed in ipairs(SEEDS) do
 	local tag = "seed " .. seed
 	eq(planner.validate(plan), true, tag .. " validates")
 	eq(monuments(plan), monuments(base), tag .. " keeps the fixed civic geometry")
-	eq(#plan.site_order, 23, tag .. " retains exactly the fixed monuments")
+	eq(#plan.site_order, 24, tag .. " retains exactly the fixed monuments")
 
 	-- Only allowed roles anywhere in the automatic content.
 	local roles = {}
@@ -177,7 +177,7 @@ eq(monuments(by_seed[1]), monuments(by_seed[2]), "seeds 1 and 2 share civic geom
 -- and the outer west, south-west and east blocks) each receive ordinary
 -- buildings. Counts are per district, so a total cannot hide an empty one.
 local NEW_DISTRICTS = {"outer_north_east", "outer_north_west", "ring_south_inner_east",
-	"ring_north_inner_west", "ring_west_inner_north", "ring_east_inner_north",
+	"ring_north_inner_west", "ring_east_inner_north",
 	"ring_south_outer_east", "ring_south_outer_inner_east", "west_outer_west",
 	"south_west_outer", "east_amph_north", "east_outer_east", "southeast_edge", "palace_east_edge"}
 local function per_district(plan)

@@ -96,6 +96,15 @@ south, side -x, at 0, rotation 180, x -15..-4, z -23..-16, entrance (-10, -17),
 approach (-10, -15) on the forum; it meets the bath (z -24) with no gap. The
 sections below that list `east_forum_north` are the earlier layout.
 
+**Amendment, 2026-12-30: flesh market on the forum's west edge.** The owner's
+flesh market (`roman_flesh_market`, 23 x 11 x 22, main door on +X facing the forum,
+captured in TownsWorkshop at (30, 6, 500)) is a fixed landmark: arm west, side +z,
+at 0, rotation 0, `faces = "forum"`, x -38..-16, z 3..24, entrance (-16, 8), approach
+(-15, 8) on the forum. It is flush with the forum edge, decumanus_west (z 2) and
+ring_west (x -39). It replaces blocks `west_forum_north` (x -38..-16, z 3..11) and
+`ring_west_inner_north` (x -38..-30, z 12..23), which are removed; the forum now has
+no block frontage. `ring_north_inner_west` (z 25..33) is unchanged.
+
 Files in `docs/roman_expansion_221/`:
 
 - `proposed_roman_civic_plan.lua.txt`: the complete proposed

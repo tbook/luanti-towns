@@ -30,6 +30,8 @@ local ground_samples = {
  -- Odeon and publican's office (#526) sit flat on the ground row; the odeon's corner is cobble since its workshop repave.
  roman_odeon = {{x=0,y=0,z=0},'mcl_core:cobble'},
  roman_publican_office = {{x=0,y=0,z=0},'mcl_core:grass_path'},
+ -- Flesh market (ground row Y=2 in its template, ground_offset 2): the paved SW corner.
+ roman_flesh_market = {{x=0,y=2,z=0},'mcl_core:stone_smooth'},
 }
 
 local function run()
