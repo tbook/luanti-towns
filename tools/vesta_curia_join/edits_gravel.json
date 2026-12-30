@@ -1,0 +1,211 @@
+[
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   23,
+   -78
+  ],
+  "ws": [
+   139,
+   8,
+   500
+  ],
+  "before": "mcl_core:dirt_with_grass",
+  "before_p2": 0,
+  "name": "mcl_core:gravel",
+  "town_p2": 0,
+  "ws_p2": 0,
+  "meta": null
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   23,
+   -79
+  ],
+  "ws": [
+   139,
+   8,
+   501
+  ],
+  "before": "mcl_core:dirt_with_grass",
+  "before_p2": 0,
+  "name": "mcl_core:gravel",
+  "town_p2": 0,
+  "ws_p2": 0,
+  "meta": null
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   23,
+   -80
+  ],
+  "ws": [
+   139,
+   8,
+   502
+  ],
+  "before": "mcl_core:dirt_with_grass",
+  "before_p2": 0,
+  "name": "mcl_core:gravel",
+  "town_p2": 0,
+  "ws_p2": 0,
+  "meta": null
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   23,
+   -81
+  ],
+  "ws": [
+   139,
+   8,
+   503
+  ],
+  "before": "mcl_core:dirt_with_grass",
+  "before_p2": 0,
+  "name": "mcl_core:gravel",
+  "town_p2": 0,
+  "ws_p2": 0,
+  "meta": null
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   23,
+   -82
+  ],
+  "ws": [
+   139,
+   8,
+   504
+  ],
+  "before": "mcl_core:dirt_with_grass",
+  "before_p2": 0,
+  "name": "mcl_core:gravel",
+  "town_p2": 0,
+  "ws_p2": 0,
+  "meta": null
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   23,
+   -83
+  ],
+  "ws": [
+   139,
+   8,
+   505
+  ],
+  "before": "mcl_core:dirt_with_grass",
+  "before_p2": 0,
+  "name": "mcl_core:gravel",
+  "town_p2": 0,
+  "ws_p2": 0,
+  "meta": null
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   23,
+   -84
+  ],
+  "ws": [
+   139,
+   8,
+   506
+  ],
+  "before": "mcl_core:dirt_with_grass",
+  "before_p2": 0,
+  "name": "mcl_core:gravel",
+  "town_p2": 0,
+  "ws_p2": 0,
+  "meta": null
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   23,
+   -85
+  ],
+  "ws": [
+   139,
+   8,
+   507
+  ],
+  "before": "mcl_core:dirt_with_grass",
+  "before_p2": 0,
+  "name": "mcl_core:gravel",
+  "town_p2": 0,
+  "ws_p2": 0,
+  "meta": null
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   23,
+   -86
+  ],
+  "ws": [
+   139,
+   8,
+   508
+  ],
+  "before": "mcl_core:dirt_with_grass",
+  "before_p2": 0,
+  "name": "mcl_core:gravel",
+  "town_p2": 0,
+  "ws_p2": 0,
+  "meta": null
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   23,
+   -87
+  ],
+  "ws": [
+   139,
+   8,
+   509
+  ],
+  "before": "mcl_core:dirt_with_grass",
+  "before_p2": 0,
+  "name": "mcl_core:gravel",
+  "town_p2": 0,
+  "ws_p2": 0,
+  "meta": null
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   23,
+   -88
+  ],
+  "ws": [
+   139,
+   8,
+   510
+  ],
+  "before": "mcl_core:dirt_with_grass",
+  "before_p2": 0,
+  "name": "mcl_core:gravel",
+  "town_p2": 0,
+  "ws_p2": 0,
+  "meta": null
+ }
+]

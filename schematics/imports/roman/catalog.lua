@@ -53,8 +53,8 @@ local entries = {
 		entrance_kind = "door", ground_offset = 1,
 	},
 	temple_of_vesta = {
-		size = {x = 11, y = 11, z = 11},
-		entrance = {x = 5, y = 2, z = 3},
+		size = {x = 12, y = 11, z = 11},
+		entrance = {x = 6, y = 2, z = 3},
 		entrance_kind = "opening", ground_offset = 0,
 	},
 	hippodrome = {

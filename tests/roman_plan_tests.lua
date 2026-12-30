@@ -910,7 +910,7 @@ do
 		{"insula_north_east", 3, 39, 37, 65}, {"insula_north_west", -38, 39, -4, 65},
 		{"insula_south", 3, -74, 37, -48},
 		{"jupiter_forecourt", -10, 72, 9, 79}, {"temple_of_jupiter", -10, 80, 9, 106},
-		{"temple_of_vesta", 3, -26, 13, -16}, {"hippodrome", -88, 41, -52, 65},
+		{"temple_of_vesta", 3, -26, 14, -16}, {"hippodrome", -88, 41, -52, 65},
 		-- #527: the odeon on the forum's east edge and the publican's office on its south edge.
 		{"odeon", 15, 3, 25, 23}, {"publican_office", -15, -23, -4, -16},
 		-- The flesh market on the forum's west edge (replaces west_forum_north and ring_west_inner_north).
@@ -1053,7 +1053,7 @@ for _, c in ipairs({{0, 0}, {777, -333}, {-4200, 3100}}) do
 	eq(v.arm, "south", "Vesta is on the south arm" .. at)
 	eq(v.rotation, 180, "Vesta rotation 180" .. at)
 	eq(v.facing.x == 0 and v.facing.z == 1, true, "Vesta faces the forum (+z)" .. at)
-	pin(v.rect, 3, -26, 13, -16, "Vesta footprint")
+	pin(v.rect, 3, -26, 14, -16, "Vesta footprint")
 
 	-- Footprint outside forum pavement and every other square.
 	eq(overlap(v.rect, f), false, "Vesta footprint is outside the forum" .. at)
@@ -1064,7 +1064,7 @@ for _, c in ipairs({{0, 0}, {777, -333}, {-4200, 3100}}) do
 		end
 	end
 
-	-- Entrance and approach: the cella opening (5,2,3) rotated to (8,-19); the
+	-- Entrance and approach: the cella opening (6,2,3) rotated to (8,-19); the
 	-- approach is the forum node it faces, and the route between them is inside
 	-- the footprint.
 	local e, a = v.entrance, v.approach.pos
@@ -1095,9 +1095,10 @@ for _, c in ipairs({{0, 0}, {777, -333}, {-4200, 3100}}) do
 	eq(v.rect.x1 == cardo.rect.x2 + 1, true, "Vesta stands beside the cardo" .. at)
 	eq(overlap(cardo.rect, v.rect), false, "cardo_south is clear of Vesta" .. at)
 
-	-- The strip east of Vesta to the basilica keeps one node free (x 14).
+	-- Vesta's joining column (x 14) fills what was a one-node strip: it meets the
+	-- basilica's west wall with no gap (the Vesta/curia join).
 	local basilica = p.sites.basilica
-	eq(basilica.rect.x1 - v.rect.x2 - 1 == 1, true, "one-node strip between Vesta and the basilica" .. at)
+	eq(basilica.rect.x1 - v.rect.x2 - 1 == 0, true, "Vesta meets the basilica with no gap" .. at)
 
 	-- Northern vista: the corridor from the forum to Jupiter's forecourt holds
 	-- no site or block except Jupiter and its forecourt.
@@ -1304,7 +1305,8 @@ end
 -- Walled variant (issue #546) ------------------------------------------
 do
 	-- Unwalled plans are exactly what they were before walls existed: a digest of
-	-- the full serialised plan (sorted keys). Re-pinned for the #558 layout; the
+	-- the full serialised plan (sorted keys). Re-pinned for the #558 layout, and again for the
+	-- Vesta/curia join (only temple_of_vesta's rect.x2 and size.x changed, 13->14 and 11->12); the
 	-- walled variant must not change the unwalled plan.
 	local function ser(v, out)
 		if type(v) ~= "table" then out[#out + 1] = tostring(v) return end
@@ -1325,9 +1327,9 @@ do
 		return h1, h2
 	end
 	local want = {
-		{0, 0, 1, 65157, 1990847652, 3063224811},
-		{100, -50, 7, 66201, 3039610870, 3645884045},
-		{-3000, 777, 42, 70238, 4254580419, 340927629},
+		{0, 0, 1, 65157, 941567755, 538915616},
+		{100, -50, 7, 66201, 243903934, 3786685447},
+		{-3000, 777, 42, 70238, 373847317, 687590914},
 	}
 	for _, w in ipairs(want) do
 		local out = {}

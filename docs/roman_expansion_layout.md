@@ -1,5 +1,12 @@
 # Roman expansion layout (issue #221)
 
+Current layout update (Vesta/curia join): `temple_of_vesta` is 12 x 11 x 11 (the owner
+added a joining column on its east side, at workshop x = 139), so its landmark rect is
+x 3..14, z -26..-16 and the one-node strip (x 14) that used to separate it from the
+basilica (x 15..37) is gone. Placement, rotation, entrance (8,-19) and approach (8,-15)
+are unchanged; the cella entrance is now (6,2,3) in the schematic. The curia's west wall
+has a door facing Vesta, and Vesta's east colonnade and cella wall are opened to meet it.
+
 Current layout update (#558): the cleared ground round the town is trimmed.
 `main_rect` is x -91..81, z -87..79 (173 x 167) and total bounds are
 x -91..81, z -153..110; the bath and palace do not move. ring_north spans
@@ -346,7 +353,7 @@ All sites. Unchanged rows are listed so the table is complete; "new" and
 | temple_of_jupiter | temple_of_jupiter | terminal landmark, north arm | 0 | x -10..9, z 80..106 (20 x 27) | (-1,79) on forecourt | new (#351), replaces arch_north |
 | arch_south / arch_east / arch_west | arch | arm arch | 180 / 90 / 270 | x -6..5, z -82..-75 / x 74..81, z -6..5 / x -82..-75, z -6..5 | (0,-74) / (73,0) / (-74,-1) | unchanged |
 | temple_east, temple_west | temple | arm north, +x / -x, at 0, faces forum | 270 | x 3..14 / -15..-4, z 15..32 | (9,14) / (-9,14) | unchanged |
-| temple_of_vesta | temple_of_vesta | existing arm landmark: arm south, side +x, at 0, faces forum | 180 | x 3..13, z -26..-16 (11 x 11) | (8,-15) on forum | new (#352) |
+| temple_of_vesta | temple_of_vesta | existing arm landmark: arm south, side +x, at 0, faces forum | 180 | x 3..14, z -26..-16 (12 x 11) | (8,-15) on forum | new (#352) |
 | hippodrome | hippodrome | existing ring landmark: ring north_outer, side inner, at -87 (was -91 before #365) | 180 | x -87..-51, z 41..65 (37 x 25) | (-69,66) on ring_north_outer | new (#353); moved 4 east (#365) |
 | amphitheater | amphitheater | arm east +z at 28 | 0 | x 43..71, z 3..31 | (58,2) | moved one node west (toward the forum), flush with ring_east (#518) |
 | insula_north_east / _north_west / _south | insula | ring north outer at 3 / -38; ring south outer at 3 | 0 / 0 / 180 | x 3..37 / -38..-4, z 39..65; x 3..37, z -74..-48 | (20,38) / (-21,38) / (20,-47) | unchanged |
@@ -367,12 +374,12 @@ and over the seed sweep.
 
 | | Jupiter | Vesta | hippodrome |
 | --- | --- | --- | --- |
-| catalog size (x, y, z) | 20 x 15 x 27 | 11 x 11 x 11 | 37 x 22 x 25 |
+| catalog size (x, y, z) | 20 x 15 x 27 | 12 x 11 x 11 | 37 x 22 x 25 |
 | ground_offset (file y of the site-ground row) | 1 (clay row; podium at y 2) | 0 (orange clay row) | 7 (grass/stone row; 7 buried rows below) |
-| main entrance, file-local (x, y, z), facing | (9, 3, 8), -Z: the cella's south double door (spruce, x 9..10) | (5, 2, 3), -Z: the one-node gap in the cella wall at file z 3 (the -Z side, which the import notes call the north wall), the only opening into the cella | (18, 8, 3), -Z: the central gap of the arcade on the long file -Z side (north-facing once rotated), behind the projecting portico (catalog correction, section 6) |
+| main entrance, file-local (x, y, z), facing | (9, 3, 8), -Z: the cella's south double door (spruce, x 9..10) | (6, 2, 3), -Z: the one-node gap in the cella wall at file z 3 (the -Z side, which the import notes call the north wall); a second opening faces the curia door | (18, 8, 3), -Z: the central gap of the arcade on the long file -Z side (north-facing once rotated), behind the projecting portico (catalog correction, section 6) |
 | entrance kind | door | opening | opening |
 | rotation | 0 (front -z, toward the forum) | 180 (front +z, toward the forum) | 180 (front +z, toward ring_north_outer) |
-| rotated footprint | x -10..9, z 80..106 | x 3..13, z -26..-16 | x -87..-51, z 41..65 (pre-#365: x -91..-55) |
+| rotated footprint | x -10..9, z 80..106 | x 3..14, z -26..-16 | x -87..-51, z 41..65 (pre-#365: x -91..-55) |
 | rotated entrance (plan) | (-1, 88); door spans x -1..0, centred on the cardo axis | (8, -19) | (-69, 62) (pre-#365: (-73, 62)) |
 | recess (entrance to box edge) | 8 nodes (front colonnade) | 3 nodes (step ring + colonnade) | 3 nodes (portico) |
 | first approach node outside footprint | (-1, 79), forecourt | (8, -15), forum | (-69, 66), ring_north_outer |
@@ -399,8 +406,9 @@ obstructs them):
   world (-1,98)) opens onto the rear porch and the compound's northern apron
   z 107..110. The outer_north blocks touch Jupiter only along row z 80.
 - Vesta: the step ring runs all round. West side faces the cardo pavement
-  (x 2); east side keeps a one-node strip (x 14) to the basilica's west
-  colonnade; south side abuts block south_east_inner (z -27). Vesta has no
+  (x 2); east side meets the curia's west wall (basilica x 15) directly: the
+  one-node strip (x 14) was folded into Vesta's footprint (12 x 11), with a
+  path from Vesta's east side to a door in the curia wall; south side abuts block south_east_inner (z -27). Vesta has no
   other opening, so nothing is enclosed.
 - Hippodrome (world x values since #365, when the footprint moved from
   x -91..-55 to x -87..-51; the pre-#365 value is in brackets): the two
@@ -506,11 +514,12 @@ z -15..14):
 
 Chosen: south edge, east of the cardo. Arm landmark `arm = "south", side =
 "+x", at = 0, rotation = 180, faces = "forum"`, exactly the temples'
-mechanism, so #352 needs no schema extension. Box x 3..13, z -26..-16,
+mechanism, so #352 needs no schema extension. Box x 3..13 as first built
+(x 3..14 since the Vesta/curia join, below), z -26..-16,
 flush with the cardo (west) and the forum edge (north); its entrance
 (8,-19) opens north onto the forum at (8,-15). The fountain (x -3..1,
-z -3..1), the cardo mouth (x -3..2), the basilica (x 15..37, one-node gap)
-and the north vista (cardo_north to Jupiter) are untouched; the round temple
+z -3..1), the cardo mouth (x -3..2), the basilica (x 15..37, no gap since
+the join) and the north vista (cardo_north to Jupiter) are untouched; the round temple
 answers the two temples on the opposite edge.
 
 Recorded frontage change: block south_east_inner shrinks from x 3..11,

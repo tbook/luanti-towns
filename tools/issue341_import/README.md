@@ -23,7 +23,7 @@ and refuses to run if the workshop map changed since staging. `survey.py`
 lists non-natural columns in a workshop area; it was used to pick the free
 area x 80..260, z 480..600 (all natural flat terrain).
 
-Origins (file Y=0 row): Jupiter (100,7,500), Vesta (140,8,500), Hippodrome
+Origins (file Y=0 row): Jupiter (100,7,500), Vesta (140,8,500; its capture box now starts at x=139 for the Vesta/curia join), Hippodrome
 (170,1,500), so each building's ground datum row lands on Y=8 (offsets 1, 0, 7).
 Export with `python3 tools/issue139_import/export_roman.py --only temple_of_jupiter
 temple_of_vesta hippodrome`.

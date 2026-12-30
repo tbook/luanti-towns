@@ -1,0 +1,696 @@
+[
+ {
+  "owner": "vesta",
+  "town": [
+   -66,
+   24,
+   -82
+  ],
+  "ws": [
+   141,
+   9,
+   504
+  ],
+  "before": "mcl_stairs:slab_quartzblock",
+  "before_p2": 0,
+  "name": "mcl_nether:quartz_block",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -65,
+   24,
+   -83
+  ],
+  "ws": [
+   140,
+   9,
+   505
+  ],
+  "before": "mcl_stairs:slab_quartzblock",
+  "before_p2": 0,
+  "name": "mcl_nether:quartz_block",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -66,
+   24,
+   -84
+  ],
+  "ws": [
+   141,
+   9,
+   506
+  ],
+  "before": "mcl_stairs:slab_quartzblock",
+  "before_p2": 0,
+  "name": "mcl_nether:quartz_block",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -68,
+   25,
+   -82
+  ],
+  "ws": [
+   143,
+   10,
+   504
+  ],
+  "before": "mcl_nether:quartz_smooth",
+  "before_p2": 0,
+  "name": "mcl_nether:quartz_pillar",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -66,
+   25,
+   -83
+  ],
+  "ws": [
+   141,
+   10,
+   505
+  ],
+  "before": "mcl_nether:quartz_pillar",
+  "before_p2": 0,
+  "name": "air",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -68,
+   25,
+   -83
+  ],
+  "ws": [
+   143,
+   10,
+   505
+  ],
+  "before": "mcl_nether:quartz_smooth",
+  "before_p2": 0,
+  "name": "air",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -68,
+   25,
+   -84
+  ],
+  "ws": [
+   143,
+   10,
+   506
+  ],
+  "before": "mcl_nether:quartz_smooth",
+  "before_p2": 0,
+  "name": "mcl_nether:quartz_pillar",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -68,
+   26,
+   -82
+  ],
+  "ws": [
+   143,
+   11,
+   504
+  ],
+  "before": "mcl_nether:quartz_smooth",
+  "before_p2": 0,
+  "name": "mcl_nether:quartz_pillar",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -66,
+   26,
+   -83
+  ],
+  "ws": [
+   141,
+   11,
+   505
+  ],
+  "before": "mcl_nether:quartz_pillar",
+  "before_p2": 0,
+  "name": "air",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -68,
+   26,
+   -83
+  ],
+  "ws": [
+   143,
+   11,
+   505
+  ],
+  "before": "mcl_nether:quartz_smooth",
+  "before_p2": 0,
+  "name": "air",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -68,
+   26,
+   -84
+  ],
+  "ws": [
+   143,
+   11,
+   506
+  ],
+  "before": "mcl_nether:quartz_smooth",
+  "before_p2": 0,
+  "name": "mcl_nether:quartz_pillar",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -68,
+   27,
+   -82
+  ],
+  "ws": [
+   143,
+   12,
+   504
+  ],
+  "before": "mcl_nether:quartz_smooth",
+  "before_p2": 0,
+  "name": "mcl_nether:quartz_pillar",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -66,
+   27,
+   -83
+  ],
+  "ws": [
+   141,
+   12,
+   505
+  ],
+  "before": "mcl_nether:quartz_pillar",
+  "before_p2": 0,
+  "name": "air",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -68,
+   27,
+   -83
+  ],
+  "ws": [
+   143,
+   12,
+   505
+  ],
+  "before": "mcl_nether:quartz_smooth",
+  "before_p2": 0,
+  "name": "air",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -68,
+   27,
+   -84
+  ],
+  "ws": [
+   143,
+   12,
+   506
+  ],
+  "before": "mcl_nether:quartz_smooth",
+  "before_p2": 0,
+  "name": "mcl_nether:quartz_pillar",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -68,
+   28,
+   -82
+  ],
+  "ws": [
+   143,
+   13,
+   504
+  ],
+  "before": "mcl_nether:quartz_smooth",
+  "before_p2": 0,
+  "name": "mcl_nether:quartz_chiseled",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -66,
+   28,
+   -83
+  ],
+  "ws": [
+   141,
+   13,
+   505
+  ],
+  "before": "mcl_nether:quartz_pillar",
+  "before_p2": 0,
+  "name": "air",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -68,
+   28,
+   -83
+  ],
+  "ws": [
+   143,
+   13,
+   505
+  ],
+  "before": "mcl_nether:quartz_smooth",
+  "before_p2": 0,
+  "name": "mcl_nether:quartz_pillar",
+  "town_p2": 6,
+  "meta": null,
+  "ws_p2": 8
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -68,
+   28,
+   -84
+  ],
+  "ws": [
+   143,
+   13,
+   506
+  ],
+  "before": "mcl_nether:quartz_smooth",
+  "before_p2": 0,
+  "name": "mcl_nether:quartz_chiseled",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -66,
+   29,
+   -83
+  ],
+  "ws": [
+   141,
+   14,
+   505
+  ],
+  "before": "mcl_nether:quartz_pillar",
+  "before_p2": 0,
+  "name": "air",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -66,
+   30,
+   -83
+  ],
+  "ws": [
+   141,
+   15,
+   505
+  ],
+  "before": "mcl_nether:quartz_chiseled",
+  "before_p2": 0,
+  "name": "air",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   24,
+   -84
+  ],
+  "ws": [
+   139,
+   9,
+   506
+  ],
+  "before": "air",
+  "before_p2": 0,
+  "name": "mcl_stairs:slab_quartzblock",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   24,
+   -83
+  ],
+  "ws": [
+   139,
+   9,
+   505
+  ],
+  "before": "air",
+  "before_p2": 0,
+  "name": "mcl_nether:quartz_block",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "vesta",
+  "town": [
+   -64,
+   24,
+   -82
+  ],
+  "ws": [
+   139,
+   9,
+   504
+  ],
+  "before": "air",
+  "before_p2": 0,
+  "name": "mcl_stairs:slab_quartzblock",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "basilica",
+  "town": [
+   -63,
+   24,
+   -84
+  ],
+  "ws": [
+   65,
+   9,
+   509
+  ],
+  "before": "mcl_colorblocks:hardened_clay",
+  "before_p2": 0,
+  "name": "mcl_core:diorite_smooth",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "basilica",
+  "town": [
+   -63,
+   24,
+   -83
+  ],
+  "ws": [
+   65,
+   9,
+   510
+  ],
+  "before": "mcl_colorblocks:hardened_clay",
+  "before_p2": 0,
+  "name": "mcl_core:diorite_smooth",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "basilica",
+  "town": [
+   -63,
+   24,
+   -82
+  ],
+  "ws": [
+   65,
+   9,
+   511
+  ],
+  "before": "mcl_colorblocks:hardened_clay",
+  "before_p2": 0,
+  "name": "mcl_core:diorite_smooth",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "basilica",
+  "town": [
+   -63,
+   25,
+   -84
+  ],
+  "ws": [
+   65,
+   10,
+   509
+  ],
+  "before": "mcl_colorblocks:hardened_clay",
+  "before_p2": 0,
+  "name": "mcl_core:diorite_smooth",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "basilica",
+  "town": [
+   -63,
+   25,
+   -83
+  ],
+  "ws": [
+   65,
+   10,
+   510
+  ],
+  "before": "mcl_colorblocks:hardened_clay",
+  "before_p2": 0,
+  "name": "mcl_doors:dark_oak_door_b_1",
+  "town_p2": 3,
+  "meta": {
+   "fields": {
+    "is_open": "0"
+   },
+   "inventory": null
+  },
+  "ws_p2": 3
+ },
+ {
+  "owner": "basilica",
+  "town": [
+   -63,
+   25,
+   -82
+  ],
+  "ws": [
+   65,
+   10,
+   511
+  ],
+  "before": "mcl_colorblocks:hardened_clay",
+  "before_p2": 0,
+  "name": "mcl_core:diorite_smooth",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "basilica",
+  "town": [
+   -63,
+   26,
+   -84
+  ],
+  "ws": [
+   65,
+   11,
+   509
+  ],
+  "before": "mcl_colorblocks:hardened_clay",
+  "before_p2": 0,
+  "name": "mcl_core:diorite_smooth",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "basilica",
+  "town": [
+   -63,
+   26,
+   -83
+  ],
+  "ws": [
+   65,
+   11,
+   510
+  ],
+  "before": "mcl_colorblocks:hardened_clay",
+  "before_p2": 0,
+  "name": "mcl_doors:dark_oak_door_t_1",
+  "town_p2": 3,
+  "meta": {
+   "fields": {
+    "is_open": "0"
+   },
+   "inventory": null
+  },
+  "ws_p2": 3
+ },
+ {
+  "owner": "basilica",
+  "town": [
+   -63,
+   26,
+   -82
+  ],
+  "ws": [
+   65,
+   11,
+   511
+  ],
+  "before": "mcl_colorblocks:hardened_clay",
+  "before_p2": 0,
+  "name": "mcl_core:diorite_smooth",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "basilica",
+  "town": [
+   -63,
+   27,
+   -84
+  ],
+  "ws": [
+   65,
+   12,
+   509
+  ],
+  "before": "mcl_colorblocks:hardened_clay",
+  "before_p2": 0,
+  "name": "mcl_core:diorite_smooth",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "basilica",
+  "town": [
+   -63,
+   27,
+   -83
+  ],
+  "ws": [
+   65,
+   12,
+   510
+  ],
+  "before": "mcl_colorblocks:hardened_clay",
+  "before_p2": 0,
+  "name": "mcl_core:diorite_smooth",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ },
+ {
+  "owner": "basilica",
+  "town": [
+   -63,
+   27,
+   -82
+  ],
+  "ws": [
+   65,
+   12,
+   511
+  ],
+  "before": "mcl_colorblocks:hardened_clay",
+  "before_p2": 0,
+  "name": "mcl_core:diorite_smooth",
+  "town_p2": 0,
+  "meta": null,
+  "ws_p2": 0
+ }
+]
