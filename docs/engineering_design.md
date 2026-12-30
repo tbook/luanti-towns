@@ -498,8 +498,9 @@ existing ring-block format (palace_east_edge now starts at x 6, beside the cardo
 the eastern road extends to the new southern boundary. Three insulae (issue #202)
 stand flush against the inner north and south bands on their outer side.
 The imported basilica (issue #217) replaces the domus nearest the forum: it
-stands on the south side of the east arm, inside the ring, rotated so its
-recessed front door faces the decumanus, with its low edge at the forum edge.
+stands on the south side of the east arm, inside the ring, with its front door
+facing the decumanus (rotation 0). Its 23-node width runs from the forum edge to
+ring_east, so the frontage is filled. The capture now includes the attached curia.
 One public latrine (issue #218, the imported vespasianum) is a fixed landmark
 at the far end of the east arm's north frontage: `arm = "east"`, `side = "+z"`,
 `at = 15`, `rotation = 270`, so its -X opening faces the decumanus and its
