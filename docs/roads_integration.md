@@ -207,7 +207,7 @@ published** (logged as omitted, with the reason). A problem in a later row
 just ends the apron there, backing up a row at a time if stopping would leave
 a step of more than one node to the natural ground. Beside the road a blocked
 column is simply skipped. Mud (`mcl_mud:mud`) counts as natural ground in the
-apron, as it does for Roads; mangrove roots do not. Flat ground is not
+apron, as it does for Roads, and so do muddy mangrove roots (`mcl_mangrove:mangrove_mud_roots`). Plain mangrove roots (`mcl_mangrove:mangrove_roots`) are cleared like trunks, with any trunk or roots above them on a changed column; waterlogged roots stay an obstacle. The ramp itself still treats all roots as obstructions. Flat ground is not
 changed. The apron fits the access corridor below and the town's
 automatic-envelope approach bounds, which are unchanged.
 

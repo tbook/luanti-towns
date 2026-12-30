@@ -765,6 +765,61 @@ do
 		eq(touched, true, "the trunk column is changed by the test terrain")
 	end
 
+	-- Mangrove roots in the apron (#584, Roads #247). The ground drops by 3 past
+	-- the ramp, so the landing rows are filled. Plain roots standing on it are
+	-- cleared like trunks (with whatever stands above them), muddy roots are
+	-- natural ground like mud, waterlogged roots are an obstacle.
+	do
+		local ROOTS, MUD, LOGGED = "mcl_mangrove:mangrove_roots", "mcl_mangrove:mangrove_mud_roots", "mcl_mangrove:water_logged_roots"
+		local function rinfo(name)
+			if name:match("trunk") then return {walkable = true, tree = true} end
+			return info(name)
+		end
+		local function drop(overrides)
+			local region = world(function(x) return x >= 14 and -3 or 0 end, overrides)
+			local changes, omissions, length, profile, unpublished = roads.approach(cols(), 0, region, rinfo, none)
+			return {region = region, changes = changes, omissions = omissions, length = length,
+				profile = profile, unpublished = unpublished}
+		end
+		local rr = drop(function(x, y, z)
+			if x >= 14 and x <= 17 and y == -2 then return ROOTS end
+			if x == 15 and z == 20 and y >= -1 and y <= 7 then return y >= 5 and y <= 6 and ROOTS or "mcl_trees:trunk" end
+		end)
+		eq(rr.unpublished, nil, "plain roots in the landing rows do not unpublish the exit")
+		eq(#rr.omissions, 0, "plain roots in the landing rows keep the stub")
+		local ground = after(rr.region, rr.changes)
+		local e = rr.profile[rr.length].y
+		for k = 0, roads.APRON_LANDING_ROWS - 1 do
+			eq(ground(10 + rr.length + k, 20), e, "rows over plain roots are flush (row " .. k .. ")")
+		end
+		-- Nothing of the column is left hanging above the filled ground.
+		local set = {}
+		for _, c in ipairs(rr.changes) do set[c.x .. ":" .. c.y .. ":" .. c.z] = c.name end
+		for y = e + 1, 9 do
+			local name = set["15:" .. y .. ":20"] or rr.region.get(15, y, 20)
+			eq(name, "air", "no trunk or root left hanging at y " .. y)
+		end
+
+		-- Muddy roots are ground: filled over, never an obstruction.
+		rr = drop(function(x, y) if x >= 14 and y == -3 then return MUD end end)
+		eq(rr.unpublished, nil, "muddy roots are natural ground in the apron")
+		ground = after(rr.region, rr.changes)
+		for k = 0, roads.APRON_LANDING_ROWS - 1 do
+			eq(ground(10 + rr.length + k, 20), rr.profile[rr.length].y, "rows over muddy roots are flush (row " .. k .. ")")
+		end
+
+		-- Waterlogged roots are never cleared or built over.
+		rr = drop(function(x, y, z) if x == 15 and z == 20 and y == -2 then return LOGGED end end)
+		eq(type(rr.unpublished), "string", "waterlogged roots in the landing rows unpublish the exit")
+		-- The ramp itself still treats every kind of roots as an obstruction.
+		for _, name in ipairs({ROOTS, MUD, LOGGED}) do
+			local ramp = plan(function() return 0 end, function(x, y, z)
+				if x == 12 and z == 20 and y == 1 then return name end
+			end)
+			eq(#ramp.omissions, 1, name .. " in the ramp's way is still an obstruction")
+		end
+	end
+
 	-- Every published exit has the seam and landing rows flush with the ramp end.
 	for trial = 1, 150 do
 		local a, b, c = rnd(7) - 3, rnd(7) - 3, rnd(5)
