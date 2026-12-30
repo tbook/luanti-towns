@@ -991,14 +991,15 @@
         "y": 11,
         "z": 11
       },
-      "snapshot_sha256": "253d951ce39f36478682f7d87ddcb6442d6cc498903da9ddbaa550d82d434bec",
-      "source_map_sha256": "661ccc524de88a8ca52fdcbed1b97452658c4ddb42e87609ed1f617026ec1dfb",
-      "non_air_node_types": 17,
+      "snapshot_sha256": "b7a0861d8490dab99a00b641d89ce40f9db20ff46f5b0cb1da41885740ce5f58",
+      "source_map_sha256": "fe9005517bd592e188423ba482f507b897570c9f4bc22761fe9beaee87a8c117",
+      "non_air_node_types": 18,
       "metadata_nodes": 0,
       "required_nodes": [
         "mcl_colorblocks:hardened_clay",
         "mcl_colorblocks:hardened_clay_orange",
         "mcl_core:dirt_with_grass",
+        "mcl_core:gravel",
         "mcl_fire:eternal_fire",
         "mcl_nether:netherrack",
         "mcl_nether:quartz_block",

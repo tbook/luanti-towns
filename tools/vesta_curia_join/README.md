@@ -10,5 +10,6 @@ differed), then the live workshop was backed up to
 `TownsWorkshop-backup-before-vesta-curia-join` and its `map.sqlite` replaced.
 Workshop param2 of the upright pillars is 0 (like their neighbours); the town's 0 is the same
 pillar rotated a quarter turn about its own axis. The lintel pillar is 8 so that a 180 degree
-placement gives the owner's 6. Re-export with
+placement gives the owner's 6. A second pass (`edits_gravel.json`, same helper) replaced the new column's grass ground row
+(ws x=139, y=8, z 500..510) with gravel, the strip's ground in the PM's town. Re-export with
 `python3 tools/reimport.py apply --ids temple_of_vesta,basilica`.
