@@ -37,6 +37,9 @@ M.APRON_LANDING_ROWS = 4
 -- much higher, or this much lower, than its last node.
 M.LIP_REACH = 2
 M.LIP_ROWS = 3
+-- Mangrove roots in the apron (Roads #247).
+M.ROOTS = "mcl_mangrove:mangrove_roots"
+M.MUD_ROOTS = "mcl_mangrove:mangrove_mud_roots"
 
 -- Gate piers (#511): where the approach fails because of water, a level
 -- deck at gate height runs out over open water on posts, with a ladder down
@@ -248,11 +251,11 @@ end
 -- Natural ground height of a column: the first terrain node found going down
 -- from above the highest ramp, through air and vegetation. Returns nil, y,
 -- name, reason when something else (water, a building) or nothing is found.
-local function surface_finder(ground, region, node_info, terrain)
+local function surface_finder(ground, region, node_info, kinds)
 	return function(x, z)
 		for y = ground + M.RAMP_MAX + 1, ground - M.DEPTH, -1 do
 			local name = region.get(x, y, z)
-			local k = terrain and terrain[name] and "terrain" or classify(node_info, name)
+			local k = kinds and kinds[name] or classify(node_info, name)
 			if k == "terrain" then return y end
 			if k ~= "air" then return nil, y, name, k == "liquid" and "water in approach" or "water or obstruction" end
 		end
@@ -266,11 +269,13 @@ end
 -- already fine) or nil, reason when the road's own width cannot be eased.
 -- Columns beside the road that cannot be changed are left as they are.
 function M.apron(columns, first, e, ground, region, node_info, protected)
-	-- Roads accepts mud as natural ground, so the apron does too (the ramp does not).
-	local mud = {["mcl_mud:mud"] = true}
-	local surface = surface_finder(ground, region, node_info, mud)
+	-- Roads accepts mud and muddy mangrove roots as natural ground and clears
+	-- plain roots, so the apron does too (the ramp does not). Waterlogged roots
+	-- stay an obstacle.
+	local kinds = {["mcl_mud:mud"] = "terrain", [M.MUD_ROOTS] = "terrain", [M.ROOTS] = "air"}
+	local surface = surface_finder(ground, region, node_info, kinds)
 	local dir = columns[1].direction
-	local function kind(name) return mud[name] and "terrain" or classify(node_info, name) end
+	local function kind(name) return kinds[name] or classify(node_info, name) end
 	local along = dir.x ~= 0
 	local lo, hi
 	for _, c in ipairs(columns) do
@@ -292,8 +297,9 @@ function M.apron(columns, first, e, ground, region, node_info, protected)
 		local function trunk(y)
 			-- Clear the rest of a trunk that stood on the changed column.
 			while y <= ymax do
-				local info = node_info(region.get(x, y, z))
-				if not (info and info.tree) or protected({x = x, y = y, z = z}) then return end
+				local name = region.get(x, y, z)
+				local info = node_info(name)
+				if not (name == M.ROOTS or info and info.tree) or protected({x = x, y = y, z = z}) then return end
 				out[#out + 1] = {x = x, y = y, z = z, name = "air", param2 = 0, clear_metadata = true}
 				y = y + 1
 			end
