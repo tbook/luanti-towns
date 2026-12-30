@@ -554,6 +554,7 @@ local function wall_features(env, st, m)
 		end
 		local apron = m.walls.feature_clearance_bounds(feature, st.ground_y)
 		if apron then out[#out + 1] = apron end
+		out[#out + 1] = m.walls.feature_footprint_clearance_bounds(feature, st.ground_y)
 		out[#out + 1] = {min = {x = feature.min.x, y = feature.min.y - env.config.foundation_depth, z = feature.min.z},
 			max = {x = feature.max.x, y = feature.max.y, z = feature.max.z}}
 		if feature.outside_approach then

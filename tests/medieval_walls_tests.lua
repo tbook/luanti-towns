@@ -39,6 +39,87 @@ do
 		eq(seen["2:1:3"],nil,"liquid is preserved")
 		eq(seen["0:0:4"],nil,"ground surface is preserved")
 	end
+	-- #587: a placed postern, gatehouse or tower clears trees and vegetation above
+	-- its whole footprint up to ground + CLEARANCE_TOP, not only the apron beside
+	-- it. Buildings, terrain, liquids and protected nodes above it stay.
+	do
+		local function tree_info(name)
+			if name == "mcl_core:tree" or name == "mcl_core:leaves" then return {walkable = true, tree = true} end
+			if name == "mcl_flowers:grass" then return {walkable = false, vegetation = true} end
+			if name == "mcl_core:water_source" then return {walkable = false, liquid = true} end
+			if name == "air" then return {walkable = false} end
+			return {walkable = true}
+		end
+		local shapes = {
+			{label = "postern", top = 7, feature = {min = {x = 0, y = 0, z = 3}, max = {x = 2, y = 7, z = 12},
+				direction = {x = 1, z = 0}, postern = true}},
+			{label = "gatehouse", top = 12, feature = {min = {x = 0, y = 0, z = -4}, max = {x = 6, y = 12, z = 4},
+				direction = {x = 0, z = 1}, tower = true}},
+			{label = "tower", top = 14, feature = {min = {x = 0, y = 0, z = 0}, max = {x = 4, y = 14, z = 4},
+				corner = {direction = {x = 1, z = 1}}, tower = true}},
+		}
+		for _, shape in ipairs(shapes) do
+			local f, top = shape.feature, shape.top
+			local cx, cz = f.min.x + 1, f.min.z + 1
+			local nodes = {}
+			local function put(x, y, z, name) nodes[x .. ":" .. y .. ":" .. z] = name end
+			for y = top + 1, top + 6 do put(cx, y, cz, "mcl_core:tree") end
+			put(f.max.x, top + 7, f.max.z, "mcl_core:leaves")
+			put(cx, 32, cz, "mcl_core:tree")
+			put(cx, 33, cz, "mcl_core:tree")
+			put(cx + 1, top + 2, cz + 1, "mcl_flowers:grass")
+			put(cx, top + 3, cz + 3, "test:building")
+			put(cx, top + 4, cz + 2, "mcl_core:water_source")
+			put(cx, top + 9, cz + 2, "mcl_core:stone")
+			put(cx + 1, top + 5, cz + 4, "mcl_core:tree")
+			local protected_key = (cx + 1) .. ":" .. (top + 5) .. ":" .. (cz + 4)
+			local region = {get = function(x, y, z) return nodes[x .. ":" .. y .. ":" .. z] or "air" end}
+			local function protect(pos) return pos.x .. ":" .. pos.y .. ":" .. pos.z == protected_key end
+			local placed_wall = {cells = {}, openings = {}, placed_features = {f}}
+			local changes = walls.inspect(placed_wall, 0, region, tree_info, function() return false end)
+			local cut = {}
+			for _, c in ipairs(changes) do
+				if c.name == "air" then cut[c.x .. ":" .. c.y .. ":" .. c.z] = true end
+			end
+			local all_trunk = true
+			for _, y in ipairs({top + 1, top + 3, top + 6, 32}) do
+				if not cut[cx .. ":" .. y .. ":" .. cz] then all_trunk = false end
+			end
+			eq(all_trunk, true, shape.label .. " trunk above the footprint is cleared to ground + 32")
+			eq(cut[f.max.x .. ":" .. (top + 7) .. ":" .. f.max.z], true, shape.label .. " leaves above the footprint are cleared")
+			eq(cut[cx + 1 .. ":" .. (top + 2) .. ":" .. (cz + 1)], true, shape.label .. " grass above the footprint is cleared")
+			eq(cut[cx .. ":33:" .. cz], nil, shape.label .. " tree above ground + 32 stays")
+			eq(cut[cx .. ":" .. (top + 3) .. ":" .. (cz + 3)], nil, shape.label .. " building above the footprint stays")
+			eq(cut[cx .. ":" .. (top + 4) .. ":" .. (cz + 2)], nil, shape.label .. " water above the footprint stays")
+			eq(cut[cx .. ":" .. (top + 9) .. ":" .. (cz + 2)], nil, shape.label .. " terrain above the footprint stays")
+			eq(cut[(cx + 1) .. ":" .. (top + 5) .. ":" .. (cz + 4)], true, shape.label .. " unprotected tree is cleared")
+			-- Protection is checked live, and the reservation snapshot covers the footprint too.
+			local reserved = {}
+			for k, v in pairs(f) do reserved[k] = v end
+			walls.reserve_feature_clearance(reserved, 0, protect)
+			local kept = walls.inspect({cells = {}, openings = {}, placed_features = {reserved}}, 0, region,
+				tree_info, function() return false end)
+			local kept_protected = true
+			for _, c in ipairs(kept) do
+				if c.x == cx + 1 and c.y == top + 5 and c.z == cz + 4 then kept_protected = false end
+			end
+			eq(kept_protected, true, shape.label .. " reserved protected tree stays")
+			local live = walls.inspect({cells = {}, openings = {}, placed_features = {f}}, 0, region,
+				tree_info, protect)
+			local live_protected = true
+			for _, c in ipairs(live) do
+				if c.x == cx + 1 and c.y == top + 5 and c.z == cz + 4 then live_protected = false end
+			end
+			eq(live_protected, true, shape.label .. " live protected tree stays")
+			-- An omitted feature is not placed, so it clears nothing above its footprint.
+			local omitted = walls.inspect({cells = {}, openings = {}, placed_features = {}}, 0, region,
+				tree_info, function() return false end)
+			eq(#omitted, 0, shape.label .. " omitted feature leaves the trees alone")
+			local fb = walls.feature_footprint_clearance_bounds(f, 0)
+			eq(fb.min.x == f.min.x and fb.max.x == f.max.x and fb.min.z == f.min.z and fb.max.z == f.max.z
+				and fb.min.y == 1 and fb.max.y == 32, true, shape.label .. " footprint read box reaches ground + 32")
+		end
+	end
 	local metadata_cleared, timers_stopped = {}, 0
 	walls.clear_metadata({
 		get_meta = function(pos)

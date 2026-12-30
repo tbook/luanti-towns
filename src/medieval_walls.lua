@@ -535,7 +535,12 @@ end
 
 function M.reserve_feature_clearance(feature, ground, protected)
  feature.clearance_protected = {}
- for _, p in ipairs(M.feature_clearance_positions(feature)) do
+ local positions = M.feature_clearance_positions(feature)
+ -- The footprint is cleared above the feature too (#587).
+ if feature.min and feature.max then for x = feature.min.x, feature.max.x do for z = feature.min.z, feature.max.z do
+  positions[#positions + 1] = {x=x,z=z}
+ end end end
+ for _, p in ipairs(positions) do
   for y = ground + 1, ground + M.CLEARANCE_TOP do
    if protected({x=p.x,y=y,z=p.z}) then
     feature.clearance_protected[p.x .. ":" .. y .. ":" .. p.z] = true
@@ -552,6 +557,12 @@ function M.feature_clearance_bounds(feature, ground)
    b.max.x=math.max(b.max.x,p.x); b.max.z=math.max(b.max.z,p.z) end
  end
  return b
+end
+
+-- The columns under a feature's footprint, from above ground up to
+-- CLEARANCE_TOP, where its trees and vegetation are cleared (#587).
+function M.feature_footprint_clearance_bounds(feature, ground)
+ return {min={x=feature.min.x,y=ground+1,z=feature.min.z},max={x=feature.max.x,y=ground+M.CLEARANCE_TOP,z=feature.max.z}}
 end
 
 function M.reserve(wall, ground, protected)
@@ -1086,6 +1097,24 @@ function M.inspect(wall, ground, region, node_info, protected)
 	   end
 	  end
 	 end
+		-- The footprint itself (#587): trees and vegetation above a placed feature
+		-- are cleared up to CLEARANCE_TOP, as above the wall. Liquids, other nodes
+		-- and protected voxels stay.
+		for x = feature.min and feature.min.x or 0, feature.max and feature.max.x or -1 do
+			for z = feature.min and feature.min.z or 0, feature.max and feature.max.z or -1 do
+				for y = ground + 1, ground + M.CLEARANCE_TOP do
+					local vk = voxel_key(x, y, z)
+					local have = region.get(x, y, z)
+					local info = node_info(have)
+					if have ~= "air" and have ~= "ignore" and info and not info.liquid and (info.tree or info.vegetation)
+							and not emitted_clear[vk] and not wall_written[vk] and not (feature.clearance_protected or {})[vk]
+							and not protected({x=x,y=y,z=z}) then
+						emitted_clear[vk] = true
+						changes[#changes+1] = {x=x,y=y,z=z,name="air",param2=0,clearance=true}
+					end
+				end
+			end
+		end
 	end
 	for _, change in ipairs(changes) do
 		local existing = region.get(change.x, change.y, change.z)
