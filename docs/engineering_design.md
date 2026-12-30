@@ -418,7 +418,7 @@ countryside.
   (`inspect_graded`). Principal and 5-wide streets have no fallback, because
   nothing narrower is both centred and accepted by Roads. A postern's stub is the exception (#494): 4 wide and
   centred on its 2-wide door, on all four sides of Roman and medieval walls
-  (`outside_approach`). When 4 columns do not fit, or only the door's own 2
+  (`outside_approach`). A Roman postern's stub is flagged `level_start` (#585), so its first block stays flat at ground level and the steps begin after it, clearing the door's lintel. When 4 columns do not fit, or only the door's own 2
   columns (`narrow_approach`) can be published to Roads, the stub and any dock
   fall back to the door's 2 columns; a postern is never lost for its stub. Walled towns grade bare
   openings (those without a gatehouse or postern) after the wall stage; towns

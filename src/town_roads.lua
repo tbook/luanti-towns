@@ -469,6 +469,9 @@ function M.approach(columns, ground, region, node_info, protected)
 		local stair = math.abs(diff) >= 4 and level % 2 == 0 or (diff == -2 and last_step == -2)
 		local step = diff == 0 and 0 or stair and 2 or 1
 		if diff < 0 then step = -step end
+		-- A postern's stub starts on a flat block (#585): a rising first row would
+		-- lift the head into the door's lintel, so the steps begin from row 1.
+		if n == 0 and columns[1].level_start and step > 0 then step = 0 end
 		level, last_step = level + step, step
 		local y, name, p2 = nil, M.RAMP_FULL, 0
 		if step == 2 then y, name, p2 = level / 2, M.RAMP_STAIR, FACEDIR[dir.x .. ":" .. dir.z]
