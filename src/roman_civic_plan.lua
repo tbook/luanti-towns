@@ -131,8 +131,9 @@ return {
 		{name = "insula_south", id = "insula", ring = "south", side = "outer", at = 3, rotation = 180},
 		-- The basilica stands inside the ring; the others stand outside it.
 		{name = "domus_1", id = "domus", ring = "east", side = "outer", at = 39, rotation = 0},
-		-- Rotation 270 turns its front door (+X) to +z, toward the decumanus.
-		{name = "basilica", id = "basilica", arm = "east", side = "-z", at = 0, rotation = 270},
+		-- Rotation 0 keeps its front door (+Z) facing the decumanus. The basilica and its
+		-- attached curia fill the forum-edge frontage from the forum edge to ring_east.
+		{name = "basilica", id = "basilica", arm = "east", side = "-z", at = 0, rotation = 0},
 		{name = "domus_3", id = "domus", arm = "east", side = "-z", at = 29, rotation = 90},
 		{name = "domus_4", id = "small_domus", arm = "west", side = "+z", at = 28, rotation = 0},
 		-- Public latrine (#218) at the far end of the east arm's north frontage,

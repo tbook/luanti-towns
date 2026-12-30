@@ -294,8 +294,11 @@ end
 eq(plan.sites.domus_1.ring, "east", "domus_1 flush against the east band")
 eq(plan.sites.domus_1.arm, nil, "domus_1 has no arm")
 eq(plan.sites.basilica.arm, "east", "basilica on the east arm")
-eq(plan.sites.basilica.rotation, 270, "basilica rotation turns its door to the decumanus")
+eq(plan.sites.basilica.rotation, 0, "basilica rotation keeps its door (+z) to the decumanus")
 eq(plan.sites.basilica.facing.x == 0 and plan.sites.basilica.facing.z == 1, true, "basilica door faces +z")
+-- The basilica with its curia fills the forum-edge frontage from the forum to ring_east.
+eq(plan.sites.basilica.rect.x1 == plan.sites.forum.rect.x2 + 1, true, "basilica is flush with the forum edge")
+eq(plan.sites.basilica.rect.x2 + 1 == R.e.x1, true, "basilica meets ring_east")
 eq(plan.sites.domus_3.arm, "east", "domus_3 on the east arm")
 eq(plan.sites.domus_4.arm, "west", "domus_4 on the west arm")
 -- The amphitheater stands in the north-east, beyond the ring's east band.
@@ -871,7 +874,7 @@ do
 	-- Literal rects at the origin (seed 1): a one-node slip in any of these fails.
 	local origin = assert(planner.plan({x = 0, z = 0}, 1, {town_type = "roman"}))
 	local pins = {
-		{"domus_1", 43, 39, 80, 60}, {"basilica", 15, -31, 30, -4},
+		{"domus_1", 43, 39, 80, 60}, {"basilica", 15, -31, 37, -4},
 		{"domus_3", 44, -41, 65, -4}, {"domus_4", -64, 3, -44, 33},
 		{"amphitheater", 43, 3, 71, 31}, {"vespasianum_east", 30, 3, 37, 12},
 		{"insula_north_east", 3, 39, 37, 65}, {"insula_north_west", -38, 39, -4, 65},
@@ -1291,9 +1294,9 @@ do
 		return h1, h2
 	end
 	local want = {
-		{0, 0, 1, 66955, 1671897899, 457137427},
-		{100, -50, 7, 69266, 2965452501, 2888026056},
-		{-3000, 777, 42, 72037, 4218359627, 3704654148},
+		{0, 0, 1, 66953, 1758324913, 2659936210},
+		{100, -50, 7, 69264, 803073619, 2072458123},
+		{-3000, 777, 42, 72035, 1826727257, 1130347934},
 	}
 	for _, w in ipairs(want) do
 		local out = {}

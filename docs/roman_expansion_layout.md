@@ -342,7 +342,7 @@ All sites. Unchanged rows are listed so the table is complete; "new" and
 | amphitheater | amphitheater | arm east +z at 28 | 0 | x 43..71, z 3..31 | (58,2) | moved one node west (toward the forum), flush with ring_east (#518) |
 | insula_north_east / _north_west / _south | insula | ring north outer at 3 / -38; ring south outer at 3 | 0 / 0 / 180 | x 3..37 / -38..-4, z 39..65; x 3..37, z -74..-48 | (20,38) / (-21,38) / (20,-47) | unchanged |
 | domus_1 | domus | ring east outer at 39 | 0 | x 44..81, z 39..60 | (43,48) | unchanged |
-| basilica | basilica | arm east -z at 0 | 270 | x 15..30, z -31..-4 | (23,-3) | unchanged |
+| basilica | basilica | arm east -z at 0 | 0 | x 15..37, z -31..-4 (23 x 28) | (29,-3) | resized: owner's basilica with curia, flush from forum edge to ring_east |
 | domus_3 | domus | arm east -z at 29 | 90 | x 44..65, z -41..-4 | (53,-3) | unchanged |
 | domus_4 | domus | arm west +z at 29 | 270 | x -66..-45, z 3..40 | (-54,2) | unchanged |
 | vespasianum_east | vespasianum | arm east +z at 15 | 270 | x 30..37, z 3..12 | (34,2) | unchanged |
@@ -390,8 +390,8 @@ obstructs them):
   world (-1,98)) opens onto the rear porch and the compound's northern apron
   z 107..110. The outer_north blocks touch Jupiter only along row z 80.
 - Vesta: the step ring runs all round. West side faces the cardo pavement
-  (x 2); east side keeps a one-node strip (x 14) to the basilica's blank
-  west wall; south side abuts block south_east_inner (z -27). Vesta has no
+  (x 2); east side keeps a one-node strip (x 14) to the basilica's west
+  colonnade; south side abuts block south_east_inner (z -27). Vesta has no
   other opening, so nothing is enclosed.
 - Hippodrome (world x values since #365, when the footprint moved from
   x -91..-55 to x -87..-51; the pre-#365 value is in brackets): the two
@@ -500,7 +500,7 @@ Chosen: south edge, east of the cardo. Arm landmark `arm = "south", side =
 mechanism, so #352 needs no schema extension. Box x 3..13, z -26..-16,
 flush with the cardo (west) and the forum edge (north); its entrance
 (8,-19) opens north onto the forum at (8,-15). The fountain (x -3..1,
-z -3..1), the cardo mouth (x -3..2), the basilica (x 15..30, one-node gap)
+z -3..1), the cardo mouth (x -3..2), the basilica (x 15..37, one-node gap)
 and the north vista (cardo_north to Jupiter) are untouched; the round temple
 answers the two temples on the opposite edge.
 
@@ -520,16 +520,14 @@ street, square, landmark nor block falls from 9 344 of 28 372 cells
 listed here with the reason.
 
 Original gap 1, behind the basilica (re-measured). Bounded by the basilica
-(x 15..30, z -31..-4), ring_south (z -47..-42), ring_east (x 38..43) and
+(x 15..37, z -31..-4 since the recapture), ring_south (z -47..-42), ring_east (x 38..43) and
 block south_east_inner (x 3..11). Free ground: x 12..37, z -41..-32
 (26 x 10) behind it, plus x 31..37, z -32..-4 (7 x 29) east of it and
 x 12..14 (3 wide) west of it. Pavement access: ring_south (south) and
 ring_east (east). Disposition: ordinary block j `ring_south_inner_east`,
-x 12..37, z -41..-33 (26 x 9, runs ring_south 26 + ring_east 9). The 7-wide
-strip east of the basilica stays open: a block there fails validation
-(`frontage ... block is shallower than the row depth`, tried) because its
-ring_east face is only 7 deep. Justified open area (the basilica's blank
-east side and service yard).
+x 12..37, z -41..-33 (26 x 9, runs ring_south 26 + ring_east 9). The former
+7-wide strip east of the basilica is now its footprint (x 31..37), so no open
+area remains there.
 
 Original gap 2, beside the western temple (re-measured). Bounded by
 temple_west (x -15..-4, z 15..32), ring_north (z 33..38), ring_west

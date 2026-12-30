@@ -29,11 +29,10 @@ FIXED_BOXES = {
     # empty top row (Y=14), plus a Y=6 dirt row so two dirt rows (Y=6..7) sit under
     # the grass datum at Y=8. The architecture is 285..294 x 8..13 x 406..413.
     'vespasianum': ({'x': 285, 'y': 6, 'z': 406}, {'x': 294, 'y': 13, 'z': 413}),
-    # Basilica (#211): the issue's box (53..79, 7..20, 415..430) widened by one column
-    # on the west (x=52, the roof eave slabs at Z=420 and 425), without the empty top
-    # row (Y=20), and with a Y=6 dirt row added so two dirt rows (Y=6..7) sit under
-    # the grass datum at Y=8.
-    'basilica': ({'x': 52, 'y': 6, 'z': 415}, {'x': 79, 'y': 19, 'z': 430}),
+    # Basilica (#211, superseded): the workshop's new basilica + curia (x 65..87, z 500..527,
+    # datum Y=8). The Y=6 dirt row sits under the datum (two dirt rows, Y=6..7); the top is
+    # trimmed to the highest non-air row once measured.
+    'basilica': ({'x': 65, 'y': 6, 'z': 500}, {'x': 87, 'y': 19, 'z': 527}),
     # Temple of Jupiter, Temple of Vesta and Hippodrome (#341): imported with
     # tools/issue341_import at the workshop origins below, unrotated and unpadded.
     # Jupiter is the issue's box minus its empty top row (file Y=15), plus the roof row at Z=526 (file Z=26) added in the workshop (#341); its grass datum
