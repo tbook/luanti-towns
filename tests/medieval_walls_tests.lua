@@ -1277,9 +1277,18 @@ do
 		eq(#crossings, 1, "principal opening is one crossing")
 		eq(#crossings[1], 4, "principal opening grades the four-wide outside road")
 		eq(crossings[1][1].z, 1, "principal grading is centred on the street")
-		crossings = walls.bare_crossings(opening("secondary", 4))
-		eq(#crossings[1], 2, "secondary opening grades the two-wide outside road")
-		eq(crossings[1][1].z, 1, "secondary grading is centred on the street")
+		-- #580: a side street keeps its width when even, and an odd one gives an
+		-- odd road, always centred: 2 to 2, 4 to 4, 5 to 3, 6 to 4.
+		for _, case in ipairs({{"secondary", 2, 2, 0}, {"secondary", 4, 4, 0}, {"secondary", 5, 3, 1},
+				{"secondary", 6, 4, 1}, {"principal", 4, 4, 0}, {"principal", 6, 4, 1}}) do
+			local kind, n, want, first = case[1], case[2], case[3], case[4]
+			crossings = walls.bare_crossings(opening(kind, n))
+			local label = kind .. " opening " .. n .. " wide"
+			eq(#crossings, 1, label .. " is one crossing")
+			eq(#crossings[1], want, label .. " grades a " .. want .. "-wide outside road")
+			eq(crossings[1][1].z, first, label .. " is graded from column " .. first)
+			eq(crossings[1][#crossings[1]].z, n - 1 - first, label .. " leaves equal flanks")
+		end
 		local changes, failures, _, o = grade("principal", 6, function(x) return x >= 6 and 3 or 0 end)
 		eq(#failures, 0, "rising terrain is graded")
 		for i = 2, 5 do eq(o[i].graded, true, "every ramp column is flagged graded") end
@@ -1300,8 +1309,12 @@ do
 		local deepest = 0
 		for key, c in pairs(at) do if c.name ~= "air" then deepest = math.min(deepest, c.y) end end
 		eq(deepest < 0, true, "falling ramp descends")
-		eq(at["2:0:1"] ~= nil and at["2:0:2"] ~= nil, true, "secondary centre columns are graded")
-		eq(at["2:0:0"] == nil and at["2:0:3"] == nil, true, "secondary flanks are not graded")
+		eq(at["2:0:0"] ~= nil and at["2:0:1"] ~= nil and at["2:0:2"] ~= nil and at["2:0:3"] ~= nil, true,
+			"a 4-wide side street is graded across its whole width")
+		_, failures, at = grade("secondary", 5, function(x) return x >= 2 and -3 or 0 end)
+		eq(#failures, 0, "falling terrain is graded on a 5-wide street")
+		eq(at["2:0:1"] ~= nil and at["2:0:2"] ~= nil and at["2:0:3"] ~= nil, true, "5-wide street centre columns are graded")
+		eq(at["2:0:0"] == nil and at["2:0:4"] == nil, true, "5-wide street flanks are not graded")
 		_, failures, _, o = grade("principal", 6, function() return 0 end, function(x, y) if x == 2 and y == 1 then return "test:water" end end)
 		eq(#failures, 1, "water blocks grading")
 		eq(failures[1].blocker.node, "test:water", "failure names the blocker")
@@ -1353,8 +1366,8 @@ do
 		for z = 10, 13 do two[#two + 1] = {x = 0, z = z, direction = {x = 1, z = 0}, street = 1, kind = "secondary"} end
 		local cr = walls.bare_crossings(two)
 		eq(#cr, 2, "disjoint runs are separate crossings")
-		eq(#cr[1] + #cr[2], 4, "each run grades the two-wide outside road")
-		eq(cr[2][1].z, 11, "second run is centred on its own columns")
+		eq(#cr[1] + #cr[2], 8, "each run grades the four-wide outside road")
+		eq(cr[2][1].z, 10, "second run is centred on its own columns")
 		local flat = {get = function(_, y) return y <= 0 and "mcl_core:stone" or "air" end}
 		-- Covered openings are excluded after remaining_wall.
 		local fapi = dofile("src/medieval_wall_features.lua")
@@ -1453,6 +1466,46 @@ do
 	local roads = dofile("src/town_roads.lua")
 	local features = dofile("src/medieval_wall_features.lua")
 	local profile = assert(planner.landmark_profile(catalog.snapshot()))
+	-- #580: a 4-wide side street whose flank is blocked falls back to its two
+	-- centre columns, and the two flanks are closed with wall, not left as holes.
+	do
+		local plan = assert(planner.plan({x = 0, z = 0}, 1, {landmarks = profile}))
+		local wall = assert(walls.plan(plan, true))
+		local run
+		for _, columns in ipairs(roads.crossings(wall.openings)) do
+			if #columns == 4 and columns[1].kind == "secondary" and not run then run = columns end
+		end
+		assert(run, "a 4-wide secondary crossing")
+		local d = run[1].direction
+		local function at(o, k) return o.x + d.x * k, o.z + d.z * k end
+		local bx, bz = at(run[1], 1)
+		local G = 10
+		local region = {get = function(x, y, z)
+			if x == bx and z == bz and y == G + 1 then return "test:building" end
+			return y <= G and "mcl_core:stone" or "air"
+		end}
+		local function info(name) return {walkable = name ~= "air"} end
+		local changes, _, failures, _, graded = walls.inspect_graded(wall, G, region, info, function() return false end, true)
+		eq(#failures, 0, "a blocked flank is no failure")
+		local centre = {}
+		for _, g in ipairs(graded) do
+			if g.columns[1].x == run[1].x and g.columns[1].z == run[1].z or g.columns[1].x == run[2].x and g.columns[1].z == run[2].z then
+				centre = g.columns
+			end
+		end
+		eq(#centre, 2, "the road is the two centre columns")
+		local function walled(o)
+			for k = 0, 8 do
+				local x, z = at(o, k)
+				for _, c in ipairs(changes) do
+					if c.x == x and c.z == z and c.y > G + 1 and c.name ~= "air" and not c.name:find("cobble", 1, true) then return true end
+				end
+			end
+			return false
+		end
+		eq(walled(run[1]) and walled(run[4]), true, "wall stands on both flanks of the narrowed road")
+		eq(walled(run[2]) or walled(run[3]), false, "no wall across the road")
+	end
 	for _, seed in ipairs({1, 101}) do
 		local plan = assert(planner.plan({x = 0, z = 0}, seed, {landmarks = profile}))
 		local wall = assert(walls.plan(plan, true))
@@ -1474,6 +1527,10 @@ do
 		-- Gatehouse and postern footprints still cover the whole opening.
 		local gates = walls.gatehouse_candidates(wall, 12, {id = "wall_gatehouse", size = {x = 16, y = 15, z = 9}})
 		eq(#gates > 0, true, "seed " .. seed .. " still has gatehouse candidates")
+		-- #580: wider side-street roads change no gate or postern candidate.
+		eq(#gates, 2, "seed " .. seed .. " gatehouse candidates")
+		eq(#walls.postern_candidates(wall, 12, {id = "wall_postern", size = {x = 3, y = 10, z = 10}}), 5,
+			"seed " .. seed .. " postern candidates")
 		for _, g in ipairs(gates) do
 			g.min, g.max = g.bounds.min, g.bounds.max
 			eq(features.gate_joins(g, wall), true, "seed " .. seed .. " gatehouse still joins the wall")

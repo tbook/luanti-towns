@@ -149,7 +149,7 @@ happen to lie inside them: a consumer that must not write over them uses the
   id        = "+x:<x>:<z>",   -- direction label and first column, see below
   source    = "street" | "wall_gatehouse" | "wall_postern" | "wall_opening",
   direction = {x, z},         -- outward unit vector: one of (1,0) (-1,0) (0,1) (0,-1)
-  columns   = {{x, z}...},    -- the n = 0 cells, 1 to 4 of them (2 or 4 in practice), sorted
+  columns   = {{x, z}...},    -- the n = 0 cells, 1 to 4 of them (2, 3 or 4 in practice; Roads accepts 3 from its #241), sorted
                               --   by transverse position
   length    = L,              -- 4 to 16 steps built
   profile   = {{y, name, param2}...},   -- one entry per step n = 0 .. L-1

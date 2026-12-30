@@ -21,9 +21,25 @@ local function widths(exits)
 	return out
 end
 
+-- Outside road width (#580): up to 4 keeps the street's width, wider streets
+-- lose the same number of columns on each side, so 6 gives 4 and 5 gives 3.
+-- Whatever the kind, the road is centred.
+for n, want in pairs({[1] = 1, [2] = 2, [3] = 3, [4] = 4, [5] = 3, [6] = 4, [7] = 3, [8] = 4}) do
+	eq(roads.outside_width(n), want, "outside width of a " .. n .. "-wide street")
+	for _, kind in ipairs({"principal", "secondary"}) do
+		local openings = {}
+		for t = 0, n - 1 do
+			openings[#openings + 1] = {x = 10, z = 20 + t, direction = {x = 1, z = 0}, street = 1, kind = kind}
+		end
+		local run = roads.crossings(openings)[1]
+		eq(#run, want, kind .. " crossing of a " .. n .. "-wide street")
+		eq(run[1].z - 20, n - 1 - (run[#run].z - 20), kind .. " crossing of a " .. n .. "-wide street is centred")
+	end
+end
+
 -- Unwalled-style medieval towns: seven road crossings, two principal and five
--- secondary (graded 4 and 2 wide; the fifth is the cathedral side's, #539),
--- for 32 exit columns in all.
+-- secondary (graded 4 wide, like the 4-wide streets they continue; the fifth
+-- is the cathedral side's, #539), for 32 exit columns in all.
 for _, seed in ipairs({1, 101}) do
 	local plan = assert(planner.plan({x = 0, z = 0}, seed, {landmarks = profile}))
 	eq(plan.town_type, "medieval", "seed " .. seed .. " is a medieval plan")
@@ -32,7 +48,7 @@ for _, seed in ipairs({1, 101}) do
 	local crossings = roads.crossings(exits)
 	eq(#crossings, 7, "seed " .. seed .. " exits form seven crossings")
 	local w = widths(exits)
-	eq(table.concat(w, ","), "2,2,2,2,2,4,4", "seed " .. seed .. " outside crossing widths")
+	eq(table.concat(w, ","), "4,4,4,4,4,4,4", "seed " .. seed .. " outside crossing widths")
 	local rects = plan.boundary.rects
 	for _, e in ipairs(exits) do
 		local label = "seed " .. seed .. " exit " .. e.x .. "," .. e.z
@@ -53,7 +69,7 @@ do
 	-- ring_north_outer on both sides): 11 crossings and 48 columns.
 	eq(#exits, 48, "Roman exit columns")
 	eq(#roads.crossings(exits), 11, "Roman exits form eleven crossings")
-	eq(table.concat(widths(exits), ","), "2,2,2,2,2,2,2,2,2,4,4", "Roman crossing widths")
+	eq(table.concat(widths(exits), ","), "2,3,3,3,3,3,3,4,4,4,4", "Roman crossing widths")
 	local dirs = {}
 	for _, e in ipairs(exits) do
 		dirs[e.direction.x .. "," .. e.direction.z] = true
@@ -518,6 +534,50 @@ do
 	eq(type(graded[1].unpublished), "string", "grade carries the unpublished reason")
 	_, failures, _, graded = roads.grade(openings, 0, world(function() return 0 end), info, none)
 	eq(graded[1].unpublished, nil, "a flat exit stays publishable")
+
+	-- A 4-wide side street falls back to its two centre columns (#580) when a
+	-- flank column cannot be built or published; nothing else falls back.
+	local function street(width, kind)
+		local out = {}
+		for t = 0, width - 1 do
+			out[#out + 1] = {x = 10, z = 20 + t, direction = {x = 1, z = 0}, street = 1, kind = kind}
+		end
+		return out
+	end
+	local flat = function() return 0 end
+	local function obstruct(z) return function(x, y, zz) if x == 11 and y == 1 and zz == z then return "test:building" end end end
+	local function zs(list) local out = {} for _, c in ipairs(list) do out[#out + 1] = c.z end return table.concat(out, ",") end
+	local o4 = street(4, "secondary")
+	local _, fails, _, gr, _, flanks = roads.grade(o4, 0, world(flat, obstruct(20)), info, none)
+	eq(#fails, 0, "a flank obstruction does not lose the side street's road")
+	eq(#gr, 1, "a flank obstruction still grades one road")
+	eq(zs(gr[1].columns), "21,22", "the fallback road is the two centre columns")
+	eq(zs(flanks), "20,23", "the flank openings are reported for closing")
+	eq(o4[2].graded and o4[3].graded and not o4[1].graded and not o4[4].graded, true, "only the centre openings are flagged")
+	_, fails, _, gr, _, flanks = roads.grade(street(4, "secondary"), 0, world(flat, obstruct(21)), info, none)
+	eq(#fails, 1, "a centre obstruction still fails")
+	eq(#flanks, 0, "a failed crossing has no flanks to close")
+	_, fails, _, gr = roads.grade(street(4, "secondary"), 0, world(flat, obstruct(21)), info, none, true)
+	eq(#fails[1].columns, 4, "the failure carries the full crossing")
+	-- A flank landing that cannot be eased unpublishes the wide road only.
+	local cliff = function(x, z) return x >= 14 and z == 20 and 12 or 0 end
+	_, fails, _, gr, _, flanks = roads.grade(street(4, "secondary"), 0, world(cliff), info, none)
+	eq(#fails, 0, "a flank cliff does not fail")
+	eq(zs(gr[1].columns), "21,22", "a flank cliff falls back to the centre columns")
+	eq(gr[1].unpublished, nil, "the fallback road is published")
+	eq(#flanks, 2, "a flank cliff reports its flanks")
+	-- A cliff across the centre leaves the wide road, unpublished as before.
+	_, fails, _, gr, _, flanks = roads.grade(street(4, "secondary"), 0, world(function(x) return x >= 14 and 12 or 0 end), info, none)
+	eq(#gr == 1 and #gr[1].columns == 4 and type(gr[1].unpublished) == "string", true, "a full cliff keeps the wide, unpublished road")
+	eq(#flanks, 0, "a full cliff has no flanks")
+	-- Principal and 5-wide crossings have no fallback.
+	_, fails, _, gr = roads.grade(street(6, "principal"), 0, world(flat, obstruct(21)), info, none)
+	eq(#fails, 1, "a principal flank obstruction fails as before")
+	local cliff21 = function(x, z) return x >= 14 and z == 21 and 12 or 0 end
+	_, fails, _, gr = roads.grade(street(6, "principal"), 0, world(cliff21), info, none)
+	eq(#gr == 1 and #gr[1].columns == 4 and type(gr[1].unpublished) == "string", true, "a principal flank cliff keeps its wide road")
+	_, fails, _, gr = roads.grade(street(5, "secondary"), 0, world(flat, obstruct(21)), info, none)
+	eq(#fails, 1, "a 5-wide street has no fallback")
 
 	-- Cross slope: ground tilting across the road, and the bank beside it steps
 	-- at most one node per column.

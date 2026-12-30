@@ -1034,7 +1034,7 @@ local function build(result, done, automatic_context)
 							-- Whatever the narrow stub does is what a 2-wide postern did before
 							-- (road, dock or nothing); a wide stub that built is only replaced by
 							-- a narrow one that publishes.
-							if #omissions > 0 or (#n_omissions == 0 and not n_unpublished) then
+							if towns.town_roads.prefer_narrow(#omissions, #n_omissions, n_unpublished) then
 								feature.outside_approach = feature.narrow_approach
 								changes, omissions, length, profile, unpublished =
 									n_changes, n_omissions, n_length, n_profile, n_unpublished

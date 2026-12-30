@@ -120,13 +120,30 @@ function M.approach_bounds(columns, ground)
 		max = {x = r.x2 + s, y = ground + M.RAMP_MAX + 4, z = r.z2 + s}}
 end
 
--- Width of every outside road, whatever the street width inside the town:
--- 4 for principal streets, 2 for secondary ones (the gate and postern widths).
-M.OUTSIDE_WIDTH = {principal = 4, secondary = 2}
+-- Widest outside road (the gate and postern stub width). A street wider than
+-- this is narrowed to it, or to one less when its width is odd, so the road
+-- stays centred on the street: 6 gives 4, 5 gives 3, and 4, 2 and 3 are kept.
+M.MAX_OUTSIDE_WIDTH = 4
+
+-- Outside road width for a street `n` columns wide inside the town.
+function M.outside_width(n)
+	if n <= M.MAX_OUTSIDE_WIDTH then return n end
+	return M.MAX_OUTSIDE_WIDTH - (n - M.MAX_OUTSIDE_WIDTH) % 2
+end
+
+-- Whether a narrower stub replaces a wide one that could not be built or
+-- published (#494, #580). Narrow is used when the wide one could not be built,
+-- or when the narrow one both builds and publishes; otherwise the wide one
+-- stays. Arguments: the wide omission count, the narrow omission count, and
+-- whether the narrow stub is unpublished.
+function M.prefer_narrow(wide_omissions, narrow_omissions, narrow_unpublished)
+	return wide_omissions > 0 or (narrow_omissions == 0 and not narrow_unpublished)
+end
 
 -- Group openings into contiguous crossings (same street, direction and wall
 -- line) and return each crossing's columns, narrowed to the outside road
--- width and centred on the street's centreline, which is graded as a ramp.
+-- width (see outside_width) and centred on the street's centreline, which is
+-- graded as a ramp.
 function M.crossings(openings)
 	local groups, order = {}, {}
 	for _, o in ipairs(openings) do
@@ -148,8 +165,8 @@ function M.crossings(openings)
 		end
 	end
 	for i, run in ipairs(out) do
-		local width = M.OUTSIDE_WIDTH[run[1].kind]
-		if width and #run > width then
+		local width = M.outside_width(#run)
+		if #run > width then
 			local skip, narrowed = math.floor((#run - width) / 2), {}
 			for j = 1, width do narrowed[j] = run[skip + j] end
 			out[i] = narrowed
@@ -164,12 +181,26 @@ end
 -- result lists the footprint of each graded ramp. The fourth lists the graded
 -- ramps as {columns = {{x, z}...}, direction, length, profile, unpublished?} (see approach);
 -- a failed crossing is absent. The fifth lists the gate piers built instead of
--- a ramp ({boat, columns}); they are not road exits. These are plans, not proof
+-- a ramp ({boat, columns}); they are not road exits. The sixth lists the flank
+-- openings of a 4-wide side street that fell back to its two centre columns
+-- (#580), which a walled town closes with wall. These are plans, not proof
 -- that the writes landed.
 function M.grade(openings, ground, region, node_info, protected, no_pier)
-	local changes, failures, footprints, graded, piers = {}, {}, {}, {}, {}
+	local changes, failures, footprints, graded, piers, flanks = {}, {}, {}, {}, {}, {}
 	for _, columns in ipairs(M.crossings(openings)) do
 		local ramp, omissions, length, profile, unpublished = M.approach(columns, ground, region, node_info, protected)
+		-- A 4-wide side street falls back to its two centre columns when the
+		-- wide road cannot be built or published, as a 2-wide one always was.
+		-- Nothing narrower is both centred and accepted by Roads for other widths.
+		if #columns == 4 and columns[1].kind == "secondary" and (#omissions > 0 or unpublished) then
+			local centre = {columns[2], columns[3]}
+			local n_ramp, n_omissions, n_length, n_profile, n_unpublished = M.approach(centre, ground, region, node_info, protected)
+			if #n_omissions == 0 and M.prefer_narrow(#omissions, 0, n_unpublished) then
+				ramp, omissions, length, profile, unpublished = n_ramp, n_omissions, n_length, n_profile, n_unpublished
+				flanks[#flanks + 1] = columns[1]; flanks[#flanks + 1] = columns[4]
+				columns = centre
+			end
+		end
 		if #omissions > 0 then
 			local pier = not no_pier and omissions[1].reason == "approach: water in approach"
 				and M.pier(columns, ground, region, node_info, protected)
@@ -194,7 +225,7 @@ function M.grade(openings, ground, region, node_info, protected, no_pier)
 				length = length, profile = profile, unpublished = unpublished}
 		end
 	end
-	return changes, failures, footprints, graded, piers
+	return changes, failures, footprints, graded, piers, flanks
 end
 
 

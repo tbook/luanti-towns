@@ -45,6 +45,18 @@ eq(by_asset.roman_wall_postern, 9, "posterns at the nine ring-street exits")
 eq(by_asset.roman_wall_corner, 4, "four corner towers")
 eq(#towers >= 4 and #towers <= 12, true, "inline towers every 30 to 40 blocks (" .. #towers .. ")")
 eq(#list, 2 + 2 + 9 + 4 + #towers, "nothing else is listed")
+-- #580: wider side-street roads change no gate or postern, including the posterns
+-- on the 5-wide ring streets.
+do
+	local pinned = {}
+	for _, c in ipairs(list) do
+		if c.asset:find("gatehouse", 1, true) or c.asset == "roman_wall_postern" then
+			pinned[#pinned + 1] = c.asset .. "@" .. c.min.x .. "," .. c.min.z
+		end
+	end
+	table.sort(pinned)
+	eq(table.concat(pinned, " "), "roman_wall_gatehouse@-99,-8 roman_wall_gatehouse@82,-8 roman_wall_gatehouse_double@-10,-95 roman_wall_gatehouse_double@-10,80 roman_wall_postern@-44,82 roman_wall_postern@-96,-81 roman_wall_postern@-96,33 roman_wall_postern@-96,65 roman_wall_postern@34,-92 roman_wall_postern@84,-51 roman_wall_postern@84,-82 roman_wall_postern@84,30 roman_wall_postern@84,62", "gates and posterns of the walled plan are pinned")
+end
 
 -- The same candidates for a translated plan (the layout is data around the centre).
 do
@@ -503,6 +515,39 @@ do
 		if ch.x > R.x2 and ch.z >= -2 and ch.z <= 1 and ch.name:find("cobble", 1, true) then ramp = ramp + 1 end
 	end
 	eq(ramp > 0, true, "an unplaced gate is replaced by a graded opening")
+
+	-- #580: a bare 5-wide street opening gets a centred 3-wide road, and wall
+	-- stands on its two flank columns.
+	do
+		local post
+		for _, c in ipairs(selected) do
+			local st
+			for _, s_ in ipairs(plan.streets) do if s_.id == c.street then st = s_ end end
+			local w5 = st and math.min(st.rect.x2 - st.rect.x1, st.rect.z2 - st.rect.z1) == 4
+			if c.asset == "roman_wall_postern" and w5 and c.direction.x == 1 and not post then post = c end
+		end
+		eq(post ~= nil, true, "a postern leaves a 5-wide street")
+		local without5 = free_of(selected, post)
+		local rem = features.remaining_wall(wall, masks_of(without5))
+		rem.placed_features = without5
+		rem.road_openings = wall.openings
+		eq(#rem.openings, 5, "the unplaced postern leaves its five opening columns")
+		local lo, hi, ox = math.huge, -math.huge, rem.openings[1].x
+		for _, o in ipairs(rem.openings) do lo, hi = math.min(lo, o.z), math.max(hi, o.z) end
+		local changes5, _, failures5, _, graded5 = walls.inspect_graded(rem, G, region, node_info, never, true)
+		eq(#failures5, 0, "the bare 5-wide opening is graded")
+		eq(#graded5, 1, "one road leaves the bare opening")
+		local gz = {}
+		for _, c in ipairs(graded5[1].columns) do gz[#gz + 1] = c.z end
+		table.sort(gz)
+		eq(table.concat(gz, ","), (lo + 1) .. "," .. (lo + 2) .. "," .. (lo + 3), "the road is the 3 centre columns")
+		local wall_rows = {}
+		for _, ch in ipairs(changes5) do
+			if ch.x > ox and ch.x <= ox + 6 and ch.y > G + 1 and ch.name ~= "air" then wall_rows[ch.z] = true end
+		end
+		eq(wall_rows[lo] and wall_rows[hi], true, "wall stands on both flank columns")
+		eq(wall_rows[lo + 1] or wall_rows[lo + 2] or wall_rows[lo + 3], nil, "no wall across the road")
+	end
 
 	-- A tower left out: plain curtain and a continuous gallery through its site.
 	local tower = towers[1]

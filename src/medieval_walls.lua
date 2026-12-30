@@ -1129,10 +1129,15 @@ end
 -- With `close_failed` (walled towns), an opening whose ramp fails has no pier
 -- either: the wall is built across it (close_openings).
 function M.inspect_graded(wall, ground, region, node_info, protected, close_failed)
-	local ramp, failures, footprints, graded, piers = M.grade_openings(wall.openings, ground, region,
+	local ramp, failures, footprints, graded, piers, flanks = M.grade_openings(wall.openings, ground, region,
 		node_info, protected, close_failed)
 	for _, c in ipairs(wall.openings) do c.graded = true end
-	local target = close_failed and #failures > 0 and M.close_openings(wall, failures) or wall
+	-- The flanks of a side street narrowed to its centre columns (#580) are
+	-- closed with wall too, but are no failure to report.
+	local closing = {}
+	for _, f in ipairs(failures) do closing[#closing + 1] = f end
+	if #flanks > 0 then closing[#closing + 1] = {columns = flanks} end
+	local target = close_failed and #closing > 0 and M.close_openings(wall, closing) or wall
 	local changes, omissions = M.inspect(target, ground, region, node_info, protected)
 	for _, c in ipairs(ramp) do changes[#changes + 1] = c end
 	return changes, omissions, failures, footprints, graded, piers
