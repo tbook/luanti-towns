@@ -374,12 +374,12 @@ and over the seed sweep.
 
 | | Jupiter | Vesta | hippodrome |
 | --- | --- | --- | --- |
-| catalog size (x, y, z) | 20 x 15 x 27 | 11 x 11 x 11 | 37 x 22 x 25 |
+| catalog size (x, y, z) | 20 x 15 x 27 | 12 x 11 x 11 | 37 x 22 x 25 |
 | ground_offset (file y of the site-ground row) | 1 (clay row; podium at y 2) | 0 (orange clay row) | 7 (grass/stone row; 7 buried rows below) |
-| main entrance, file-local (x, y, z), facing | (9, 3, 8), -Z: the cella's south double door (spruce, x 9..10) | (5, 2, 3), -Z: the one-node gap in the cella wall at file z 3 (the -Z side, which the import notes call the north wall), the only opening into the cella | (18, 8, 3), -Z: the central gap of the arcade on the long file -Z side (north-facing once rotated), behind the projecting portico (catalog correction, section 6) |
+| main entrance, file-local (x, y, z), facing | (9, 3, 8), -Z: the cella's south double door (spruce, x 9..10) | (6, 2, 3), -Z: the one-node gap in the cella wall at file z 3 (the -Z side, which the import notes call the north wall); a second opening faces the curia door | (18, 8, 3), -Z: the central gap of the arcade on the long file -Z side (north-facing once rotated), behind the projecting portico (catalog correction, section 6) |
 | entrance kind | door | opening | opening |
 | rotation | 0 (front -z, toward the forum) | 180 (front +z, toward the forum) | 180 (front +z, toward ring_north_outer) |
-| rotated footprint | x -10..9, z 80..106 | x 3..13, z -26..-16 | x -87..-51, z 41..65 (pre-#365: x -91..-55) |
+| rotated footprint | x -10..9, z 80..106 | x 3..14, z -26..-16 | x -87..-51, z 41..65 (pre-#365: x -91..-55) |
 | rotated entrance (plan) | (-1, 88); door spans x -1..0, centred on the cardo axis | (8, -19) | (-69, 62) (pre-#365: (-73, 62)) |
 | recess (entrance to box edge) | 8 nodes (front colonnade) | 3 nodes (step ring + colonnade) | 3 nodes (portico) |
 | first approach node outside footprint | (-1, 79), forecourt | (8, -15), forum | (-69, 66), ring_north_outer |
