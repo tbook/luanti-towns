@@ -25,7 +25,8 @@ local ground_samples = {
  basilica = {{x=0,y=2,z=0},'mcl_core:dirt_with_grass'},
  -- Jupiter and Vesta keep the Creative mesa clay ground (#341); the hippodrome was grassed in the workshop.
  temple_of_jupiter = {{x=0,y=1,z=0},'mcl_colorblocks:hardened_clay'},
- temple_of_vesta = {{x=0,y=0,z=0},'mcl_colorblocks:hardened_clay_orange'},
+ -- Vesta's x=0 column is the one-node joining strip to the curia (grass ground); the clay platform starts at x=1.
+ temple_of_vesta = {{x=1,y=0,z=0},'mcl_colorblocks:hardened_clay_orange'},
  hippodrome = {{x=0,y=7,z=0},'mcl_core:dirt_with_grass'},
  -- Odeon and publican's office (#526) sit flat on the ground row; the odeon's corner is cobble since its workshop repave.
  roman_odeon = {{x=0,y=0,z=0},'mcl_core:cobble'},

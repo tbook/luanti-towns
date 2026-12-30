@@ -98,7 +98,7 @@ axis **before** placement rotation; omitted facing defaults to `-Z`.
 | vespasianum | 10×8×8 | 1,3,3 | -X | 2 | No door. A 1-wide, 2-high opening in the -X wall at Y=3 over a hardened-clay threshold at Y=2, with gravel at (0,2,3) outside; the only air route into the room. Trapdoors inside, a water channel, a flower pot and an item frame. The ground cell at (7,2,1) became dirt in #375 (18 required node names, 1 metadata node, unchanged otherwise). |
 | basilica | 23×14×28 | 14,3,23 | +Z | 2 | Spruce double door at X=14..15 (Z=23) at Y=3 over a stone floor at Y=2, with air in front at Z=24..27 (the portico). Further spruce doors at X=10 and X=19 on the same face, a trapdoor above the central door, and dark oak doors elsewhere on the walls. This is the owner's basilica with its attached curia (the #211 capture is superseded). |
 | temple_of_jupiter | 20×15×27 | 9,3,8 | -Z | 1 | Spruce double door (X=9..10) into the cella at Z=8, over the quartz floor at Y=2 inside the front colonnade; a mirror door at Z=18 faces the rear porch. The clay ground rows (Y=0..1) are Creative mesa terrain. The #375 restyle (quartz and slab cladding, four trapdoors, a stair row on the rear porch) is captured: 25 required node names (was 21), 9 metadata nodes (unchanged). |
-| temple_of_vesta | 11×11×11 | 5,2,3 | -Z | 0 | No door. A one-node gap in the cella's north wall (Z=3) between two quartz pillars, over a quartz slab floor at Y=1 inside a ring colonnade; the other three cella walls are closed. Eternal fire on netherrack at the centre. The ground row (Y=0) is orange clay terrain. |
+| temple_of_vesta | 12×11×11 | 6,2,3 | -Z | 0 | No door. A one-node gap in the cella's north wall (Z=3) between two quartz pillars, over a quartz slab floor at Y=1 inside a ring colonnade. The cella's west wall (the side facing the curia) has a 1-wide, 3-high opening at Z=5 with quartz pillars either side and a lintel, in line with the eternal fire on netherrack at the centre; the west colonnade's middle column is removed there, and a quartz path (Y=1) runs out to X=0. X=0 is the joining column (grass ground at Y=0, path slab, block, slab at Z=4..6 at Y=1) that meets the curia's west wall. The ground row (Y=0) is orange clay terrain from X=1. |
 | hippodrome | 37×22×25 | 18,8,3 | -Z | 7 | Opening in the long -Z side's portico: the central arcade gap at X=18, Z=3 (air at Y=8..9) over stone at (18,7,3), aligned with the stair at (18,8,5)-(18,9,6). The west short-end doors at (2,8,7) and (2,8,19), the east end and a south door at (6,8,20) are secondary and not chosen (docs/roman_expansion_layout.md section 6). The surrounding ground row was grassed and graveled in the workshop; two of its cells, (12,7,3) and (13,7,3), are dirt since #375. Seven buried rows (clay, stone, dirt) hold the underground passage and chambers the owner wants kept, so they stay in the capture. |
 | villa | 46×20×26 | 26,2,22 | +Z | 0 | Main double wooden door at X=26..27; courtyard approach at Z=23. Dirt ground row at Y=0. Registered separately for rural Roman outskirts (#229). |
 
@@ -109,6 +109,18 @@ The main entrance is the central double door on the +Z face; the other doors are
 chosen. The metadata is 16 nodes. It was re-exported with `--only basilica` from a
 read-only snapshot of the workshop (source map `40e2389a...`); the top-level snapshot is unchanged.
 
+The Vesta/curia join: the owner hand-edited a generated town so the Temple of Vesta and the
+curia meet (a door in the curia's west wall at workshop (65,10..11,510), framed in
+diorite_smooth over 3 x 4 nodes, instead of hardened clay; Vesta's east colonnade centre column
+removed, its cella east wall opened and framed, three path slabs made quartz blocks, and one new
+column of path in the one-node gap). The edits were copied into the workshop builds
+(TownsWorkshop backup `TownsWorkshop-backup-before-vesta-curia-join`) and both were re-exported
+with `tools/reimport.py apply --ids temple_of_vesta,basilica`. Vesta's capture box is now
+(139,8,500)-(150,18,510), 12×11×11; the basilica's box and size are unchanged (23×14×28, 18
+metadata nodes, two more dark oak door halves). Vesta's X=0 column is grass at Y=0, as the workshop
+ground there, plus three path nodes at Y=1, so a town that places Vesta without the curia (none
+does) would show a short grassy stub with a quartz path on its east side.
+
 The vespasianum capture (#207) is the issue's box 285..294 × 7..14 × 406..413
 with the empty top row (Y=14) removed and a Y=6 dirt row added below, so two
 dirt rows sit under the Y=8 grass datum: world box (285,6,406)-(294,13,413),
@@ -118,7 +130,7 @@ opening; the layout work should confirm which side faces the street.
 
 The #341 captures come from the Creative world (boxes below, inclusive) via
 `tools/issue341_import`, placed unrotated at the workshop origins
-(100,7,500), (140,8,500) and (170,1,500) with their terrain rows unchanged, and
+(100,7,500), (140,8,500) and (170,1,500) with their terrain rows unchanged (Vesta later widened by one column to x=139, see below), and
 are fixed landmarks like the others; no entrance was part of the ticket, so the
 entrances above are simple picks. Temple of Jupiter is 65,12,1128 x 46,27,1103
 without its empty top row, plus the +Z roof row added in the workshop (world box (100,7,500)-(119,21,526), 20×15×27); Temple of Vesta is
