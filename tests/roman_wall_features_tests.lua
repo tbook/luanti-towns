@@ -763,3 +763,106 @@ do
 		eq(total > 0, true, label .. "the plan has gate and postern exits")
 	end
 end
+
+-- #587: a real Roman postern candidate, cleared the way generate_command does
+-- it: the whole wall first, then the placed feature. A trunk and leaves above
+-- the roof, and on the wall columns either side of the postern, are cut up to
+-- ground + 32 and no higher. The street-side strip and the road stub are only
+-- reported.
+do
+	local function tree_info(name)
+		if name == "mcl_core:tree" or name == "mcl_core:leaves" then return {walkable = true, tree = true} end
+		if name == "air" then return {walkable = false} end
+		return {walkable = true}
+	end
+	local function never() return false end
+	local postern
+	for _, c in ipairs(list) do
+		if c.asset == "roman_wall_postern" and not postern then postern = c end
+	end
+	assert(postern, "the plan has a Roman postern")
+	local top = postern.max.y
+	-- Every footprint column, and the wall columns either side of it along the wall.
+	local function columns(c)
+		local roof, seams = {}, {}
+		for x = c.min.x, c.max.x do for z = c.min.z, c.max.z do roof[#roof + 1] = {x, z} end end
+		if c.direction.x ~= 0 then
+			for x = c.min.x, c.max.x do seams[#seams + 1] = {x, c.min.z - 1}; seams[#seams + 1] = {x, c.max.z + 1} end
+		else
+			for z = c.min.z, c.max.z do seams[#seams + 1] = {c.min.x - 1, z}; seams[#seams + 1] = {c.max.x + 1, z} end
+		end
+		return roof, seams
+	end
+	-- Runs the clearing for `c` over trees placed by `place`; returns the survivors.
+	local function clear(c, place)
+		local nodes = {}
+		place(nodes)
+		local function get(x, y, z)
+			local n = nodes[vk(x, y, z)]
+			if n then return n end
+			return y <= G and "mcl_core:stone" or "air"
+		end
+		local region = {get = get}
+		local function apply(changes)
+			for _, ch in ipairs(changes) do
+				if ch.clearance then nodes[vk(ch.x, ch.y, ch.z)] = "air" end
+			end
+		end
+		apply((walls.inspect(wall, G, region, tree_info, never)))
+		local rem = features.remaining_wall(wall, {features.footprint(c)})
+		rem.placed_features, rem.road_openings = {c}, wall.openings
+		apply((walls.inspect(rem, G, region, tree_info, never)))
+		return nodes
+	end
+	local function tree_column(nodes, x, z, from, to)
+		for y = from, to do nodes[vk(x, y, z)] = "mcl_core:tree" end
+	end
+	local roof, seams = columns(postern)
+	local cx, cz = roof[1][1], roof[1][2]
+	local function place_roof(nodes)
+		for _, r in ipairs(roof) do tree_column(nodes, r[1], r[2], top + 1, G + 33) end
+		nodes[vk(postern.max.x, top + 2, postern.max.z)] = "mcl_core:leaves"
+		for _, s in ipairs(seams) do tree_column(nodes, s[1], s[2], top + 1, G + 33) end
+	end
+	local after = clear(postern, place_roof)
+	local roof_gap, seam_gap = 0, 0
+	for y = top + 1, G + 32 do
+		for _, r in ipairs(roof) do
+			if after[vk(r[1], y, r[2])] == "mcl_core:tree" then roof_gap = roof_gap + 1 end
+		end
+		for _, s in ipairs(seams) do
+			if after[vk(s[1], y, s[2])] == "mcl_core:tree" then seam_gap = seam_gap + 1 end
+		end
+	end
+	eq(roof_gap, 0, "Roman postern: trunk above the roof is cleared to ground + 32")
+	eq(seam_gap, 0, "Roman postern: trees on the wall columns beside it are cleared to ground + 32")
+	eq(after[vk(cx, G + 33, cz)], "mcl_core:tree", "Roman postern: a tree above ground + 32 is kept")
+	eq(after[vk(postern.max.x, top + 2, postern.max.z)], "air", "Roman postern: leaves above the roof are cleared")
+	-- The street strip and the road stub: no canopy left in the clearance band or
+	-- on the strip, the road slab stays, and a tree just past the band is kept.
+	local function canopy_left(nodes, x, z)
+		local left = 0
+		for y = G + 1, G + 32 do if nodes[vk(x, y, z)] == "mcl_core:tree" then left = left + 1 end end
+		return left
+	end
+	local band = walls.feature_clearance_positions(postern)
+	local stub = postern.outside_approach[1]
+	local slab = "mcl_stairs:slab_stonebrick"
+	local d = postern.direction
+	local past = {x = d.x > 0 and postern.max.x + walls.CLEARANCE + 1 or d.x < 0 and postern.min.x - walls.CLEARANCE - 1 or stub.x,
+		z = d.z > 0 and postern.max.z + walls.CLEARANCE + 1 or d.z < 0 and postern.min.z - walls.CLEARANCE - 1 or stub.z}
+	local canopy = clear(postern, function(nodes)
+		for _, b in ipairs(band) do tree_column(nodes, b.x, b.z, G + 1, G + 33) end
+		for _, sc in ipairs(postern.strip) do tree_column(nodes, sc.x, sc.z, G + 1, G + 33) end
+		tree_column(nodes, past.x, past.z, G + 1, G + 33)
+		nodes[vk(stub.x, G + 1, stub.z)] = slab
+	end)
+	local band_left = 0
+	for _, b in ipairs(band) do band_left = band_left + canopy_left(canopy, b.x, b.z) end
+	eq(band_left, 0, "Roman postern: no canopy is left in the clearance band, road stub included")
+	local strip_left = 0
+	for _, sc in ipairs(postern.strip) do strip_left = strip_left + canopy_left(canopy, sc.x, sc.z) end
+	eq(strip_left, 0, "Roman postern: no canopy is left above the street strip")
+	eq(canopy[vk(stub.x, G + 1, stub.z)], slab, "Roman postern: the road slab on the stub is unchanged")
+	eq(canopy_left(canopy, past.x, past.z), 32, "Roman postern: a tree just past the band is kept")
+end

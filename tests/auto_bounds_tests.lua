@@ -197,6 +197,32 @@ eq(aenv.outskirts_reach.y_max, 20 + S, "vertical reach")
 
 -- Plan envelopes from the real planner: medieval walled, medieval unwalled, Roman.
 local profile = assert(planner.landmark_profile(catalog.snapshot()))
+-- #587: the wall-feature stages of an envelope cover each placed feature's
+-- footprint, and a Roman postern's strip, up to ground + CLEARANCE_TOP.
+local function feature_stage_covers(e, x, y, z)
+	for name, s in pairs(e.stages) do
+		local b = s.box
+		if name:match("^wall_features") and x >= b.min.x and x <= b.max.x and y >= b.min.y and y <= b.max.y
+				and z >= b.min.z and z <= b.max.z then return true end
+	end
+	return false
+end
+-- Returns the number of uncovered points and of strip columns checked.
+local function feature_canopy_gaps(e, features, ground)
+	local top, missing, strips = ground + walls.CLEARANCE_TOP, 0, 0
+	for _, f in ipairs(features or {}) do
+		for x = f.min.x, f.max.x do for z = f.min.z, f.max.z do
+			if not feature_stage_covers(e, x, top, z) then missing = missing + 1 end
+		end end
+		for _, p in ipairs(f.strip or {}) do
+			strips = strips + 1
+			if not feature_stage_covers(e, p.x, top, p.z) then missing = missing + 1 end
+			if not feature_stage_covers(e, p.x, ground + 1, p.z) then missing = missing + 1 end
+		end
+	end
+	return missing, strips
+end
+local roman_strips_checked = 0
 local function state_for(plan, wall, wf)
 	local ground = 64
 	return {plan = plan, center = plan.center, ground_y = ground, reference_y = ground, wall = wall,
@@ -293,7 +319,11 @@ for _, seed in ipairs({20260101, 7, -123456}) do
 		local cands = features.candidates(wall, 64, catalog.entries, walls, function() end)
 		wf = features.select(cands, {}, m.streets, function() return false end) or {}
 	end
-	check_envelope("medieval walled " .. seed, select(1, env.plan_envelope(state_for(m, wall, wf))))
+	local medieval_env = select(1, env.plan_envelope(state_for(m, wall, wf)))
+	check_envelope("medieval walled " .. seed, medieval_env)
+	if medieval_env then
+		eq((feature_canopy_gaps(medieval_env, wf, 64)), 0, "medieval walled " .. seed .. ": feature stages cover footprints to ground + 32")
+	end
 	local u = planner.plan({x = 0, z = 0}, seed + 1, {landmarks = profile})
 	u.center = {x = 0, z = 0}
 	check_envelope("medieval unwalled " .. seed, select(1, env.plan_envelope(state_for(u, nil, nil))))
@@ -315,8 +345,14 @@ for _, seed in ipairs({20260101, 7, -123456}) do
 	for _, forced in ipairs({true, false}) do
 		local f = planner.plan({x = 0, z = 0}, seed, {town_type = "roman", force_walls = forced})
 		f.center = {x = 0, z = 0}
-		local fe = select(1, env.plan_envelope(roman_state(f)))
+		local roman_state_f = roman_state(f)
+		local fe = select(1, env.plan_envelope(roman_state_f))
 		check_envelope("roman walls=" .. tostring(forced) .. " " .. seed, fe)
+		if fe and forced then
+			local missing, strips = feature_canopy_gaps(fe, roman_state_f.wall_features, 64)
+			roman_strips_checked = roman_strips_checked + strips
+			eq(missing, 0, "roman walled " .. seed .. ": feature stages cover footprints and strips to ground + 32")
+		end
 		if fe then
 			eq(fe.stages.roman_walls, nil, "the provisional roman_walls stage is gone")
 			eq(fe.stages.walls ~= nil, forced, "wall stage iff walled (" .. seed .. ")")
@@ -343,6 +379,7 @@ for _, seed in ipairs({20260101, 7, -123456}) do
 	eq(declined, nil, "a walled Roman plan with no wall declines")
 	eq(code, "provider_failed", "missing Roman wall is a provider failure")
 end
+eq(roman_strips_checked > 0, true, "the Roman envelopes include postern strips to check")
 
 -- Walled medieval: the wall stages exist and the outside-road stage does not.
 do

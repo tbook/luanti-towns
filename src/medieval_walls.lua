@@ -542,6 +542,22 @@ function M.reserve_feature_clearance(feature, ground, protected)
    end
   end
  end
+ -- Footprint columns above the feature's own box, and the strip (#587).
+ local bounds = M.feature_footprint_clearance_bounds(feature, ground)
+ local cols = {}
+ if bounds then
+  for x = bounds.min.x, bounds.max.x do for z = bounds.min.z, bounds.max.z do
+   cols[#cols + 1] = {x = x, z = z, from = bounds.min.y}
+  end end
+ end
+ for _, p in ipairs(feature.strip or {}) do cols[#cols + 1] = {x = p.x, z = p.z, from = ground + 1} end
+ for _, c in ipairs(cols) do
+  for y = c.from, ground + M.CLEARANCE_TOP do
+   if protected({x=c.x,y=y,z=c.z}) then
+    feature.clearance_protected[c.x .. ":" .. y .. ":" .. c.z] = true
+   end
+  end
+ end
 end
 
 function M.feature_clearance_bounds(feature, ground)
@@ -552,6 +568,27 @@ function M.feature_clearance_bounds(feature, ground)
    b.max.x=math.max(b.max.x,p.x); b.max.z=math.max(b.max.z,p.z) end
  end
  return b
+end
+
+-- The strip between a street and a postern door, from above ground (#587).
+function M.feature_strip_clearance_bounds(feature, ground)
+ local b
+ for _, p in ipairs(feature.strip or {}) do
+  if not b then b={min={x=p.x,y=ground+1,z=p.z},max={x=p.x,y=ground+M.CLEARANCE_TOP,z=p.z}}
+  else b.min.x=math.min(b.min.x,p.x); b.min.z=math.min(b.min.z,p.z)
+   b.max.x=math.max(b.max.x,p.x); b.max.z=math.max(b.max.z,p.z) end
+ end
+ return b
+end
+
+-- Footprint columns are cleared only above the feature's own box, which its
+-- inspection already clears up to max.y; never below ground + 1 (#587).
+-- Returns nil when there is nothing above the box to clear.
+function M.feature_footprint_clearance_bounds(feature, ground)
+ if not (feature.min and feature.max and feature.max.y) then return nil end
+ local bottom, top = math.max(ground + 1, feature.max.y + 1), ground + M.CLEARANCE_TOP
+ if bottom > top then return nil end
+ return {min={x=feature.min.x,y=bottom,z=feature.min.z},max={x=feature.max.x,y=top,z=feature.max.z}}
 end
 
 function M.reserve(wall, ground, protected)
@@ -1055,6 +1092,22 @@ function M.inspect(wall, ground, region, node_info, protected)
 	for _, c in ipairs(changes) do
 		if c.name ~= "air" then wall_written[voxel_key(c.x,c.y,c.z)] = true end
 	end
+	-- Trees and vegetation only, from `bottom` up to CLEARANCE_TOP, in one column
+	-- of a placed feature (#587). Liquids, voxels the wall writes, protected and
+	-- reserved voxels stay, and so does every other node.
+	local function canopy_column(feature, x, z, bottom)
+		for y = bottom, ground + M.CLEARANCE_TOP do
+			local vk = voxel_key(x, y, z)
+			local have = region.get(x, y, z)
+			local info = node_info(have)
+			if have ~= "air" and have ~= "ignore" and info and not info.liquid and (info.tree or info.vegetation)
+					and not emitted_clear[vk] and not wall_written[vk] and not (feature.clearance_protected or {})[vk]
+					and not protected({x = x, y = y, z = z}) then
+				emitted_clear[vk] = true
+				changes[#changes + 1] = {x = x, y = y, z = z, name = "air", param2 = 0, clearance = true}
+			end
+		end
+	end
 	-- Clear only around features actually placed, keeping all road and feature
 	-- footprints and protected voxels intact.
 	for _, feature in ipairs(wall.placed_features or {}) do
@@ -1071,6 +1124,10 @@ function M.inspect(wall, ground, region, node_info, protected)
 	    if p.x == approach.x + n * approach.direction.x and p.z == approach.z + n * approach.direction.z then road = true end
 	   end
 	  end
+	  if road and not feature_cells[k] and not wall_core[k] then
+	   -- A road stub in the band keeps its road nodes; only canopy goes (#587).
+	   canopy_column(feature, p.x, p.z, ground + 1)
+	  end
 	  if not road and not feature_cells[k] and not wall_core[k] then
 	   for y = ground + 1, ground + M.CLEARANCE_TOP do
 	    local vk = voxel_key(p.x,y,p.z)
@@ -1086,6 +1143,17 @@ function M.inspect(wall, ground, region, node_info, protected)
 	   end
 	  end
 	 end
+		-- The footprint itself (#587): trees and vegetation above a placed feature
+		-- are cleared up to CLEARANCE_TOP, as above the wall. Liquids, other nodes
+		-- and protected voxels stay.
+		local box = M.feature_footprint_clearance_bounds(feature, ground)
+		if box then
+			for x = box.min.x, box.max.x do
+				for z = box.min.z, box.max.z do canopy_column(feature, x, z, box.min.y) end
+			end
+		end
+		-- The Roman strip between the street and a postern door (#587).
+		for _, p in ipairs(feature.strip or {}) do canopy_column(feature, p.x, p.z, ground + 1) end
 	end
 	for _, change in ipairs(changes) do
 		local existing = region.get(change.x, change.y, change.z)

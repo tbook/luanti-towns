@@ -39,6 +39,165 @@ do
 		eq(seen["2:1:3"],nil,"liquid is preserved")
 		eq(seen["0:0:4"],nil,"ground surface is preserved")
 	end
+	-- #587: a placed postern, gatehouse or tower clears trees and vegetation above
+	-- its whole footprint up to ground + CLEARANCE_TOP, not only the apron beside
+	-- it. Buildings, terrain, liquids and protected nodes above it stay.
+	do
+		local function tree_info(name)
+			if name == "mcl_core:tree" or name == "mcl_core:leaves" then return {walkable = true, tree = true} end
+			if name == "mcl_flowers:grass" then return {walkable = false, vegetation = true} end
+			if name == "mcl_core:water_source" then return {walkable = false, liquid = true} end
+			if name == "air" then return {walkable = false} end
+			return {walkable = true}
+		end
+		local shapes = {
+			{label = "postern", top = 7, feature = {min = {x = 0, y = 0, z = 3}, max = {x = 2, y = 7, z = 12},
+				direction = {x = 1, z = 0}, postern = true}},
+			{label = "gatehouse", top = 12, feature = {min = {x = 0, y = 0, z = -4}, max = {x = 6, y = 12, z = 4},
+				direction = {x = 0, z = 1}, tower = true}},
+			{label = "tower", top = 14, feature = {min = {x = 0, y = 0, z = 0}, max = {x = 4, y = 14, z = 4},
+				corner = {direction = {x = 1, z = 1}}, tower = true}},
+		}
+		for _, shape in ipairs(shapes) do
+			local f, top = shape.feature, shape.top
+			local cx, cz = f.min.x + 1, f.min.z + 1
+			local nodes = {}
+			local function put(x, y, z, name) nodes[x .. ":" .. y .. ":" .. z] = name end
+			for y = top + 1, top + 6 do put(cx, y, cz, "mcl_core:tree") end
+			put(f.max.x, top + 7, f.max.z, "mcl_core:leaves")
+			put(cx, 32, cz, "mcl_core:tree")
+			put(cx, 33, cz, "mcl_core:tree")
+			put(cx + 1, top + 2, cz + 1, "mcl_flowers:grass")
+			put(cx, top + 3, cz + 3, "test:building")
+			put(cx, top + 4, cz + 2, "mcl_core:water_source")
+			put(cx, top + 9, cz + 2, "mcl_core:stone")
+			put(cx + 1, top + 5, cz + 4, "mcl_core:tree")
+			-- Nodes inside the building's own box belong to it and must survive (#587).
+			put(cx, 3, cz, "mcl_core:tree")
+			put(cx, top, cz, "mcl_core:leaves")
+			put(cx + 1, 2, cz + 1, "mcl_flowers:grass")
+			local protected_key = (cx + 1) .. ":" .. (top + 5) .. ":" .. (cz + 4)
+			local region = {get = function(x, y, z) return nodes[x .. ":" .. y .. ":" .. z] or "air" end}
+			local function protect(pos) return pos.x .. ":" .. pos.y .. ":" .. pos.z == protected_key end
+			local placed_wall = {cells = {}, openings = {}, placed_features = {f}}
+			local changes = walls.inspect(placed_wall, 0, region, tree_info, function() return false end)
+			local cut = {}
+			for _, c in ipairs(changes) do
+				if c.name == "air" then cut[c.x .. ":" .. c.y .. ":" .. c.z] = true end
+			end
+			local all_trunk = true
+			for _, y in ipairs({top + 1, top + 3, top + 6, 32}) do
+				if not cut[cx .. ":" .. y .. ":" .. cz] then all_trunk = false end
+			end
+			eq(all_trunk, true, shape.label .. " trunk above the footprint is cleared to ground + 32")
+			eq(cut[f.max.x .. ":" .. (top + 7) .. ":" .. f.max.z], true, shape.label .. " leaves above the footprint are cleared")
+			eq(cut[cx + 1 .. ":" .. (top + 2) .. ":" .. (cz + 1)], true, shape.label .. " grass above the footprint is cleared")
+			eq(cut[cx .. ":33:" .. cz], nil, shape.label .. " tree above ground + 32 stays")
+			eq(cut[cx .. ":" .. (top + 3) .. ":" .. (cz + 3)], nil, shape.label .. " building above the footprint stays")
+			eq(cut[cx .. ":" .. (top + 4) .. ":" .. (cz + 2)], nil, shape.label .. " water above the footprint stays")
+			eq(cut[cx .. ":" .. (top + 9) .. ":" .. (cz + 2)], nil, shape.label .. " terrain above the footprint stays")
+			eq(cut[(cx + 1) .. ":" .. (top + 5) .. ":" .. (cz + 4)], true, shape.label .. " unprotected tree is cleared")
+			eq(cut[cx .. ":3:" .. cz], nil, shape.label .. " tree inside the building box survives")
+			eq(cut[cx .. ":" .. top .. ":" .. cz], nil, shape.label .. " leaves at the building top survive")
+			eq(cut[(cx + 1) .. ":2:" .. (cz + 1)], nil, shape.label .. " vegetation inside the building box survives")
+			-- Protection is checked live, and the reservation snapshot covers the footprint too.
+			local reserved = {}
+			for k, v in pairs(f) do reserved[k] = v end
+			walls.reserve_feature_clearance(reserved, 0, protect)
+			local kept = walls.inspect({cells = {}, openings = {}, placed_features = {reserved}}, 0, region,
+				tree_info, function() return false end)
+			local kept_protected = true
+			for _, c in ipairs(kept) do
+				if c.x == cx + 1 and c.y == top + 5 and c.z == cz + 4 then kept_protected = false end
+			end
+			eq(kept_protected, true, shape.label .. " reserved protected tree stays")
+			local live = walls.inspect({cells = {}, openings = {}, placed_features = {f}}, 0, region,
+				tree_info, protect)
+			local live_protected = true
+			for _, c in ipairs(live) do
+				if c.x == cx + 1 and c.y == top + 5 and c.z == cz + 4 then live_protected = false end
+			end
+			eq(live_protected, true, shape.label .. " live protected tree stays")
+			-- An omitted feature is not placed, so it clears nothing above its footprint.
+			local omitted = walls.inspect({cells = {}, openings = {}, placed_features = {}}, 0, region,
+				tree_info, function() return false end)
+			eq(#omitted, 0, shape.label .. " omitted feature leaves the trees alone")
+			local fb = walls.feature_footprint_clearance_bounds(f, 0)
+			eq(fb.min.x == f.min.x and fb.max.x == f.max.x and fb.min.z == f.min.z and fb.max.z == f.max.z
+				and fb.min.y == top + 1 and fb.max.y == 32, true, shape.label .. " footprint read box starts above the box and reaches ground + 32")
+		end
+	end
+	-- #587: the real wall_tower_inline_alt template keeps its own tree node (a
+	-- spruce bark inside the building box). Only the space above its box is cut.
+	do
+		local read_mts = dofile("tests/mts_reader.lua")
+		local schematic = read_mts("schematics/templates/wall_tower_inline_alt.mts")
+		local ox, oy, oz = 10, 0, 10
+		local top = schematic.size.y - 1
+		local f = {min = {x = ox, y = oy, z = oz},
+			max = {x = ox + schematic.size.x - 1, y = oy + top, z = oz + schematic.size.z - 1},
+			corner = {direction = {x = 1, z = 1}}, tower = true}
+		local nodes = {}
+		local bark_inside = false
+		for x = 0, schematic.size.x - 1 do for y = 0, schematic.size.y - 1 do for z = 0, schematic.size.z - 1 do
+			local name = schematic.at(x, y, z)
+			if name ~= "air" then nodes[(ox + x) .. ":" .. (oy + y) .. ":" .. (oz + z)] = name end
+			if name == "mcl_core:sprucetree_bark" then bark_inside = true end
+		end end end
+		eq(bark_inside, true, "the inline alt template contains a tree node inside its box")
+		local trunk_x, trunk_z = ox + 1, oz + 1
+		for y = oy + top + 1, oy + top + 4 do nodes[trunk_x .. ":" .. y .. ":" .. trunk_z] = "mcl_core:tree" end
+		local region = {get = function(x, y, z) return nodes[x .. ":" .. y .. ":" .. z] or "air" end}
+		local node_info = function(name)
+			if name == "air" then return {walkable = false} end
+			if name == "mcl_core:tree" or name == "mcl_core:sprucetree_bark" or name == "mcl_core:leaves" then
+				return {walkable = true, tree = true}
+			end
+			return {walkable = true}
+		end
+		local changes = walls.inspect({cells = {}, openings = {}, placed_features = {f}}, oy, region,
+			node_info, function() return false end)
+		local inside_cut, above_cut = 0, 0
+		for _, c in ipairs(changes) do
+			if c.x >= ox and c.x <= f.max.x and c.z >= oz and c.z <= f.max.z and c.y <= f.max.y then
+				inside_cut = inside_cut + 1
+			elseif c.name == "air" and c.x == trunk_x and c.z == trunk_z then
+				above_cut = above_cut + 1
+			end
+		end
+		eq(inside_cut, 0, "nothing inside the inline alt template box is cut, its bark included")
+		eq(above_cut, 4, "the trunk above the template box is cut")
+	end
+	-- #587: a placed gate clears canopy in its band road columns from ground + 1,
+	-- but keeps the road's own slab and any tree past the band.
+	do
+		local gate = {min = {x = 0, y = 0, z = -4}, max = {x = 6, y = 12, z = 4},
+			direction = {x = 0, z = 1}, tower = true,
+			outside_approach = {{x = 3, z = 5, direction = {x = 0, z = 1}}}}
+		local nodes = {}
+		for y = 1, 32 do nodes["3:" .. y .. ":7"] = "mcl_core:tree" end
+		nodes["3:2:7"] = "mcl_stairs:stair_stonebrick"
+		nodes["3:20:9"] = "mcl_core:tree"
+		nodes["3:20:10"] = "mcl_core:tree"
+		local region = {get = function(x, y, z) return nodes[x .. ":" .. y .. ":" .. z] or "air" end}
+		local gate_info = function(name)
+			if name == "mcl_core:tree" then return {walkable = true, tree = true} end
+			if name == "air" then return {walkable = false} end
+			return {walkable = true}
+		end
+		local changes = walls.inspect({cells = {}, openings = {}, placed_features = {gate}}, 0, region,
+			gate_info, function() return false end)
+		local cut = {}
+		for _, c in ipairs(changes) do if c.name == "air" then cut[c.x .. ":" .. c.y .. ":" .. c.z] = true end end
+		local stub_clear = true
+		for y = 1, 32 do
+			if y ~= 2 and not cut["3:" .. y .. ":7"] then stub_clear = false end
+		end
+		eq(stub_clear, true, "gate: canopy in a band road column is cleared from ground + 1")
+		eq(cut["3:2:7"], nil, "gate: the road stair in the band column stays")
+		eq(cut["3:20:9"], true, "gate: a tree inside the band is cleared")
+		eq(cut["3:20:10"], nil, "gate: a tree just past the band is kept")
+	end
 	local metadata_cleared, timers_stopped = {}, 0
 	walls.clear_metadata({
 		get_meta = function(pos)
@@ -1542,4 +1701,117 @@ do
 			end
 		end
 	end
+end
+
+-- #587: a real medieval postern from a generated town (medieval_planner, real
+-- catalog entry), cleared the way generate_command does it: the whole wall
+-- first, then the placed feature. Trunk and leaves above the roof, and on the
+-- wall columns either side of it, are cut up to ground + 32 and no higher.
+-- The road stub is only reported.
+do
+	local walls = dofile("src/medieval_walls.lua")
+	local medieval_planner = dofile("src/medieval_planner.lua")
+	local medieval_features = dofile("src/medieval_wall_features.lua")
+	local profile = assert(planner.landmark_profile(catalog.snapshot()))
+	local town = assert(medieval_planner.plan({x = 0, z = 0}, 1, profile,
+		{int = function(a) return a end}, {quadrant = 0, castle_east = true, turn = 0}))
+	local wall = assert(walls.plan(town, true))
+	local postern
+	for _, c in ipairs(medieval_features.candidates(wall, 0, catalog.entries, walls)) do
+		if c.asset == "wall_postern" and not postern then postern = c end
+	end
+	assert(postern, "the generated town has a medieval postern")
+	local G = 0
+	local top = postern.max.y
+	local function tree_info(name)
+		if name == "mcl_core:tree" or name == "mcl_core:leaves" then return {walkable = true, tree = true} end
+		if name == "air" then return {walkable = false} end
+		return {walkable = true}
+	end
+	local function key(x, y, z) return x .. ":" .. y .. ":" .. z end
+	local function clear(c, place)
+		local nodes = {}
+		place(nodes)
+		local region = {get = function(x, y, z)
+			local n = nodes[key(x, y, z)]
+			if n then return n end
+			return y <= G and "mcl_core:stone" or "air"
+		end}
+		local function apply(changes)
+			for _, ch in ipairs(changes) do
+				if ch.clearance then nodes[key(ch.x, ch.y, ch.z)] = "air" end
+			end
+		end
+		apply((walls.inspect(wall, G, region, tree_info, function() return false end)))
+		local rem = medieval_features.remaining_wall(wall, {medieval_features.footprint(c)})
+		rem.placed_features, rem.road_openings = {c}, wall.openings
+		apply((walls.inspect(rem, G, region, tree_info, function() return false end)))
+		return nodes
+	end
+	local function tree_column(nodes, x, z, from, to)
+		for y = from, to do nodes[key(x, y, z)] = "mcl_core:tree" end
+	end
+	-- Every footprint column, and the wall columns either side of it along the wall.
+	local roof, seams = {}, {}
+	for x = postern.min.x, postern.max.x do for z = postern.min.z, postern.max.z do roof[#roof + 1] = {x, z} end end
+	-- Only the wall's own columns count as the seam; the town-side column beside
+	-- the postern's inner edge is not a wall column and is reported below.
+	local wall_at, inner = {}, {}
+	for _, c in ipairs(wall.cells) do wall_at[c.x .. ":" .. c.z] = true end
+	local function seam_column(x, z)
+		if wall_at[x .. ":" .. z] then seams[#seams + 1] = {x, z} else inner[#inner + 1] = {x, z} end
+	end
+	if postern.direction.x ~= 0 then
+		for x = postern.min.x, postern.max.x do seam_column(x, postern.min.z - 1); seam_column(x, postern.max.z + 1) end
+	else
+		for z = postern.min.z, postern.max.z do seam_column(postern.min.x - 1, z); seam_column(postern.max.x + 1, z) end
+	end
+	local cx, cz = roof[1][1], roof[1][2]
+	local after = clear(postern, function(nodes)
+		for _, r in ipairs(roof) do tree_column(nodes, r[1], r[2], top + 1, G + 33) end
+		nodes[key(postern.max.x, top + 2, postern.max.z)] = "mcl_core:leaves"
+		for _, s in ipairs(seams) do tree_column(nodes, s[1], s[2], top + 1, G + 33) end
+		for _, s in ipairs(inner) do tree_column(nodes, s[1], s[2], G + 1, G + 32) end
+	end)
+	local roof_gap, seam_gap = 0, 0
+	for y = top + 1, G + 32 do
+		for _, r in ipairs(roof) do
+			if after[key(r[1], y, r[2])] == "mcl_core:tree" then roof_gap = roof_gap + 1 end
+		end
+		for _, s in ipairs(seams) do
+			if after[key(s[1], y, s[2])] == "mcl_core:tree" then seam_gap = seam_gap + 1 end
+		end
+	end
+	eq(roof_gap, 0, "medieval postern: trunk above the roof is cleared to ground + 32")
+	eq(seam_gap, 0, "medieval postern: trees on the wall columns beside it are cleared to ground + 32")
+	eq(after[key(cx, G + 33, cz)], "mcl_core:tree", "medieval postern: a tree above ground + 32 is kept")
+	eq(after[key(postern.max.x, top + 2, postern.max.z)], "air", "medieval postern: leaves above the roof are cleared")
+	local inner_left = 0
+	for _, c in ipairs(inner) do
+		for y = G + 1, G + 32 do if after[key(c[1], y, c[2])] == "mcl_core:tree" then inner_left = inner_left + 1 end end
+	end
+	print(("INFO #587 medieval postern: town-side neighbours beside the inner edge keep %d canopy nodes"):format(inner_left))
+	-- The road stub: no canopy left in the clearance band, the road slab stays,
+	-- and a tree just past the band is kept.
+	local function canopy_left(nodes, x, z)
+		local left = 0
+		for y = G + 1, G + 32 do if nodes[key(x, y, z)] == "mcl_core:tree" then left = left + 1 end end
+		return left
+	end
+	local band = walls.feature_clearance_positions(postern)
+	local stub = postern.outside_approach[1]
+	local slab = "mcl_stairs:slab_stonebrick"
+	local d = postern.direction
+	local past = {x = d.x > 0 and postern.max.x + walls.CLEARANCE + 1 or d.x < 0 and postern.min.x - walls.CLEARANCE - 1 or stub.x,
+		z = d.z > 0 and postern.max.z + walls.CLEARANCE + 1 or d.z < 0 and postern.min.z - walls.CLEARANCE - 1 or stub.z}
+	local canopy = clear(postern, function(nodes)
+		for _, b in ipairs(band) do tree_column(nodes, b.x, b.z, G + 1, G + 33) end
+		tree_column(nodes, past.x, past.z, G + 1, G + 33)
+		nodes[key(stub.x, G + 1, stub.z)] = slab
+	end)
+	local band_left = 0
+	for _, b in ipairs(band) do band_left = band_left + canopy_left(canopy, b.x, b.z) end
+	eq(band_left, 0, "medieval postern: no canopy is left in the clearance band, road stub included")
+	eq(canopy[key(stub.x, G + 1, stub.z)], slab, "medieval postern: the road slab on the stub is unchanged")
+	eq(canopy_left(canopy, past.x, past.z), 32, "medieval postern: a tree just past the band is kept")
 end
