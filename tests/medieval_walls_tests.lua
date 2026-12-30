@@ -168,6 +168,36 @@ do
 		eq(inside_cut, 0, "nothing inside the inline alt template box is cut, its bark included")
 		eq(above_cut, 4, "the trunk above the template box is cut")
 	end
+	-- #587: a placed gate clears canopy in its band road columns from ground + 1,
+	-- but keeps the road's own slab and any tree past the band.
+	do
+		local gate = {min = {x = 0, y = 0, z = -4}, max = {x = 6, y = 12, z = 4},
+			direction = {x = 0, z = 1}, tower = true,
+			outside_approach = {{x = 3, z = 5, direction = {x = 0, z = 1}}}}
+		local nodes = {}
+		for y = 1, 32 do nodes["3:" .. y .. ":7"] = "mcl_core:tree" end
+		nodes["3:2:7"] = "mcl_stairs:stair_stonebrick"
+		nodes["3:20:9"] = "mcl_core:tree"
+		nodes["3:20:10"] = "mcl_core:tree"
+		local region = {get = function(x, y, z) return nodes[x .. ":" .. y .. ":" .. z] or "air" end}
+		local gate_info = function(name)
+			if name == "mcl_core:tree" then return {walkable = true, tree = true} end
+			if name == "air" then return {walkable = false} end
+			return {walkable = true}
+		end
+		local changes = walls.inspect({cells = {}, openings = {}, placed_features = {gate}}, 0, region,
+			gate_info, function() return false end)
+		local cut = {}
+		for _, c in ipairs(changes) do if c.name == "air" then cut[c.x .. ":" .. c.y .. ":" .. c.z] = true end end
+		local stub_clear = true
+		for y = 1, 32 do
+			if y ~= 2 and not cut["3:" .. y .. ":7"] then stub_clear = false end
+		end
+		eq(stub_clear, true, "gate: canopy in a band road column is cleared from ground + 1")
+		eq(cut["3:2:7"], nil, "gate: the road stair in the band column stays")
+		eq(cut["3:20:9"], true, "gate: a tree inside the band is cleared")
+		eq(cut["3:20:10"], nil, "gate: a tree just past the band is kept")
+	end
 	local metadata_cleared, timers_stopped = {}, 0
 	walls.clear_metadata({
 		get_meta = function(pos)
@@ -1761,9 +1791,27 @@ do
 		for y = G + 1, G + 32 do if after[key(c[1], y, c[2])] == "mcl_core:tree" then inner_left = inner_left + 1 end end
 	end
 	print(("INFO #587 medieval postern: town-side neighbours beside the inner edge keep %d canopy nodes"):format(inner_left))
+	-- The road stub: no canopy left in the clearance band, the road slab stays,
+	-- and a tree just past the band is kept.
+	local function canopy_left(nodes, x, z)
+		local left = 0
+		for y = G + 1, G + 32 do if nodes[key(x, y, z)] == "mcl_core:tree" then left = left + 1 end end
+		return left
+	end
+	local band = walls.feature_clearance_positions(postern)
 	local stub = postern.outside_approach[1]
-	local stub_nodes = clear(postern, function(n) tree_column(n, stub.x, stub.z, G + 1, G + 32) end)
-	local stub_left = 0
-	for y = G + 1, G + 32 do if stub_nodes[key(stub.x, y, stub.z)] == "mcl_core:tree" then stub_left = stub_left + 1 end end
-	print(("INFO #587 medieval postern: road stub (%d,%d) keeps %d of 32 canopy nodes"):format(stub.x, stub.z, stub_left))
+	local slab = "mcl_stairs:slab_stonebrick"
+	local d = postern.direction
+	local past = {x = d.x > 0 and postern.max.x + walls.CLEARANCE + 1 or d.x < 0 and postern.min.x - walls.CLEARANCE - 1 or stub.x,
+		z = d.z > 0 and postern.max.z + walls.CLEARANCE + 1 or d.z < 0 and postern.min.z - walls.CLEARANCE - 1 or stub.z}
+	local canopy = clear(postern, function(nodes)
+		for _, b in ipairs(band) do tree_column(nodes, b.x, b.z, G + 1, G + 33) end
+		tree_column(nodes, past.x, past.z, G + 1, G + 33)
+		nodes[key(stub.x, G + 1, stub.z)] = slab
+	end)
+	local band_left = 0
+	for _, b in ipairs(band) do band_left = band_left + canopy_left(canopy, b.x, b.z) end
+	eq(band_left, 0, "medieval postern: no canopy is left in the clearance band, road stub included")
+	eq(canopy[key(stub.x, G + 1, stub.z)], slab, "medieval postern: the road slab on the stub is unchanged")
+	eq(canopy_left(canopy, past.x, past.z), 32, "medieval postern: a tree just past the band is kept")
 end

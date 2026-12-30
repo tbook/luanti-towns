@@ -832,14 +832,31 @@ do
 	eq(seam_gap, 0, "Roman postern: trees on the wall columns beside it are cleared to ground + 32")
 	eq(after[vk(cx, G + 33, cz)], "mcl_core:tree", "Roman postern: a tree above ground + 32 is kept")
 	eq(after[vk(postern.max.x, top + 2, postern.max.z)], "air", "Roman postern: leaves above the roof are cleared")
-	-- Reported, not asserted: canopy above the street strip and the road stub.
-	local strip, stub = postern.strip[1], postern.outside_approach[1]
-	local function survivors(x, z)
-		local nodes = clear(postern, function(n) tree_column(n, x, z, G + 1, G + 32) end)
+	-- The street strip and the road stub: no canopy left in the clearance band or
+	-- on the strip, the road slab stays, and a tree just past the band is kept.
+	local function canopy_left(nodes, x, z)
 		local left = 0
 		for y = G + 1, G + 32 do if nodes[vk(x, y, z)] == "mcl_core:tree" then left = left + 1 end end
 		return left
 	end
-	print(("INFO #587 Roman postern: strip column (%d,%d) keeps %d of 32 canopy nodes; road stub (%d,%d) keeps %d of 32")
-		:format(strip.x, strip.z, survivors(strip.x, strip.z), stub.x, stub.z, survivors(stub.x, stub.z)))
+	local band = walls.feature_clearance_positions(postern)
+	local stub = postern.outside_approach[1]
+	local slab = "mcl_stairs:slab_stonebrick"
+	local d = postern.direction
+	local past = {x = d.x > 0 and postern.max.x + walls.CLEARANCE + 1 or d.x < 0 and postern.min.x - walls.CLEARANCE - 1 or stub.x,
+		z = d.z > 0 and postern.max.z + walls.CLEARANCE + 1 or d.z < 0 and postern.min.z - walls.CLEARANCE - 1 or stub.z}
+	local canopy = clear(postern, function(nodes)
+		for _, b in ipairs(band) do tree_column(nodes, b.x, b.z, G + 1, G + 33) end
+		for _, sc in ipairs(postern.strip) do tree_column(nodes, sc.x, sc.z, G + 1, G + 33) end
+		tree_column(nodes, past.x, past.z, G + 1, G + 33)
+		nodes[vk(stub.x, G + 1, stub.z)] = slab
+	end)
+	local band_left = 0
+	for _, b in ipairs(band) do band_left = band_left + canopy_left(canopy, b.x, b.z) end
+	eq(band_left, 0, "Roman postern: no canopy is left in the clearance band, road stub included")
+	local strip_left = 0
+	for _, sc in ipairs(postern.strip) do strip_left = strip_left + canopy_left(canopy, sc.x, sc.z) end
+	eq(strip_left, 0, "Roman postern: no canopy is left above the street strip")
+	eq(canopy[vk(stub.x, G + 1, stub.z)], slab, "Roman postern: the road slab on the stub is unchanged")
+	eq(canopy_left(canopy, past.x, past.z), 32, "Roman postern: a tree just past the band is kept")
 end

@@ -457,6 +457,9 @@ local function build_urban(result, automatic_context, done, publication)
 				if walls.feature_footprint_clearance_bounds(feature, result.ground_y) then
 					boxes[#boxes + 1] = walls.feature_footprint_clearance_bounds(feature, result.ground_y)
 				end
+				if walls.feature_strip_clearance_bounds(feature, result.ground_y) then
+					boxes[#boxes + 1] = walls.feature_strip_clearance_bounds(feature, result.ground_y)
+				end
 				if feature.outside_approach then
 					boxes[#boxes + 1] = walls.approach_bounds(feature.outside_approach, result.ground_y)
 				end
@@ -951,6 +954,9 @@ local function build(result, done, automatic_context)
 			boxes[#boxes + 1] = walls.feature_clearance_bounds(feature, result.ground_y)
 			if walls.feature_footprint_clearance_bounds(feature, result.ground_y) then
 				boxes[#boxes + 1] = walls.feature_footprint_clearance_bounds(feature, result.ground_y)
+			end
+			if walls.feature_strip_clearance_bounds(feature, result.ground_y) then
+				boxes[#boxes + 1] = walls.feature_strip_clearance_bounds(feature, result.ground_y)
 			end
 			boxes[#boxes + 1] = {min = {x = feature.min.x,
 				y = feature.min.y - towns.medieval_wall_features.FOUNDATION_DEPTH, z = feature.min.z}, max = feature.max}
