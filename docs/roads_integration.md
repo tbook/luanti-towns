@@ -182,6 +182,35 @@ still reports `wall_postern`), `wall_opening` (a bare wall opening graded like a
 Planned openings from the planner are not exits: an exit exists only after its
 nodes were written and verified.
 
+**Apron (#576).** The ground at the connector seam is eased so a road can start
+there. A ramp does not end on a lip: while the next row is 1 or 2 nodes higher,
+or 2 lower, than its last node, it keeps grading for at most 3 more rows (the
+first row that ends it cleanly is the fallback). If the continuation then
+meets water, an obstruction, a protected node or no clean ending, the road
+ends at that fallback row instead of being lost. Past the ramp the natural
+ground, over the exit's columns plus 2 nodes each side, is cut or filled with
+its own surface material (never cobble). Rows 0 to 3 past the ramp (`k = 0` is
+the seam) are flush with the last ramp node, so a one-node drop is filled
+level. From row 4 the natural ground is left alone while it is within
+`floor(k / 4)` nodes of the landing level (1 in 4); otherwise the apron moves
+toward it by at most one node per row, so it rejoins the ground without a new
+wall (where the ground itself is 1 in 1 or steeper it may not converge). The
+side bank steps by at most one node per column. The apron runs 12 rows, or
+fewer when a long ramp leaves less room in the reserved approach (19 rows).
+Trunks standing on a changed column are cleared whole. The apron is not part
+of `profile` and is not verified. Water, buildings, unknown nodes and
+protected nodes are never touched. Only the first 4 rows (the seam row and the landing cap Roads needs)
+are required: if one of the road's width columns there meets such a node, if it
+needs more than 4 nodes of cut or fill, or if a 16-row ramp leaves fewer than 4
+rows of the reserved approach, the stub is kept and the exit is **not
+published** (logged as omitted, with the reason). A problem in a later row
+just ends the apron there, backing up a row at a time if stopping would leave
+a step of more than one node to the natural ground. Beside the road a blocked
+column is simply skipped. Mud (`mcl_mud:mud`) counts as natural ground in the
+apron, as it does for Roads; mangrove roots do not. Flat ground is not
+changed. The apron fits the access corridor below and the town's
+automatic-envelope approach bounds, which are unchanged.
+
 **Access corridor (#481).** Towns keeps a strip beyond each published exit free
 of outskirts plots and outskirts terraforming. Its far end is at step `L`
 (the connector seam) and it runs 12 nodes outward from there; across the

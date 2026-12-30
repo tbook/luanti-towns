@@ -1,7 +1,8 @@
 -- Golden pin (#547): medieval plan/bounds/reserve/inspect/inspect_graded output
 -- on synthetic terrain must stay byte-identical while wall styles are added.
 -- The digest was taken from the code before any style work. A deliberate change
--- to medieval wall output must re-pin it; nothing else should.
+-- to medieval wall output must re-pin it; nothing else should. Re-pinned for
+-- the road-stub apron (#576): only the sloped-terrain cases changed.
 local eq = ...
 local walls = dofile("src/medieval_walls.lua")
 
@@ -126,4 +127,4 @@ for _, seed in ipairs({1, 2, 3, 6}) do
 	for _, name in ipairs(names) do total[#total + 1] = seed .. name .. run(seed, name) end
 end
 local text = table.concat(total, "\n")
-eq(digest(text), "8a8eead64c4ddc26:2101861", "medieval wall output matches the pre-style golden digest")
+eq(digest(text), "12734d59d7947686:2102813", "medieval wall output matches the pre-style golden digest")

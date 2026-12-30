@@ -1271,7 +1271,11 @@ do
 		eq(#failures, 0, "rising terrain is graded")
 		for i = 2, 5 do eq(o[i].graded, true, "every ramp column is flagged graded") end
 		local rows = {}
-		for _, c in ipairs(changes) do rows[c.z] = true end
+		-- The apron (#576) may ease natural ground beside the road; the cobble ramp
+		-- itself stays within the outside road width.
+		for _, c in ipairs(changes) do
+			if c.name:match("cobble") then rows[c.z] = true end
+		end
 		for z = 1, 4 do eq(rows[z], true, "ramp covers column " .. z) end
 		eq(rows[0] == nil and rows[5] == nil, true, "ramp stays within the outside road width")
 		_, failures, at = grade("principal", 6, function(x) return x >= 3 and 1 or 0 end)

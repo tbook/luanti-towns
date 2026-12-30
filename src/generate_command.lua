@@ -93,8 +93,17 @@ end
 -- Record a graded approach as a candidate exit (Roads integration, #458); call
 -- it after the approach's writes succeeded. Candidates are re-read from the
 -- world in publish_exits before being trusted.
-local function record_exit(result, source, columns, direction, length, profile)
+-- With `unpublished` (the reason the ground past the stub could not be eased
+-- for a road to start from, #576) the stub stays but is recorded as omitted
+-- instead of becoming a candidate.
+local function record_exit(result, source, columns, direction, length, profile, unpublished)
 	if type(columns) ~= "table" or #columns == 0 or not profile then return end
+	if unpublished then
+		result.exit_omissions = result.exit_omissions or {}
+		result.exit_omissions[#result.exit_omissions + 1] = {reason = ("exit at %d,%d facing %+d,%+d not published: %s")
+			:format(columns[1].x, columns[1].z, direction.x, direction.z, unpublished)}
+		return
+	end
 	-- A wider approach (a double gatehouse, #568) is published as its centre.
 	local cols = towns.town_exits.centred_columns(columns, direction)
 	result.exit_candidates = result.exit_candidates or {}
@@ -112,7 +121,7 @@ end
 -- Record every ramp of a town_roads.grade / inspect_graded `graded` list.
 local function record_graded(result, source, graded)
 	for _, g in ipairs(graded or {}) do
-		record_exit(result, source, g.columns, g.direction, g.length, g.profile)
+		record_exit(result, source, g.columns, g.direction, g.length, g.profile, g.unpublished)
 	end
 end
 
@@ -135,7 +144,10 @@ end
 local function publish_exits(summary, result)
 	local exits_api = towns.town_exits
 	local args = {bounds = result.plan.bounds, boundary = result.plan.boundary and result.plan.boundary.rects,
-		candidates = result.exit_candidates or {}, boxes = {}, extra_omitted = result.dock_omissions}
+		candidates = result.exit_candidates or {}, boxes = {}, extra_omitted = {}}
+	for _, list in ipairs({result.dock_omissions or {}, result.exit_omissions or {}}) do
+		for _, o in ipairs(list) do args.extra_omitted[#args.extra_omitted + 1] = o end
+	end
 	for _, st in ipairs(summary.town.structures or {}) do
 		if st.min and st.max then args.boxes[#args.boxes + 1] = {min = st.min, max = st.max} end
 	end
@@ -1011,7 +1023,7 @@ local function build(result, done, automatic_context)
 							end
 						end
 						local is_protected = function(pos) return protection_check(automatic_context, pos) end
-						local changes, omissions, length, profile = walls.approach(feature.outside_approach,
+						local changes, omissions, length, profile, unpublished = walls.approach(feature.outside_approach,
 							result.ground_y, r, env.node_info, is_protected)
 						if #omissions > 0 then
 							-- No road reaches the ground: the gate stands anyway (#572), with a
@@ -1030,6 +1042,7 @@ local function build(result, done, automatic_context)
 							return ok, detail, raw_region, dock and dock.changes, clearance
 						end
 						feature.dock, feature.approach_length, feature.approach_profile = nil, length, profile
+						feature.approach_unpublished = unpublished
 						return ok, detail, raw_region, changes, clearance
 					end
 					return ok, detail, raw_region, nil, clearance
@@ -1084,7 +1097,7 @@ local function build(result, done, automatic_context)
 					if feature.approach_length and feature.outside_approach and not feature.dock then
 						record_exit(result, exit_source(feature.asset),
 							feature.outside_approach, feature.outside_approach[1].direction,
-							feature.approach_length, feature.approach_profile)
+							feature.approach_length, feature.approach_profile, feature.approach_unpublished)
 					end
 					placed_features[#placed_features + 1] = st
 					wall_masks[#wall_masks + 1] = st.rect
