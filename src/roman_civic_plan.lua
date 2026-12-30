@@ -154,6 +154,11 @@ return {
 		-- Odeon (#527) on the forum's east edge, north of the decumanus; its door faces
 		-- the decumanus. It replaces the former block east_forum_north.
 		{name = "odeon", id = "roman_odeon", arm = "east", side = "+z", at = 0, rotation = 0},
+		-- Flesh market on the forum's west edge, north of the decumanus. Its main
+		-- door (+x, rotation 0 as in the workshop) opens onto the forum; it is flush
+		-- with the forum, the decumanus and ring_west. It replaces the blocks
+		-- west_forum_north and ring_west_inner_north.
+		{name = "flesh_market", id = "roman_flesh_market", arm = "west", side = "+z", at = 0, rotation = 0, faces = "forum"},
 	},
 
 	-- Buildable blocks for ordinary buildings: explicit rectangles in the
@@ -172,7 +177,6 @@ return {
 	-- the forum centre (x for north and south bands, z for east and west).
 	blocks = {
 		{name = "south_east_inner", arm = "south", side = "+x", from = 11, to = 25},
-		{name = "west_forum_north", arm = "west", side = "+z", from = 0, to = 22},
 		{name = "ring_north_inner_east", ring = "north", side = "inner", from = 15, to = 37},
 		{name = "outer_north_east", ring = "north_outer", side = "outer", from = 10, to = 81},
 		-- Leave the five-node west street corridor open to the north boundary (#464).
@@ -183,7 +187,6 @@ return {
 		-- (docs/roman_expansion_layout.md sections 9 and 10).
 		{name = "ring_south_inner_east", ring = "south", side = "inner", from = 12, to = 37},
 		{name = "ring_north_inner_west", ring = "north", side = "inner", from = -38, to = -16},
-		{name = "ring_west_inner_north", ring = "west", side = "inner", from = 12, to = 23},
 		{name = "ring_east_inner_north", ring = "east", side = "inner", from = 13, to = 23},
 		{name = "ring_south_outer_east", ring = "south", side = "outer", from = 53, to = 81},
 		{name = "ring_south_outer_inner_east", ring = "south_outer", side = "inner", from = 53, to = 81},

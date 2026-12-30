@@ -2,7 +2,7 @@
   "world": "TownsWorkshop",
   "snapshot_sha256": "89004666a537699f5ee3f4ed3a22d51559b79c06e40e42c17f849ae2087ad3f8",
   "last_export_buildings": [
-    "roman_wall_corner"
+    "roman_flesh_market"
   ],
   "buildings": [
     {
@@ -3166,12 +3166,89 @@
           "curtain_joins": "footprint_edge"
         }
       }
+    },
+    {
+      "entrance": {
+        "facing": "+X",
+        "x": 22,
+        "y": 4,
+        "z": 5
+      },
+      "entrance_kind": "door",
+      "ground_offset": 2,
+      "id": "roman_flesh_market",
+      "label": "Roman flesh market",
+      "required_nodes": [
+        "mcl_barrels:barrel_closed",
+        "mcl_blackstone:basalt_smooth",
+        "mcl_colorblocks:hardened_clay_grey",
+        "mcl_colorblocks:hardened_clay_orange",
+        "mcl_colorblocks:hardened_clay_silver",
+        "mcl_colorblocks:hardened_clay_white",
+        "mcl_core:andesite",
+        "mcl_core:coarse_dirt",
+        "mcl_core:cobble",
+        "mcl_core:diorite",
+        "mcl_core:diorite_smooth",
+        "mcl_core:dirt",
+        "mcl_core:dirt_with_grass",
+        "mcl_core:granite",
+        "mcl_core:gravel",
+        "mcl_core:mossycobble",
+        "mcl_core:sprucewood",
+        "mcl_core:stone",
+        "mcl_core:stone_smooth",
+        "mcl_core:water_source",
+        "mcl_core:wood",
+        "mcl_doors:dark_oak_door_b_1",
+        "mcl_doors:dark_oak_door_b_3",
+        "mcl_doors:dark_oak_door_t_1",
+        "mcl_doors:dark_oak_door_t_3",
+        "mcl_itemframes:invisible_frame",
+        "mcl_mud:mud_bricks",
+        "mcl_mud:packed_mud",
+        "mcl_smoker:smoker",
+        "mcl_stairs:slab_andesite",
+        "mcl_stairs:slab_andesite_top",
+        "mcl_stairs:slab_birchwood_top",
+        "mcl_stairs:slab_diorite_smooth",
+        "mcl_stairs:slab_granite",
+        "mcl_stairs:slab_granite_top",
+        "mcl_stairs:stair_diorite_smooth",
+        "mcl_torches:torch_wall"
+      ],
+      "role": "landmark",
+      "rotation": 0,
+      "size": {
+        "x": 23,
+        "y": 11,
+        "z": 22
+      },
+      "source_max": {
+        "x": 52,
+        "y": 16,
+        "z": 521
+      },
+      "source_min": {
+        "x": 30,
+        "y": 6,
+        "z": 500
+      },
+      "source_size": {
+        "x": 23,
+        "y": 11,
+        "z": 22
+      },
+      "verified_nodes": 5566,
+      "wall_count": 0,
+      "wall_mismatches": 0,
+      "snapshot_sha256": "0fd1cfa3a1b5780565972b3887c21a71e1f85679ce1d4b14f0265886ec765706"
     }
   ],
   "runtime_validation": {
-    "inventory_lists": 2976,
-    "metadata_nodes": 6056,
-    "non_air_nodes": 610972,
-    "placements": 224
+    "inventory_lists": 3108,
+    "metadata_nodes": 6228,
+    "non_air_nodes": 628064,
+    "placements": 228
   }
 }

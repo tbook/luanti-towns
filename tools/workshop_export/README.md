@@ -131,6 +131,12 @@ double door at (425, 10, 506) facing +Z (rotation 180), canonical entrance
 (6, 2, 1). Both keep the terrain row at Y=8 (`ground_offset` 0). Re-export with
 `--only roman_odeon roman_publican_office --validate`.
 
+The Roman flesh market (`roman_flesh_market`) is a fixed landmark on the forum's
+west edge. Its box is (30, 6, 500) through (52, 16, 521), 23 x 11 x 22, keeping
+the two rows below ground datum Y=8 (the pool basin). The main double door is at
+(52, 10, 505), facing +X (`entrance_facing`), rotation 0, `ground_offset` 2.
+Re-export with `--only roman_flesh_market --validate`.
+
 `tools/reimport.py` is the one entry point for re-importing buildings you edited
 in TownsWorkshop. It orchestrates the exporters below (template path
 `workshop_export/export.py`, Roman path `issue139_import/export_roman.py`,

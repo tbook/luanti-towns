@@ -33,9 +33,10 @@ eq(plan.town_type, "roman", "Roman plan carries its town type")
 eq(planner.validate(plan), true, "selected Roman plan passes authored validation")
 
 -- Exact monument census: 21 placements from sixteen templates (vespasianum, #218;
--- temple_of_vesta, #352; hippodrome, #353; roman_odeon and roman_publican_office, #527).
+-- temple_of_vesta, #352; hippodrome, #353; roman_odeon and roman_publican_office, #527;
+-- roman_flesh_market on the forum's west edge).
 local list = landmarks(plan)
-eq(#list, 21, "21 monument placements")
+eq(#list, 22, "22 monument placements")
 local counts, names, n = {}, {}, 0
 for _, s in ipairs(list) do
 	counts[s.id] = (counts[s.id] or 0) + 1
@@ -43,13 +44,13 @@ for _, s in ipairs(list) do
 	names[s.name] = true
 	eq(plan.sites[s.name], s, s.name .. " is keyed by its own name")
 end
-for id, want in pairs({arch = 2, roman_palace = 1, temple_of_jupiter = 1, temple_of_vesta = 1, temple = 2, domus = 2, small_domus = 1, basilica = 1, theatre = 1, amphitheater = 1, bath = 1, insula = 3, vespasianum = 1, hippodrome = 1, roman_odeon = 1, roman_publican_office = 1}) do
+for id, want in pairs({arch = 2, roman_palace = 1, temple_of_jupiter = 1, temple_of_vesta = 1, temple = 2, domus = 2, small_domus = 1, basilica = 1, theatre = 1, amphitheater = 1, bath = 1, insula = 3, vespasianum = 1, hippodrome = 1, roman_odeon = 1, roman_publican_office = 1, roman_flesh_market = 1}) do
 	eq(counts[id], want, id .. " count")
 	n = n + 1
 end
 eq(counts.villa, nil, "villa remains absent from the Roman authored plan")
-eq(n, 16, "sixteen templates")
-eq(#plan.site_order, 23, "forum, forecourt and 21 monuments in site order")
+eq(n, 17, "seventeen templates")
+eq(#plan.site_order, 24, "forum, forecourt and 22 monuments in site order")
 
 -- Vespasianum (#218): one latrine at the far end of the east arm's north
 -- frontage. Its -X opening turns to -z (rotation 270), toward the decumanus,
@@ -91,6 +92,34 @@ do
 	eq(po.entrance.x == cx - 10 and po.entrance.z == cz - 17, true, "publican's office entrance")
 	eq(po.approach.pos.z == cz - 15, true, "publican's office approach on the forum's south edge")
 	eq(po.rect.z1 - 1, plan.sites.bath.rect.z2, "publican's office meets the bath")
+	-- Flesh market (#527 follow-up) on the forum's west edge, north of the decumanus.
+	-- Its door (+x, rotation 0 as in the workshop) opens onto the forum; the rect
+	-- is flush with the forum, the decumanus and ring_west.
+	local m = plan.sites.flesh_market
+	eq(m.id, "roman_flesh_market", "flesh market template")
+	eq(m.arm, "west", "flesh market on the west arm")
+	eq(m.rotation, 0, "flesh market rotation 0")
+	eq(m.facing.x == 1 and m.facing.z == 0, true, "flesh market door faces +x, the forum")
+	eq(at(m.rect, -38, 3, -16, 24), true, "flesh market rect beside the forum's west edge")
+	eq(m.entrance.x == cx - 16 and m.entrance.z == cz + 8, true, "flesh market entrance")
+	eq(m.approach.pos.x == cx - 15 and m.approach.pos.z == cz + 8, true, "flesh market approach on the forum paving")
+	local ring_west, decumanus_west
+	for _, st in ipairs(plan.streets) do
+		if st.name == "ring_west" then ring_west = st end
+		if st.name == "decumanus_west" then decumanus_west = st end
+	end
+	eq(m.rect.x1 - 1, ring_west.rect.x2, "flesh market flush with ring_west")
+	eq(m.rect.z1 - 1, decumanus_west.rect.z2, "flesh market flush with the decumanus")
+	eq(m.rect.x2 + 1, cx - 15, "flesh market flush with the forum's west edge")
+	for _, other in ipairs(plan.site_order) do
+		if other ~= "flesh_market" and plan.sites[other].rect then
+			eq(overlap(m.rect, plan.sites[other].rect), false, "flesh market overlaps no site: " .. other)
+		end
+	end
+	for _, b in ipairs(plan.blocks) do
+		eq(overlap(m.rect, b.rect), false, "flesh market overlaps no block: " .. b.name)
+	end
+
 	for _, name in ipairs({"odeon", "publican_office"}) do
 		for _, other in ipairs(plan.site_order) do
 			if other ~= name and plan.sites[other].rect then
@@ -519,19 +548,20 @@ for _, b in ipairs(plan.blocks) do
 		eq(faces, true, b.name .. " has frontage facing the ring")
 	end
 end
-eq(#ring_blocks, 24, "twenty-four ring-relative blocks including the bath-side row, southern edge and hippodrome_east")
+eq(#ring_blocks, 23, "twenty-three ring-relative blocks including the bath-side row, southern edge and hippodrome_east")
 -- Issue #354: ten ring blocks follow the earlier blocks (northwest split by #464).
-local ring_sides = {"-z", "+z", "+z", "+z", "+x", "+z", "-z", "+x", "-x", "-z", "+z", "-x", "-z", "+z", "+z", "+z", "-z", "+x", "-x", "+x", "-x", "-z", "-z", "-x"}
+local ring_sides = {"-z", "+z", "+z", "+z", "+x", "+z", "-z", "-x", "-z", "+z", "-x", "-z", "+z", "+z", "+z", "-z", "+x", "-x", "+x", "-x", "-z", "-z", "-x"}
 for i, want in ipairs(ring_sides) do
 	eq(ring_blocks[i] and ring_blocks[i].side, want, "ring block " .. i .. " uses the expected side")
 end
 -- Issue #352: Vesta takes the south forum edge, so block south_east_inner's
--- forum run is gone. The theatre (#470) replaces the southwest run too,
--- leaving the west edge (west_forum_north). The odeon (#527) takes the east edge.
-eq(forum_runs >= 1, true, "forum edges carry frontage")
+-- forum run is gone. The theatre (#470) replaces the southwest run too. The
+-- flesh market now takes the west edge (its block west_forum_north is gone),
+-- and the odeon (#527) the east edge: every forum edge holds a landmark.
+eq(forum_runs, 0, "no forum edge carries block frontage")
 local forum_sides = {}
 for _, f in ipairs(plan.frontage) do if f.square == "forum" then forum_sides[f.side] = true end end
-eq(forum_sides["+x"], true, "the west forum edge carries frontage")
+eq(forum_sides["+x"], nil, "the west forum edge carries no frontage (flesh market)")
 eq(forum_sides["-x"], nil, "the east forum edge carries no frontage (odeon, #527)")
 eq(forum_sides["+z"], nil, "the south forum edge carries no frontage (Vesta, #352)")
 eq(plan_at(5, 5, 1).blocks[1].rect.x1 - 5, plan.blocks[1].rect.x1 - 100, "blocks translate with the centre")
@@ -883,6 +913,8 @@ do
 		{"temple_of_vesta", 3, -26, 13, -16}, {"hippodrome", -88, 41, -52, 65},
 		-- #527: the odeon on the forum's east edge and the publican's office on its south edge.
 		{"odeon", 15, 3, 25, 23}, {"publican_office", -15, -23, -4, -16},
+		-- The flesh market on the forum's west edge (replaces west_forum_north and ring_west_inner_north).
+		{"flesh_market", -38, 3, -16, 24},
 	}
 	local function rect_pin(r, pin, label)
 		eq(r.x1, pin[2], label .. " x1")
@@ -895,13 +927,12 @@ do
 	end
 	local block_pins = {
 		{"south_east_inner", 3, -41, 11, -27},
-		{"west_forum_north", -38, 3, -16, 11},
 		{"ring_north_inner_east", 15, 25, 37, 33},
 		{"outer_north_east", 10, 71, 81, 79}, {"outer_north_west", -91, 71, -45, 79}, {"outer_north_west_east", -38, 71, -11, 79},
 		{"ring_east_outer_south", 43, -74, 51, -48},
 		-- Issue #354: the ten new blocks, in the authored order.
 		{"ring_south_inner_east", 12, -42, 37, -34}, {"ring_north_inner_west", -38, 25, -16, 33},
-		{"ring_west_inner_north", -38, 12, -30, 23}, {"ring_east_inner_north", 29, 13, 37, 23},
+		{"ring_east_inner_north", 29, 13, 37, 23},
 		{"ring_south_outer_east", 53, -56, 81, -48}, {"ring_south_outer_inner_east", 53, -74, 81, -66},
 		{"west_outer_west", -81, 6, -73, 33}, {"south_west_outer", -91, -87, -7, -79},
 		-- #558: the nine-deep row between south_west and the bath, split round the bath streets.
@@ -1294,9 +1325,9 @@ do
 		return h1, h2
 	end
 	local want = {
-		{0, 0, 1, 66953, 1758324913, 2659936210},
-		{100, -50, 7, 69264, 803073619, 2072458123},
-		{-3000, 777, 42, 72035, 1826727257, 1130347934},
+		{0, 0, 1, 65157, 1990847652, 3063224811},
+		{100, -50, 7, 66201, 3039610870, 3645884045},
+		{-3000, 777, 42, 70238, 4254580419, 340927629},
 	}
 	for _, w in ipairs(want) do
 		local out = {}
