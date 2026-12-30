@@ -390,8 +390,8 @@ obstructs them):
   world (-1,98)) opens onto the rear porch and the compound's northern apron
   z 107..110. The outer_north blocks touch Jupiter only along row z 80.
 - Vesta: the step ring runs all round. West side faces the cardo pavement
-  (x 2); east side keeps a one-node strip (x 14) to the basilica's blank
-  west wall; south side abuts block south_east_inner (z -27). Vesta has no
+  (x 2); east side keeps a one-node strip (x 14) to the basilica's west
+  colonnade; south side abuts block south_east_inner (z -27). Vesta has no
   other opening, so nothing is enclosed.
 - Hippodrome (world x values since #365, when the footprint moved from
   x -91..-55 to x -87..-51; the pre-#365 value is in brackets): the two
