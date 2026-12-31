@@ -438,6 +438,40 @@ do
 	eq(type(why2), "string", "reason given")
 end
 
+-- #593: a door standing on a stair (the stair is the last step, feet half a node up).
+do
+	local st = {rect = {x1 = 5, z1 = 20, x2 = 15, z2 = 30}, rotation = 0,
+		min = {x = 5, y = 35, z = 20}, max = {x = 15, y = 60, z = 30},
+		entrance = {x = 10, y = 44, z = 23}}
+	local nodes = {}
+	local function put(x, y, z, n) nodes[x .. "," .. y .. "," .. z] = n end
+	local kinds = {air = {}, ["mcl_core:stone"] = {walkable = true},
+		["mcl_doors:wooden_door_b_1"] = {walkable = true, door = true},
+		["mcl_stairs:stair_diorite_smooth"] = {walkable = true}}
+	local function node(x, y, z)
+		local n = nodes[x .. "," .. y .. "," .. z] or (y <= 40 and "mcl_core:stone" or "air")
+		return kinds[n], n
+	end
+	-- Ramp of solid steps: z=20 top 41, z=21 top 42, z=22 top 43, then the stair
+	-- at (10,43,23) under the door (10,44,23) with its headroom.
+	for k = 0, 2 do
+		for y = 41, 41 + k do put(10, y, 20 + k, "mcl_core:stone") end
+	end
+	put(10, 43, 23, "mcl_stairs:stair_diorite_smooth")
+	put(10, 44, 23, "mcl_doors:wooden_door_b_1")
+	put(10, 45, 23, "mcl_doors:wooden_door_b_1")
+	local r, why = builder.check_door(st, 40, node)
+	eq(r ~= nil, true, "door on a stair is reachable: " .. tostring(why))
+	if r then eq(r.approach.z, 19, "stair door approach is the first node outside the box") end
+	-- Block the route with a full wall across the box at z=21: unreachable.
+	for x = 4, 16 do
+		for y = 41, 45 do put(x, y, 21, "mcl_core:stone") end
+	end
+	local r2, why2 = builder.check_door(st, 40, node)
+	eq(r2, nil, "door on a stair with the route blocked is unreachable")
+	eq(type(why2), "string", "blocked stair door gives a reason")
+end
+
 ------------------------------------------------------------------------
 -- Real schematics: door routes judged on the actual castle/cathedral nodes
 ------------------------------------------------------------------------
