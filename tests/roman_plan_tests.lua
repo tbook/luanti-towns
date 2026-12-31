@@ -242,10 +242,10 @@ end
 do
 	local p0 = assert(planner.plan({x = 0, z = 0}, 1, {town_type = "roman"}))
 	local pins = {
-		north = {-91, 34, 81, 38}, north_outer = {-91, 66, 81, 70},
+		north = {-89, 34, 81, 38}, north_outer = {-89, 66, 81, 70},
 		south = {3, -47, 81, -43}, south_outer = {3, -78, 81, -75},
 		east = {38, -87, 42, 70}, west = {-42, -23, -39, 79},
-		west_outer = {-72, -23, -68, 40}, south_west = {-91, -78, -4, -77},
+		west_outer = {-72, -23, -68, 40}, south_west = {-89, -78, -4, -77},
 		bath_west = {-71, -76, -68, -68}, bath_east = {-43, -76, -40, -68},
 		east_outer = {67, -42, 71, -4},
 	}
@@ -890,7 +890,7 @@ do
 
 	-- Boundary (#351, #462): the main rectangle plus both terminal compounds.
 	local b = plan.boundary.rects[1]
-	eq(b.x2 - b.x1 + 1, 173, "main rectangle is 173 nodes across")
+	eq(b.x2 - b.x1 + 1, 171, "main rectangle is 171 nodes across")
 	eq(b.z2 - b.z1 + 1, 167, "main rectangle is 167 nodes deep")
 	eq(#plan.boundary.rects, 3, "main rectangle and two compounds")
 	local k = plan.boundary.rects[2]
@@ -928,15 +928,15 @@ do
 	local block_pins = {
 		{"south_east_inner", 3, -41, 11, -27},
 		{"ring_north_inner_east", 15, 25, 37, 33},
-		{"outer_north_east", 10, 71, 81, 79}, {"outer_north_west", -91, 71, -45, 79}, {"outer_north_west_east", -38, 71, -11, 79},
+		{"outer_north_east", 10, 71, 81, 79}, {"outer_north_west", -89, 71, -45, 79}, {"outer_north_west_east", -38, 71, -11, 79},
 		{"ring_east_outer_south", 43, -74, 51, -48},
 		-- Issue #354: the ten new blocks, in the authored order.
 		{"ring_south_inner_east", 12, -42, 37, -34}, {"ring_north_inner_west", -38, 25, -16, 33},
 		{"ring_east_inner_north", 29, 13, 37, 23},
 		{"ring_south_outer_east", 53, -56, 81, -48}, {"ring_south_outer_inner_east", 53, -74, 81, -66},
-		{"west_outer_west", -81, 6, -73, 33}, {"south_west_outer", -91, -87, -7, -79},
+		{"west_outer_west", -81, 6, -73, 33}, {"south_west_outer", -89, -87, -7, -79},
 		-- #558: the nine-deep row between south_west and the bath, split round the bath streets.
-		{"south_west_inner_west", -91, -76, -72, -68}, {"south_west_inner_middle", -67, -76, -44, -68},
+		{"south_west_inner_west", -89, -76, -72, -68}, {"south_west_inner_middle", -67, -76, -44, -68},
 		{"south_west_inner_east", -39, -76, -4, -68},
 		{"east_amph_north", 73, 25, 81, 33}, {"east_outer_east", 72, -41, 80, -7},
 		{"west_bath_east", -51, -23, -43, -4},
@@ -1000,10 +1000,10 @@ for _, c in ipairs({{0, 0}, {777, -333}, {-4200, 3100}}) do
 	end
 	-- Boundary: main rectangle plus the terminal compounds, bounds their enclosure.
 	eq(#p.boundary.rects, 3, "main rectangle plus two compounds")
-	pin(p.boundary.rects[1], -91, -87, 81, 79, "main rectangle")
+	pin(p.boundary.rects[1], -89, -87, 81, 79, "main rectangle")
 	pin(p.boundary.rects[2], -14, 80, 13, 110, "Jupiter compound")
 	pin(p.boundary.rects[3], -30, -153, 29, -88, "palace compound")
-	pin(p.bounds, -91, -153, 81, 110, "bounds")
+	pin(p.bounds, -89, -153, 81, 110, "bounds")
 	local m = p.boundary.rects
 	local function member(x, z)
 		for _, r in ipairs(m) do
@@ -1181,7 +1181,7 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 	end
 
 	-- Band extensions and additions.
-	pin(street.ring_north.rect, -91, 34, 81, 38, "ring_north reaches west boundary")
+	pin(street.ring_north.rect, -89, 34, 81, 38, "ring_north reaches west boundary")
 	local d = p.sites.domus_4
 	eq(d.id, "small_domus", "small domus replaces the western domus" .. at)
 	eq(d.rotation, 0, "small domus faces the decumanus" .. at)
@@ -1189,16 +1189,16 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 	eq(overlap(street.ring_north.rect, street.ring_west_outer.rect), true, "extended road crosses west_outer" .. at)
 	local exit_count = 0
 	for _, e in ipairs(dofile("src/town_roads.lua").exits(p)) do
-		if e.direction.x == -1 and e.x == cx - 92 and e.z >= cz + 34 and e.z <= cz + 38 then
+		if e.direction.x == -1 and e.x == cx - 90 and e.z >= cz + 34 and e.z <= cz + 38 then
 			exit_count = exit_count + 1
 		end
 	end
 	eq(exit_count, 5, "extended road exposes a west boundary exit" .. at)
-	pin(street.ring_north_outer.rect, -91, 66, 81, 70, "ring_north_outer spans -91..81")
+	pin(street.ring_north_outer.rect, -89, 66, 81, 70, "ring_north_outer spans -89..81")
 	pin(street.ring_south.rect, 3, -47, 81, -43, "ring_south spans to x 81")
 	pin(street.ring_south_outer.rect, 3, -78, 81, -75, "ring_south_outer spans to x 81")
 	pin(street.ring_west_outer.rect, -72, -23, -68, 40, "ring_west_outer")
-	pin(street.ring_south_west.rect, -91, -78, -4, -77, "ring_south_west")
+	pin(street.ring_south_west.rect, -89, -78, -4, -77, "ring_south_west")
 	pin(street.ring_east_outer.rect, 67, -42, 71, -4, "ring_east_outer")
 	local order = {}
 	for i, st in ipairs(p.streets) do order[st.name] = i end
@@ -1307,7 +1307,9 @@ do
 	-- Unwalled plans are exactly what they were before walls existed: a digest of
 	-- the full serialised plan (sorted keys). Re-pinned for the #558 layout, and again for the
 	-- Vesta/curia join (only temple_of_vesta's rect.x2 and size.x changed, 13->14 and 11->12); the
-	-- walled variant must not change the unwalled plan.
+	-- walled variant must not change the unwalled plan. Re-pinned for #596: the west edge moved
+	-- from -91 to -89 (main rect, bands, west blocks, bath size 88->86), and the single planner
+	-- rng then re-packs the houses downstream; the non-content plan fields change only as expected.
 	local function ser(v, out)
 		if type(v) ~= "table" then out[#out + 1] = tostring(v) return end
 		local keys = {}
@@ -1327,9 +1329,9 @@ do
 		return h1, h2
 	end
 	local want = {
-		{0, 0, 1, 65157, 941567755, 538915616},
-		{100, -50, 7, 66201, 243903934, 3786685447},
-		{-3000, 777, 42, 70238, 373847317, 687590914},
+		{0, 0, 1, 64480, 3490063862, 403545904},
+		{100, -50, 7, 65781, 2669182462, 1818714718},
+		{-3000, 777, 42, 69360, 1917247719, 2083235794},
 	}
 	for _, w in ipairs(want) do
 		local out = {}
@@ -1424,7 +1426,7 @@ do
 		seen[key] = (seen[key] or 0) + 1
 	end
 	eq(seen.x82, 4 + 5 + 5 + 5 + 4, "east edge: decumanus and the four ring exits")
-	eq(seen["x-92"], 4 + 5 + 5 + 2, "west edge: decumanus, ring_north, ring_north_outer and ring_south_west")
+	eq(seen["x-90"], 4 + 5 + 5 + 2, "west edge: decumanus, ring_north, ring_north_outer and ring_south_west")
 	eq(seen.z80, 6 + 4, "north edge: cardo (6) and ring_west (4)")
 	eq(seen["z-88"], 6 + 5, "south edge: cardo (6) and ring_east (5)")
 end

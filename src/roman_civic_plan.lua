@@ -25,7 +25,7 @@ return {
 	-- Main city rectangle (issue #351), authored, offsets from the forum centre.
 	-- The boundary is this plus each terminal compound; no other site, street or
 	-- block may leave it.
-	main_rect = {x1 = -91, z1 = -87, x2 = 81, z2 = 79},
+	main_rect = {x1 = -89, z1 = -87, x2 = 81, z2 = 79},
 
 	-- Street profiles (issue #172), by name; an arm picks one with `profile`.
 	-- A lane is `width` nodes across, centred on the street, paved with
@@ -90,8 +90,8 @@ return {
 	band_material = "mcl_core:gravel",
 	bands = {
 		-- #490: continue west beside the hippodrome to the site boundary.
-		{name = "north", arm = "north", from = 19, to = 23, span = {-91, 81}},
-		{name = "north_outer", arm = "north", from = 51, to = 55, span = {-91, 81}},
+		{name = "north", arm = "north", from = 19, to = 23, span = {-89, 81}},
+		{name = "north_outer", arm = "north", from = 51, to = 55, span = {-89, 81}},
 		{name = "south", arm = "south", from = 27, to = 31, span = {3, 81}},
 		{name = "south_outer", arm = "south", from = 59, to = 62, span = {3, 81}},
 		-- #464: east reaches the south boundary; west reaches the north boundary.
@@ -102,7 +102,7 @@ return {
 		-- Issue #353: west_outer ends at the hippodrome’s south side;
 		-- south_west meets the southern cardo beside the bath; east_outer links domus_3.
 		{name = "west_outer", arm = "west", from = 52, to = 56, span = {-23, 40}},
-		{name = "south_west", arm = "south", from = 61, to = 62, span = {-91, -4}},
+		{name = "south_west", arm = "south", from = 61, to = 62, span = {-89, -4}},
 		-- Extend one node south to keep the junction with the narrowed south band.
 		{name = "east_outer", arm = "east", from = 52, to = 56, span = {-42, -4}},
 		-- Short streets from the bath's two south entrances to south_west: the
@@ -180,7 +180,7 @@ return {
 		{name = "ring_north_inner_east", ring = "north", side = "inner", from = 15, to = 37},
 		{name = "outer_north_east", ring = "north_outer", side = "outer", from = 10, to = 81},
 		-- Leave the five-node west street corridor open to the north boundary (#464).
-		{name = "outer_north_west", ring = "north_outer", side = "outer", from = -91, to = -45},
+		{name = "outer_north_west", ring = "north_outer", side = "outer", from = -89, to = -45},
 		{name = "outer_north_west_east", ring = "north_outer", side = "outer", from = -38, to = -11},
 		{name = "ring_east_outer_south", ring = "east", side = "outer", from = -74, to = -48},
 		-- Issue #354: ordinary blocks in the gaps and corners opened by #351..#353
@@ -191,10 +191,10 @@ return {
 		{name = "ring_south_outer_east", ring = "south", side = "outer", from = 53, to = 81},
 		{name = "ring_south_outer_inner_east", ring = "south_outer", side = "inner", from = 53, to = 81},
 		{name = "west_outer_west", ring = "west_outer", side = "outer", from = 6, to = 33},
-		{name = "south_west_outer", ring = "south_west", side = "outer", from = -91, to = -7},
+		{name = "south_west_outer", ring = "south_west", side = "outer", from = -89, to = -7},
 		-- Nine deep, between south_west and the bath, split round the bath's two
 		-- entrance streets (x -71..-68 and -43..-40).
-		{name = "south_west_inner_west", ring = "south_west", side = "inner", from = -91, to = -72},
+		{name = "south_west_inner_west", ring = "south_west", side = "inner", from = -89, to = -72},
 		{name = "south_west_inner_middle", ring = "south_west", side = "inner", from = -67, to = -44},
 		{name = "south_west_inner_east", ring = "south_west", side = "inner", from = -39, to = -4},
 		{name = "east_amph_north", ring = "north", side = "inner", from = 73, to = 81},

@@ -55,7 +55,7 @@ do
 		end
 	end
 	table.sort(pinned)
-	eq(table.concat(pinned, " "), "roman_wall_gatehouse@-99,-8 roman_wall_gatehouse@82,-8 roman_wall_gatehouse_double@-10,-95 roman_wall_gatehouse_double@-10,80 roman_wall_postern@-44,82 roman_wall_postern@-96,-81 roman_wall_postern@-96,33 roman_wall_postern@-96,65 roman_wall_postern@34,-92 roman_wall_postern@84,-51 roman_wall_postern@84,-82 roman_wall_postern@84,30 roman_wall_postern@84,62", "gates and posterns of the walled plan are pinned")
+	eq(table.concat(pinned, " "), "roman_wall_gatehouse@-97,-8 roman_wall_gatehouse@82,-8 roman_wall_gatehouse_double@-10,-95 roman_wall_gatehouse_double@-10,80 roman_wall_postern@-44,82 roman_wall_postern@-94,-81 roman_wall_postern@-94,33 roman_wall_postern@-94,65 roman_wall_postern@34,-92 roman_wall_postern@84,-51 roman_wall_postern@84,-82 roman_wall_postern@84,30 roman_wall_postern@84,62", "gates and posterns of the walled plan are pinned")
 end
 
 -- The same candidates for a translated plan (the layout is data around the centre).

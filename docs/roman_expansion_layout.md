@@ -1,5 +1,15 @@
 # Roman expansion layout (issue #221)
 
+Current layout update (#596): the bath capture is two nodes shallower at its back. File
+columns x=86..87 (a raised grass bank, one tulip and natural ground) are cropped, so the bath
+is 86 x 18 x 44 and its world box is x 101..186. The town's west edge moves two nodes east:
+`main_rect` is x -89..81, z -87..79 (171 x 167), total bounds are x -89..81, z -153..110, and
+the bands `north`, `north_outer` and `south_west` and the blocks `outer_north_west`,
+`south_west_outer` and `south_west_inner_west` start at x -89. `south_west_inner_west` is now
+18 wide and is served by a tavern, as the bath-road blocks are. The bath keeps its `at`, its
+entrance (4,4,21) and its approach, so its footprint is x -89..-4. No landmark moves. The
+tables and diagrams below are historical.
+
 Current layout update (Vesta/curia join): `temple_of_vesta` is 12 x 11 x 11 (the owner
 added a joining column on its east side, at workshop x = 139), so its landmark rect is
 x 3..14, z -26..-16 and the one-node strip (x 14) that used to separate it from the
