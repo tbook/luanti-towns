@@ -1308,8 +1308,8 @@ do
 	-- the full serialised plan (sorted keys). Re-pinned for the #558 layout, and again for the
 	-- Vesta/curia join (only temple_of_vesta's rect.x2 and size.x changed, 13->14 and 11->12); the
 	-- walled variant must not change the unwalled plan. Re-pinned for #596: the west edge moved
-	-- from -91 to -89 (main rect, bands, west blocks, bath size 88->86), and the single planner
-	-- rng then re-packs the houses downstream; the non-content plan fields change only as expected.
+	-- from -91 to -89 (main rect, bands, west blocks, bath size 88->86), so the three
+	-- blocks shortened at that edge pack different houses; other plan fields change only as expected.
 	local function ser(v, out)
 		if type(v) ~= "table" then out[#out + 1] = tostring(v) return end
 		local keys = {}
