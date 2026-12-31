@@ -211,7 +211,9 @@ end
 --   step cell   a stair, slab or carpet node itself (feet half a node up),
 --               with two free nodes above
 -- Doors and gates count as passable. A step may rise one node (jump) or
--- drop three. Returns {approach = {x, z}, steps = n} or nil, reason.
+-- drop three. The door is reached from its own cell, or from a step cell
+-- directly below it in the same column (a door standing on a stair or slab).
+-- Returns {approach = {x, z}, steps = n} or nil, reason.
 local function passable(i)
 	return i ~= nil and not i.liquid and (not i.walkable or i.door)
 end
@@ -284,7 +286,7 @@ function M.check_door(st, g, node)
 	while head <= #queue do
 		local c = queue[head]
 		head = head + 1
-		if c[1] == e.x and c[3] == e.z and c[2] == e.y then
+		if c[1] == e.x and c[3] == e.z and (c[2] == e.y or (c[2] == e.y - 1 and c[5] == 0.5)) then
 			return {approach = {x = ax, z = az}, steps = c[4]}
 		end
 		for _, d in ipairs({{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) do

@@ -221,3 +221,55 @@ do
  eq(s.at(15,3,8), "mcl_dispensers:dispenser_down", "colosseum basement mechanism retained")
  eq(s.at(0,6,0), "mcl_core:dirt_with_grass", "colosseum raised outside datum")
 end
+
+-- #593: every fixed landmark's door is reachable from the street at all four
+-- rotations on flat ground, including doors standing on a stair (the flesh market).
+do
+	local schem = dofile("src/schematic.lua")
+	-- Crude walkability by name: torches, flowers and tallgrass are not walkable,
+	-- doors and gates are passable, other non-air nodes are solid.
+	local function info_of(name)
+		if name == "air" or name:find("torch", 1, true) or name:find("flower", 1, true)
+				or name:find("tallgrass", 1, true) then
+			return {}
+		end
+		if name:find("door", 1, true) or name:find("gate", 1, true) then
+			return {walkable = true, door = true}
+		end
+		return {walkable = true}
+	end
+	for _, id in ipairs(catalog.ids_for_role("landmark")) do
+		local entry = catalog.get(id)
+		local s = cache["./" .. entry.path]
+		local g = 40
+		for _, rotation in ipairs(geometry.ROTATIONS) do
+			local pos = {x = 100, y = g - (entry.ground_offset or 0), z = 200}
+			local b = geometry.place(entry, pos, rotation)
+			-- Inverse of schematic.rotate_offset: world column -> file column.
+			local inv = {}
+			for z = 0, s.size.z - 1 do
+				for x = 0, s.size.x - 1 do
+					local o = schem.rotate_offset(s.size, {x = x, y = 0, z = z}, rotation)
+					inv[(b.min.x + o.x) .. "," .. (b.min.z + o.z)] = {x, z}
+				end
+			end
+			local function node(x, y, z)
+				local f = inv[x .. "," .. z]
+				local name
+				if f and y >= pos.y and y <= b.max.y then
+					name = s.at(f[1], y - pos.y, f[2])
+				elseif y <= g then
+					name = "mcl_core:stone"
+				else
+					name = "air"
+				end
+				return info_of(name), name
+			end
+			local st = {rotation = rotation, front = b.front, entrance = b.entrance,
+				min = b.min, max = b.max,
+				rect = {x1 = b.min.x, z1 = b.min.z, x2 = b.max.x, z2 = b.max.z}}
+			local route, why = builder.check_door(st, g, node)
+			eq(route ~= nil, true, id .. " door reachable at rotation " .. rotation .. ": " .. tostring(why))
+		end
+	end
+end
