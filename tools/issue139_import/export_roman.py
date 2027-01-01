@@ -45,7 +45,7 @@ FIXED_BOXES = {
     'temple_of_jupiter': ({'x': 100, 'y': 7, 'z': 500}, {'x': 119, 'y': 21, 'z': 526}),
     'temple_of_vesta': ({'x': 139, 'y': 8, 'z': 500}, {'x': 150, 'y': 18, 'z': 510}),
     'hippodrome': ({'x': 170, 'y': 1, 'z': 500}, {'x': 206, 'y': 22, 'z': 524}),
-    # Theatre (#600, superseded): the owner's new theatre from TownsWorkshop at origin (500, 8, 500),
+    # Theatre (#600): the owner's new theatre from TownsWorkshop at origin (500, 8, 500),
     # x 500..522, z 500..519, datum Y=8. The Y=6 and Y=7 dirt rows sit under the datum, as for the basilica.
     'theatre': ({'x': 500, 'y': 6, 'z': 500}, {'x': 522, 'y': 18, 'z': 519}),
 }
