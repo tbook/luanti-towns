@@ -19,7 +19,7 @@ local ground_samples = {
  domus = {{x=0,y=1,z=0},'mcl_core:dirt_with_grass'},
  theatre = {{x=0,y=3,z=0},'mcl_core:dirt_with_grass'},
  amphitheater = {{x=0,y=6,z=0},'mcl_core:dirt_with_grass'},
- bath = {{x=0,y=2,z=0},'mcl_core:dirt_with_grass'},
+ bath = {{x=0,y=7,z=0},'mcl_core:dirt_with_grass'},
  insula = {{x=0,y=2,z=0},'mcl_core:gravel'},
  vespasianum = {{x=0,y=2,z=0},'mcl_core:dirt_with_grass'},
  basilica = {{x=0,y=2,z=0},'mcl_core:dirt_with_grass'},
@@ -132,9 +132,10 @@ local function run()
    end
    if id == 'bath' then
     for _, sample in ipairs({
-     {{x=0,y=1,z=0},'mcl_core:dirt'},
-     {{x=0,y=2,z=0},'mcl_core:dirt_with_grass'},
-     {{x=40,y=1,z=34},'mcl_beds:bed_brown_bottom'},
+     {{x=0,y=6,z=0},'mcl_core:dirt'},
+     {{x=0,y=7,z=0},'mcl_core:dirt_with_grass'},
+     {{x=40,y=6,z=34},'mcl_beds:bed_brown_bottom'},
+     {{x=0,y=0,z=0},'mcl_core:stone'},
     }) do
      local p = vector.add(pos, schematic.rotate_offset(source.size,sample[1],rotation))
      assert(core.get_node(p).name == sample[2], 'bath plinth/basement mismatch')

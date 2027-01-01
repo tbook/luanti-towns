@@ -1,5 +1,11 @@
 # Roman expansion layout (issue #221)
 
+Bath update (#597): the bath gained a hedge labyrinth and a grotto at its rear right (file
+x 63..85, z 28..43) and is now 86 x 23 x 44: five stone rows were added below the old
+template for the grotto's water shaft, so its `ground_offset` is 7 and its entrance is
+(4,9,21). The footprint and `at` are unchanged; the bath digs seven rows below town grade
+(was two). The section 14 digging figures below are historical.
+
 Current layout update (#596): the bath capture is two nodes shallower at its back. File
 columns x=86..87 (a raised grass bank, one tulip and natural ground) are cropped, so the bath
 is 86 x 18 x 44 and its world box is x 101..186. The town's west edge moves two nodes east:
@@ -485,7 +491,7 @@ expect it to pass but did not run the engine), `tests/roman_check_expect_tests.l
   y 2, quartz floor at y 1); 83 buried non-solid cells, none on the
   footprint edge, so the basement is sealed against the surrounding ground.
 - Placed at origin y = ground - 7, so it digs seven rows below the town
-  grade (the bath digs 2, soup_shop 3, tavern_2 2).
+  grade (the bath digged 2 before #597 and now digs 7, soup_shop 3, tavern_2 2).
 - Existing support is sufficient; no new mechanism: `site_search` and
   `preflight.compose` include every foundation (ground - ground_offset) in
   the build bounds (prototype: lowest foundation = ground - 7, the

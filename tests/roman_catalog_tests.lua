@@ -11,7 +11,7 @@ local fixtures = {
 	domus = {{38,11,22}, 2, 1, {{1,9},{9,36},{36,12},{12,1}}, 2},
 	theatre = {{21,11,14}, 5, 3, {{10,1},{1,10},{10,12},{12,10}}, 1},
 	amphitheater = {{29,13,29}, 7, 6, {{15,0},{0,13},{13,28},{28,15}}, 1},
-	bath = {{86,18,44}, 4, 2, {{4,21},{21,81},{81,22},{22,4}}, 2},
+	bath = {{86,23,44}, 9, 7, {{4,21},{21,81},{81,22},{22,4}}, 2},
 	insula = {{35,20,27}, 3, 2, {{17,2},{2,17},{17,24},{24,17}}, 1},
 	vespasianum = {{10,8,8}, 3, 2, {{1,3},{3,8},{8,4},{4,1}}, 2},
 	basilica = {{23,14,28}, 3, 2, {{14,23},{23,8},{8,4},{4,14}}, 3},
@@ -169,12 +169,41 @@ for x = 5, 6 do for z = 0, 7 do for y = 2, 3 do
 	eq(arch.at(x,y,z), "air", "arch through-opening headroom")
 end end end
 local bath = cache["./" .. catalog.get("bath").path]
-eq(bath.at(0,1,0), "mcl_core:dirt", "bath lower plinth layer")
-eq(bath.at(0,2,0), "mcl_core:dirt_with_grass", "bath surface datum")
-eq(bath.at(40,1,34), "mcl_beds:bed_brown_bottom", "bath basement retained below datum")
--- Issue #370: file Z=0 is the pediment row at workshop Z=398 (copper slabs, file Y 12..16).
-eq(bath.at(18,12,0), "mcl_stairs:slab_copper_oxidized_cut_top", "bath -Z pediment row outer corner")
-eq(bath.at(25,16,0), "mcl_stairs:slab_copper_oxidized_cut", "bath -Z pediment row apex")
+eq(bath.at(0,6,0), "mcl_core:dirt", "bath lower plinth layer")
+eq(bath.at(0,7,0), "mcl_core:dirt_with_grass", "bath surface datum")
+eq(bath.at(40,6,34), "mcl_beds:bed_brown_bottom", "bath basement retained below datum")
+-- Issue #370: file Z=0 is the pediment row at workshop Z=398 (copper slabs, file Y 17..21 since #597).
+eq(bath.at(18,17,0), "mcl_stairs:slab_copper_oxidized_cut_top", "bath -Z pediment row outer corner")
+eq(bath.at(25,21,0), "mcl_stairs:slab_copper_oxidized_cut", "bath -Z pediment row apex")
+-- Issue #597: the rear labyrinth and grotto (imported from Testlandia, rotated 180). The five new
+-- rows below the old template (file Y 0..4) are stone around the grotto's water shaft.
+eq(bath.at(73,8,29), "mcl_core:water_source", "bath grotto spring source")
+eq(bath.at(73,8,30), "mcl_core:water_flowing", "bath grotto water runs off the spring")
+for _, cell in ipairs({{72,4,35},{73,4,35},{74,4,35},{73,5,35}}) do
+	eq(bath.at(cell[1],cell[2],cell[3]), "air", "bath grotto chamber air")
+end
+eq(bath.at(75,4,35), "mcl_decor:chair_wooden", "bath grotto chair")
+eq(bath.at(71,4,35), "mcl_decor:chair_wooden", "bath grotto second chair")
+eq(bath.at(73,1,38), "mcl_core:water_flowing", "bath grotto drain")
+eq(bath.at(73,0,38), "mcl_core:stone", "bath grotto drain floor is solid")
+eq(bath.at(0,0,0), "mcl_core:stone", "bath new bottom rows are plain stone")
+for _, z in ipairs({43,42,41,40,39,38,37,36,34,33,32,31,30,29,28}) do
+	local n = bath.at(85, 9, z)
+	eq(n == "mcl_core:leaves" or n == "air", true, "bath maze hedge top on x=85 at z=" .. z)
+end
+eq(bath.at(85,9,43), "mcl_core:leaves", "bath maze hedge corner")
+eq(bath.at(85,9,35), "air", "bath maze opening in the back edge")
+eq(bath.at(85,8,35), "air", "bath maze opening is two high")
+eq(bath.at(85,9,36), "mcl_core:leaves", "bath maze hedge beside the opening")
+-- Leaves keep player_leaves metadata so felled trunks do not decay them.
+local hedge_metadata = 0
+for _, m in ipairs(dofile(catalog.get("bath").data_path).metadata) do
+	if m.fields and m.fields.player_leaves == "1" and bath.at(m.offset.x, m.offset.y, m.offset.z) == "mcl_core:leaves" then
+		hedge_metadata = hedge_metadata + 1
+		if m.offset.x == 85 and m.offset.y == 9 and m.offset.z == 43 then hedge_metadata = hedge_metadata + 1000 end
+	end
+end
+eq(hedge_metadata >= 1101, true, "bath hedge leaves (101 new ones) carry player_leaves metadata")
 
 -- Temple (#134): the terrain row sits below the quartz platform, so the floor
 -- is row 1, the door is on it, and row 0 (the ground datum) is dirt/grass.
