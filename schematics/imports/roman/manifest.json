@@ -496,17 +496,17 @@
       "id": "bath",
       "min": {
         "x": 101,
-        "y": 7,
+        "y": 6,
         "z": 398
       },
       "max": {
         "x": 186,
-        "y": 24,
+        "y": 28,
         "z": 441
       },
       "building_origin": {
         "x": 100,
-        "y": 7,
+        "y": 11,
         "z": 399
       },
       "building_size": {
@@ -516,13 +516,13 @@
       },
       "size": {
         "x": 86,
-        "y": 18,
+        "y": 23,
         "z": 44
       },
-      "snapshot_sha256": "adb03e56529f55c1c83d70bfc4530936dad4bae27b6986bfb60debea8af7954f",
-      "source_map_sha256": "99f1eaa9e272b60a96248ad14fd8ac7e34e86ae01dffdc5de92d8fd72321e683",
+      "snapshot_sha256": "15cc2275a22a41eb7940c4640692c0cfdd4736c27f054b614689d7faf4d8691d",
+      "source_map_sha256": "0d605104f4b18dccffe29298ceb0d309c0c5910d76b11e215ba7282a3b3e5f0d",
       "non_air_node_types": 133,
-      "metadata_nodes": 317,
+      "metadata_nodes": 420,
       "required_nodes": [
         "living_villages:pulpit",
         "mcl_armor_stand:armor_stand",
@@ -564,6 +564,7 @@
         "mcl_core:gravel",
         "mcl_core:jungleleaves",
         "mcl_core:ladder",
+        "mcl_core:leaves",
         "mcl_core:stone",
         "mcl_core:stone_smooth",
         "mcl_core:stone_with_coal",
@@ -635,7 +636,6 @@
         "mcl_stairs:stair_cobble",
         "mcl_stairs:stair_diorite_smooth",
         "mcl_stairs:stair_diorite_smooth_inner",
-        "mcl_stairs:stair_mossycobble",
         "mcl_stairs:stair_mud_brick",
         "mcl_stairs:stair_quartz_smooth",
         "mcl_stairs:stair_quartz_smooth_outer",

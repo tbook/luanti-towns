@@ -13,8 +13,13 @@ recorded in `manifest.json`; the matching `.lua` stores node metadata,
 inventories, and required node names for tooling that supports the Towns
 schematic sidecar format.
 
-The bath capture includes the full basement volume and the two ground rows
-(dirt below the grass datum) that carry its `ground_offset`. Since #171 it is a
+The bath capture includes the full basement volume and the seven rows below the
+grass datum that carry its `ground_offset`: two ground rows and, since #597, five
+stone rows under the rear grotto's water shaft. The bath's hedge labyrinth leaves
+carry `player_leaves=1` metadata (so felled trunks do not decay them); it is kept in
+the sidecar and restored on placement. The grotto was imported from Testlandia with
+`tools/issue597_import` (raise the workshop bath four nodes, place the build rotated
+180, stage, then apply after review). Since #171 it is a
 tight box around the architecture (`FIXED_BOXES` in the exporter): the dirt,
 grass, stone and gravel platform it stood on in the workshop, and the empty rows
 above the roof, are excluded. The other captures preserve the complete
