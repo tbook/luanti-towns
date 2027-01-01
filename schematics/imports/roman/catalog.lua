@@ -28,7 +28,7 @@ local entries = {
 		entrance_kind = "opening", ground_offset = 6,
 	},
 	bath = {
-		size = {x = 88, y = 18, z = 44},
+		size = {x = 86, y = 18, z = 44},
 		entrance = {x = 4, y = 4, z = 21, facing = "-X"},
 		entrance_kind = "door", ground_offset = 2,
 	},

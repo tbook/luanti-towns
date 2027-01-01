@@ -481,7 +481,7 @@ forecourt. Its imported steps and 18 beds are preserved; ordinary building
 selection excludes it. The Roman boundary is the
 authored `main_rect` plus one compound rectangle around each terminal landmark
 (the box grown by `margin` on the three sides away from the forum); `plan.bounds`
-is their enclosing rectangle. Since #558 `main_rect` is x -91..81, z -87..79
+is their enclosing rectangle. Since #558 `main_rect` is x -89..81, z -87..79 (#596 moved the west edge from -91 to -89)
 (trimmed of the cleared but unused ground around the town); every street that
 reaches its edge leaves it as a road exit. A ring of eleven
 secondary bands (issue #164; the outer north and south bands were added in
@@ -529,7 +529,7 @@ its door must face the band: a rotation that turns it away is rejected. A ring
 landmark may not set `arm` or `faces` (issue #201). Issue #354 adds ten
 ordinary blocks in the gaps and corners that the new roads and the hippodrome
 opened (`docs/roman_expansion_layout.md` sections 9 and 10), and extends
-`outer_north_east` to x 81 and `outer_north_west` to x -91. Roman generation is
+`outer_north_east` to x 81 and `outer_north_west` to x -89. Roman generation is
 selected through `/towns_generate roman [seed]`, which passes `town_type =
 "roman"` to the shared search and build (issue #151). Any other explicit type
 is rejected with a reason.

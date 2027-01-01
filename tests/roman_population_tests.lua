@@ -218,8 +218,10 @@ local function check_population(plan, tag)
 	for _, s in ipairs(plan.reservations.services) do service_blocks[s.block] = true end
 	for _, b in ipairs(plan.blocks) do
 		-- A tavern can fill a bath-road block, and a corner well the small
-		-- palace_east_edge block, leaving no ordinary building room.
+		-- palace_east_edge block, leaving no ordinary building room. Since the
+		-- bath trim (#596) south_west_inner_west is 18 wide and is served the same way.
 		local small = b.name:match("^west_bath_") ~= nil or b.name == "palace_east_edge"
+			or b.name == "south_west_inner_west"
 		eq((counts[b.name] or 0) >= 1 or (small and service_blocks[b.id] == true), true,
 			tag .. " block " .. b.name .. " contains ordinary buildings or a service")
 	end

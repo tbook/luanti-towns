@@ -93,7 +93,7 @@ axis **before** placement rotation; omitted facing defaults to `-Z`.
 | domus | 38×11×22 | 1,2,9 | -X | 1 | Spruce double front door; grass/path surface at Y=1. |
 | theatre | 21×11×14 | 10,5,1 | -Z | 3 | Open central gap (X=10..11, Y=5..7) in the cavea's back row at Z=0, no door. The entrance cell sits one node in at Z=1 on full cobble (10,4,1); the half-step stair at (10,4,0) is the outside step (#213). The stage and scaenae door at Z=13 face away from the street. Perimeter grass at Y=3. |
 | amphitheater | 29×13×29 | 15,7,0 | -Z | 6 | #422: outside datum Y=6, gravel approach at X=15; basement floor Y=0, open entrance under outer structure. |
-| bath | 88×18×44 | 4,4,21 | -X | 2 | Central front door over quartz at Y=3 (quartz approach slab at X=0); perimeter grass at Y=2 above lower dirt layer. |
+| bath | 86×18×44 | 4,4,21 | -X | 2 | Central front door over quartz at Y=3 (quartz approach slab at X=0); perimeter grass at Y=2 above lower dirt layer. |
 | insula | 35×20×27 | 17,3,2 | -Z | 2 | Spruce door in the front wall at Y=3 over a stone threshold at Y=2; gravel approach at Y=2 (Z=0). A second front door is at X=11, and a rear spruce door at (17,3,24). |
 | vespasianum | 10×8×8 | 1,3,3 | -X | 2 | No door. A 1-wide, 2-high opening in the -X wall at Y=3 over a hardened-clay threshold at Y=2, with gravel at (0,2,3) outside; the only air route into the room. Trapdoors inside, a water channel, a flower pot and an item frame. The ground cell at (7,2,1) became dirt in #375 (18 required node names, 1 metadata node, unchanged otherwise). |
 | basilica | 23×14×28 | 14,3,23 | +Z | 2 | Spruce double door at X=14..15 (Z=23) at Y=3 over a stone floor at Y=2, with air in front at Z=24..27 (the portico). Further spruce doors at X=10 and X=19 on the same face, a trapdoor above the central door, and dark oak doors elsewhere on the walls. This is the owner's basilica with its attached curia (the #211 capture is superseded). |
@@ -147,10 +147,16 @@ and the eaves at Y=17 are kept. The front approach row at Z=0 stays inside the
 capture. The entrance is the front spruce door, not the wooden door at X=11,
 which is a choice for the layout work.
 
-The bath's 88×18×44 capture keeps the basement, ground rows, and all saved
+The bath's 86×18×44 capture keeps the basement, ground rows, and all saved
 metadata (295 nodes); only the platform margin and empty top rows were
 trimmed (#171: world box (101,7,399)-(188,24,441), widened to min Z 398 by #370
-to keep the copper pediment row at file Z=0). Its door is recessed four
+to keep the copper pediment row at file Z=0). #596 cropped file columns x=86..87
+(the rear side on the town's west edge, a raised grass bank, one tulip and natural
+ground) from the existing capture, so the world box is now x 101..186. This was a
+crop of the existing `.mts`, not a re-export: `snapshot_sha256` and
+`source_map_sha256` still name the original capture, and every node, param1 and
+param2 at file x <= 85 is unchanged. `required_nodes` and the `.lua` metadata are
+unchanged (metadata max x is 83). Its door is recessed four
 nodes from the capture edge; the temple
 door is recessed three. `geometry.place().outside` remains the single node
 adjacent to the entrance, including for recessed doors. Later layout/routing
