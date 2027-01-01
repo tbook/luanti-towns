@@ -6,6 +6,7 @@ replaces map.sqlite, issue139-validation.json and issue139-import.md from the st
 the live map changed since staging. Use --world for a rehearsal on a scratch copy.
 """
 import argparse
+import json
 from pathlib import Path
 import os
 import shutil
@@ -26,6 +27,16 @@ def main():
     backup = world.parent / (world.name + '-backup-before-bath-grotto-597')
     if world_is_open(world):
         raise SystemExit('TownsWorkshop is open; return to the menu before applying.')
+    for suffix in ('-journal', '-wal', '-shm'):
+        if (world / ('map.sqlite' + suffix)).exists():
+            raise SystemExit('map.sqlite%s exists beside the live map (unclean shutdown?); open and close the world once first.' % suffix)
+    try:
+        validation = json.loads((stage / 'stage-validation.json').read_text())
+    except FileNotFoundError:
+        raise SystemExit('The stage has no success report (stage-validation.json); it did not finish.')
+    if not (validation.get('ok') is True and validation.get('reloaded_matches') is True
+            and validation.get('failures') == 0 and not any(validation['place']['bad'].values())):
+        raise SystemExit('The stage success report does not show success.')
     if not integrity_ok(stage / 'map.sqlite'):
         raise SystemExit('Staged map failed its integrity check.')
     if sha256(stage / 'map.sqlite') != (stage / 'stage-map.sha256').read_text().strip():

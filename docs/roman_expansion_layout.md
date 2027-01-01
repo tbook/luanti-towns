@@ -491,7 +491,7 @@ expect it to pass but did not run the engine), `tests/roman_check_expect_tests.l
   y 2, quartz floor at y 1); 83 buried non-solid cells, none on the
   footprint edge, so the basement is sealed against the surrounding ground.
 - Placed at origin y = ground - 7, so it digs seven rows below the town
-  grade (the bath digged 2 before #597 and now digs 7, soup_shop 3, tavern_2 2).
+  grade (the bath dug 2 before #597 and now digs 7, soup_shop 3, tavern_2 2).
 - Existing support is sufficient; no new mechanism: `site_search` and
   `preflight.compose` include every foundation (ground - ground_offset) in
   the build bounds (prototype: lowest foundation = ground - 7, the

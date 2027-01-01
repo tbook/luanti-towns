@@ -10,9 +10,10 @@ import argparse
 import json
 from pathlib import Path
 import shutil
-import sqlite3
+import subprocess
 import sys
 
+OLD_TEMPLATE_COMMIT = '48b2d43'
 HERE = Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT / 'tools/workshop_import'))
@@ -41,7 +42,10 @@ def capture(args, out):
     if copy_world(src, work) is None:
         raise SystemExit('Testlandia changed while copying.')
     strip_growth(work)
-    shutil.copy2(ROOT / 'schematics/imports/roman/bath.mts', work / 'bath-old.mts')
+    # The template before this change (86x18x44); after it is committed the file on disk is the new one.
+    old = subprocess.run(['git', 'show', OLD_TEMPLATE_COMMIT + ':schematics/imports/roman/bath.mts'],
+                         cwd=ROOT, capture_output=True, check=True).stdout
+    (work / 'bath-old.mts').write_bytes(old)
     (work / 'grotto-job.json').write_text(json.dumps(JOB))
     install_helper(work, 'grotto_capture', HERE / 'capture.lua')
     rc = run_server(work, args.port, args.engine, timeout=600)
@@ -101,12 +105,18 @@ def stage_world(args, out, grotto):
              'rotated 180. The dirt plinth ring was raised to the same grade. Rows Y=6..10 under the '
              'bath are stone.\n')
     (stage / 'issue139-import.md').write_text(note)
-    (stage / 'stage-map.sha256').write_text(sha256(stage / 'map.sqlite') + '\n')
     same = report['place']['region_hash_after'] == report['verify']['region_hash_after']
-    summary = {'place': {k: v for k, v in report['place'].items() if k != 'failures'}, 'reloaded_matches': same}
-    (out / 'stage-summary.json').write_text(json.dumps(summary, indent=2) + '\n')
     if not same:
         raise SystemExit('Reloaded map differs from the placed map.')
+    bad = report['place']['bad']
+    if any(bad.values()) or report['place']['failures'] or report['verify']['failures']:
+        raise SystemExit('Stage verification reported problems: ' + json.dumps(bad))
+    # Written last: apply.py accepts only a stage that carries this success report.
+    summary = {'ok': True, 'reloaded_matches': same, 'failures': 0,
+               'place': {k: v for k, v in report['place'].items() if k != 'failures'}}
+    (out / 'stage-summary.json').write_text(json.dumps(summary, indent=2) + '\n')
+    (stage / 'stage-validation.json').write_text(json.dumps(summary, indent=2) + '\n')
+    (stage / 'stage-map.sha256').write_text(sha256(stage / 'map.sqlite') + '\n')
     print(json.dumps(summary, indent=2))
     print('Staged workshop:', stage)
 

@@ -196,14 +196,20 @@ eq(bath.at(85,9,35), "air", "bath maze opening in the back edge")
 eq(bath.at(85,8,35), "air", "bath maze opening is two high")
 eq(bath.at(85,9,36), "mcl_core:leaves", "bath maze hedge beside the opening")
 -- Leaves keep player_leaves metadata so felled trunks do not decay them.
-local hedge_metadata = 0
+local with_leaf_meta = {}
 for _, m in ipairs(dofile(catalog.get("bath").data_path).metadata) do
-	if m.fields and m.fields.player_leaves == "1" and bath.at(m.offset.x, m.offset.y, m.offset.z) == "mcl_core:leaves" then
-		hedge_metadata = hedge_metadata + 1
-		if m.offset.x == 85 and m.offset.y == 9 and m.offset.z == 43 then hedge_metadata = hedge_metadata + 1000 end
+	if m.fields and m.fields.player_leaves == "1" then
+		with_leaf_meta[m.offset.x .. "," .. m.offset.y .. "," .. m.offset.z] = true
 	end
 end
-eq(hedge_metadata >= 1101, true, "bath hedge leaves (101 new ones) carry player_leaves metadata")
+local hedge_leaves = 0
+for x = 0, 85 do for y = 0, 22 do for z = 0, 43 do
+	if bath.at(x,y,z) == "mcl_core:leaves" then
+		hedge_leaves = hedge_leaves + 1
+		eq(with_leaf_meta[x .. "," .. y .. "," .. z], true, "bath hedge leaf has player_leaves at " .. x .. "," .. y .. "," .. z)
+	end
+end end end
+eq(hedge_leaves, 103, "bath hedge has 103 leaf nodes")
 
 -- Temple (#134): the terrain row sits below the quartz platform, so the floor
 -- is row 1, the door is on it, and row 0 (the ground datum) is dirt/grass.

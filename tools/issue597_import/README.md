@@ -18,3 +18,5 @@ the engine turning param2, verifies every cell, metadata field and inventory in 
 again after reloading the saved map. `apply.py` backs the whole world up to
 `TownsWorkshop-backup-before-bath-grotto-597` and refuses if the live map changed since
 staging. Mapping: x = 163 - X, y = Y - 2, z = 746 - Z (Testlandia to workshop).
+
+`apply.py` also refuses a stage without `stage-validation.json` (written last, only when every check passed) and a live map with a `-journal`, `-wal` or `-shm` file beside it. Clearing the old bath runs each node's `on_destruct`; doors and beds drop items, so `place.lua` removes those item entities and checks that the chest and armor-stand entities end up four nodes higher.

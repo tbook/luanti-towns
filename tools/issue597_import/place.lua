@@ -118,6 +118,11 @@ core.register_on_mods_loaded(function() core.after(0, function()
      end
     end
    end end
+   for _, o in ipairs(core.get_objects_in_area({x = PLINTH_LO.x - 2, y = FOOT_Y_LO - 1, z = PLINTH_LO.z - 2},
+     {x = PLINTH_HI.x + 2, y = FOOT_Y_HI + 2, z = PLINTH_HI.z + 2})) do
+    local e = o:get_luaentity()
+    if e and e.name == '__builtin:item' then fail('item entity already in the footprint') end
+   end
    if #report.failures > 0 then write_json(wp .. '/bath-grotto-place.json', report); core.request_shutdown('preflight failed', false, 0); return end
    report.outside_hash_before, report.outside_cells = outside_hash()
 
@@ -134,6 +139,18 @@ core.register_on_mods_loaded(function() core.after(0, function()
    for z = BATH_LO.z, BATH_HI.z do for y = BATH_LO.y, BATH_HI.y do for x = BATH_LO.x, BATH_HI.x do
     core.set_node({x = x, y = y, z = z}, {name = 'air'})
    end end end
+   -- Clearing runs each node's on_destruct (it removes chest and armor-stand entities), but a
+   -- door or bed also digs its other half and drops an item. Remove those drops; none may
+   -- pre-exist there (checked below).
+   report.dropped_items_removed = 0
+   for _, o in ipairs(core.get_objects_in_area({x = PLINTH_LO.x - 2, y = FOOT_Y_LO - 1, z = PLINTH_LO.z - 2},
+     {x = PLINTH_HI.x + 2, y = FOOT_Y_HI + 2, z = PLINTH_HI.z + 2})) do
+    local e = o:get_luaentity()
+    if e and e.name == '__builtin:item' then
+     assert(core.get_node(o:get_pos()) ~= nil)
+     o:remove(); report.dropped_items_removed = report.dropped_items_removed + 1
+    end
+   end
    for z = BATH_LO.z, BATH_HI.z do for x = BATH_LO.x, BATH_HI.x do
     for y = FOOT_Y_LO, FILL_HI do core.set_node({x = x, y = y, z = z}, {name = 'mcl_core:stone'}) end
    end end
@@ -218,6 +235,16 @@ core.register_on_mods_loaded(function() core.after(0, function()
      end
     end
    end end
+   local entities = {}
+   for _, o in ipairs(core.get_objects_in_area({x = PLINTH_LO.x - 2, y = FOOT_Y_LO - 1, z = PLINTH_LO.z - 2},
+     {x = PLINTH_HI.x + 2, y = FOOT_Y_HI + 2, z = PLINTH_HI.z + 2})) do
+    local e = o:get_luaentity()
+    if e then
+     local p = o:get_pos(); entities[#entities + 1] = {name = e.name, x = math.floor(p.x + 0.5), y = math.floor(p.y + 0.5), z = math.floor(p.z + 0.5)}
+     if e.name == '__builtin:item' then fail('stray item entity at ' .. key(p.x, p.y, p.z)) end
+    end
+   end
+   report.entities = entities
    report.bad = bad
    report.outside_hash_after = outside_hash()
    if report.outside_hash_after ~= report.outside_hash_before then fail('cells outside the footprint changed') end
