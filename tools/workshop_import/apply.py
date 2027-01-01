@@ -41,7 +41,10 @@ def main():
         raise SystemExit('Backup already exists: ' + str(backup))
     artifacts = [stage / 'workshop-import.md', stage / 'workshop-validation.json']
     artifacts += sorted((stage / 'schems').glob('workshop_*'))
-    targets = [world / p.name if p.parent == stage else world / 'schems' / p.name for p in artifacts]
+    # The two root notes are named by label so they never overwrite the notes of an earlier import.
+    root_names = {'workshop-import.md': args.label + '-import.md',
+                  'workshop-validation.json': args.label + '-validation.json'}
+    targets = [world / root_names[p.name] if p.parent == stage else world / 'schems' / p.name for p in artifacts]
     for target in targets:
         if target.exists():
             raise SystemExit('Refusing to overwrite existing workshop artifact: ' + str(target))
@@ -64,7 +67,7 @@ def main():
         shutil.copy2(source, target)
     print('Applied %d workshop buildings to %s' % (len(report['records']), world))
     print('Backup:', backup)
-    print('Notes:', world / 'workshop-import.md')
+    print('Notes:', world / root_names['workshop-import.md'])
     for r in report['records']:
         o, s = r['origin'], r['size']
         print('Teleport %s: (%d, 10, %d)' % (r['id'], o['x'] + s['x'] // 2, o['z'] - 5))

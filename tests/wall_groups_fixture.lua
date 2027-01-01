@@ -186,6 +186,8 @@ return {
 		"mcl_walls:prismarine_12",
 		"mcl_walls:prismarine_2",
 		"mcl_walls:prismarine_4",
+		"mcl_walls:redsandstone_4",
+		"mcl_walls:redsandstone_8",
 		"mcl_walls:stonebrick_0",
 		"mcl_walls:stonebrick_1",
 		"mcl_walls:stonebrick_12",

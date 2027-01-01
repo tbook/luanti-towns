@@ -45,10 +45,13 @@ FIXED_BOXES = {
     'temple_of_jupiter': ({'x': 100, 'y': 7, 'z': 500}, {'x': 119, 'y': 21, 'z': 526}),
     'temple_of_vesta': ({'x': 139, 'y': 8, 'z': 500}, {'x': 150, 'y': 18, 'z': 510}),
     'hippodrome': ({'x': 170, 'y': 1, 'z': 500}, {'x': 206, 'y': 22, 'z': 524}),
+    # Theatre (#600, superseded): the owner's new theatre from TownsWorkshop at origin (500, 8, 500),
+    # x 500..522, z 500..519, datum Y=8. The Y=6 and Y=7 dirt rows sit under the datum, as for the basilica.
+    'theatre': ({'x': 500, 'y': 6, 'z': 500}, {'x': 522, 'y': 18, 'z': 519}),
 }
 # Buildings recorded in the Issue 139 workshop report; the fixed-box buildings are not.
-RECORDED = ('domus', 'arch', 'theatre', 'villa', 'aqueduct', 'amphitheater', 'temple', 'bath')
-IDS = RECORDED + ('insula', 'vespasianum', 'basilica', 'temple_of_jupiter', 'temple_of_vesta', 'hippodrome')
+RECORDED = ('domus', 'arch', 'villa', 'aqueduct', 'amphitheater', 'temple', 'bath')
+IDS = RECORDED + ('insula', 'vespasianum', 'basilica', 'theatre', 'temple_of_jupiter', 'temple_of_vesta', 'hippodrome')
 
 
 def main():
@@ -65,9 +68,10 @@ def main():
     if opened.returncode != 1 or opened.stdout:
         raise SystemExit('TownsWorkshop is open; return to the menu before exporting.')
     validation = json.loads((source / 'issue139-validation.json').read_text())
-    records = {r['id']: r for r in validation['records']}
-    if set(records) != set(RECORDED):
-        raise SystemExit('Issue 139 workshop report does not contain exactly the expected eight buildings.')
+    # Only RECORDED ids are read from the report; fixed-box buildings (e.g. theatre, #600) ignore any old record.
+    records = {r['id']: r for r in validation['records'] if r['id'] in RECORDED}
+    if not set(RECORDED) <= set(records):
+        raise SystemExit('Issue 139 workshop report is missing a recorded building.')
     jobs = []
     for name in wanted:
         r = records.get(name)

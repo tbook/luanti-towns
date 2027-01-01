@@ -378,7 +378,7 @@ All sites. Unchanged rows are listed so the table is complete; "new" and
 | domus_3 | domus | arm east -z at 29 | 90 | x 44..65, z -41..-4 | (53,-3) | unchanged |
 | domus_4 | domus | arm west +z at 29 | 270 | x -66..-45, z 3..40 | (-54,2) | unchanged |
 | vespasianum_east | vespasianum | arm east +z at 15 | 270 | x 30..37, z 3..12 | (34,2) | unchanged |
-| theatre | theatre | arm west -z at 10 | 180 | x -46..-26, z -17..-4 | (-36,-3) | unchanged |
+| theatre | theatre | arm west -z at 0 | 0 | x -38..-16, z -23..-4 (23 x 20) | (-28,-6) | resized: owner's theatre (#600), front to the decumanus, flush with the forum and ring_west |
 | bath | bath | arm south -x at 7 | 180 | x -91..-4, z -66..-23 | (-3,-44) | +1 row on the forum side (#370); entrance and approach unchanged (see section 14) |
 | roman_fountain (object) | roman_fountain | planner.lua, forum centre | 0 | x -3..1, z -3..1 | - | unchanged |
 

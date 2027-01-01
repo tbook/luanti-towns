@@ -491,13 +491,14 @@ south-outer bands run across the east band. The west and west_outer bands cross
 the western decumanus and end against the bath’s north edge (#470); south,
 south_west and east_outer meet their arms at T-junctions; two short four-wide
 streets (bath_west and bath_east, #558) join south_west to the bath's two
-south entrances. The theatre stands
-against the forum’s west side, with its cavea entrance still facing the
-decumanus. The former west_forum_south block is occupied by the theatre;
+south entrances. The theatre (#600, the owner's new theatre from TownsWorkshop)
+stands against the forum's west side, rotation 0, with its front door facing the
+decumanus. Its 23-node width runs from ring_west to the forum, and its 20-node
+depth runs from the bath's north edge to the decumanus. The former west_forum_south
+block is occupied by the theatre;
 Three blocks face the new bath roads: west_bath_east and west_bath_middle
 also face the decumanus, while west_bath_west stops south of the arch. The
-six-node frontage between the theatre and bath is too short for ordinary
-buildings. The south_west band (two wide, since #558) runs
+theatre meets the bath directly, so no frontage is left between them. The south_west band (two wide, since #558) runs
 nine nodes south of the bath, and a nine-deep row of blocks stands between them.
 The main rectangle extends one node farther south to provide nine nodes of
 building depth below south_outer. Blocks southeast_edge (east of the eastern

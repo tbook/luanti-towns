@@ -134,12 +134,12 @@ end
 
 -- Arms: the theatre and amphitheater differ, and the bath uses the south arm.
 eq(plan.sites.theatre.arm, "west", "theatre on the west arm")
--- Theatre (#213): turned 180 so the cavea's back gap (file z=1, one cell in from the
--- back wall at z=0) faces the street; the entrance remains on the decumanus after the move to the forum (#470).
-eq(plan.sites.theatre.rotation, 180, "theatre rotation 180 (cavea side toward the street)")
-eq(plan.sites.theatre.rect.x1 == 64 and plan.sites.theatre.rect.z1 == -67
+-- Theatre (#600): the owner's theatre keeps rotation 0, so its front door (+Z) faces the
+-- decumanus; the 23 x 20 footprint runs from the forum to ring_west and down to the bath.
+eq(plan.sites.theatre.rotation, 0, "theatre rotation 0 (front door toward the decumanus)")
+eq(plan.sites.theatre.rect.x1 == 62 and plan.sites.theatre.rect.z1 == -73
 	and plan.sites.theatre.rect.x2 == 84 and plan.sites.theatre.rect.z2 == -54, true, "theatre rect at origin plan")
-eq(plan.sites.theatre.entrance.x == 74 and plan.sites.theatre.entrance.z == -55, true, "theatre entrance one cell inside the street edge")
+eq(plan.sites.theatre.entrance.x == 72 and plan.sites.theatre.entrance.z == -57, true, "theatre front door on the decumanus side of the footprint")
 eq(plan.sites.amphitheater.arm, "east", "amphitheater on the east arm, outside the ring")
 eq(plan.sites.bath.arm, "south", "bath on the south arm")
 for _, name in ipairs({"temple_east", "temple_west"}) do
@@ -1163,6 +1163,12 @@ for _, c in ipairs({{0, 0}, {777, -333}}) do for _, seed in ipairs({1, 2}) do
 
 	-- #470: the theatre meets the forum; both western roads end at the bath.
 	eq(p.sites.theatre.rect.x2 + 1, p.sites.forum.rect.x1, "theatre meets forum" .. at)
+	-- #600: the theatre's west side touches ring_west, and its decumanus-side edge touches
+	-- the bath, without overlapping either.
+	eq(p.sites.theatre.rect.x1 - 1, street.ring_west.rect.x2, "theatre touches ring_west" .. at)
+	eq(overlap(p.sites.theatre.rect, street.ring_west.rect), false, "theatre clear of ring_west" .. at)
+	eq(p.sites.theatre.rect.z1 - 1, p.sites.bath.rect.z2, "theatre touches bath" .. at)
+	eq(overlap(p.sites.theatre.rect, p.sites.bath.rect), false, "theatre clear of bath" .. at)
 	for _, name in ipairs({"ring_west", "ring_west_outer"}) do
 		eq(street[name].rect.z1, p.sites.bath.rect.z2 + 1, name .. " reaches bath" .. at)
 		eq(overlap(street[name].rect, street.decumanus_west.rect), true, name .. " crosses decumanus" .. at)
@@ -1310,6 +1316,7 @@ do
 	-- walled variant must not change the unwalled plan. Re-pinned for #596: the west edge moved
 	-- from -91 to -89 (main rect, bands, west blocks, bath size 88->86), so the three
 	-- blocks shortened at that edge pack different houses; other plan fields change only as expected.
+	-- Re-pinned for #600: the theatre's rotation (0), size (23x20) and rect/entrance moved; no other site or block changed.
 	local function ser(v, out)
 		if type(v) ~= "table" then out[#out + 1] = tostring(v) return end
 		local keys = {}
@@ -1329,9 +1336,9 @@ do
 		return h1, h2
 	end
 	local want = {
-		{0, 0, 1, 64480, 3490063862, 403545904},
-		{100, -50, 7, 65781, 2669182462, 1818714718},
-		{-3000, 777, 42, 69360, 1917247719, 2083235794},
+		{0, 0, 1, 64478, 733980729, 3507354202},
+		{100, -50, 7, 65779, 3608120318, 870263498},
+		{-3000, 777, 42, 69358, 2449205016, 3741637348},
 	}
 	for _, w in ipairs(want) do
 		local out = {}
