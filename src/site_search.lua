@@ -83,10 +83,11 @@
 -- so a frozen lake is rejected as "water". Cactus etc. are not special-cased.
 -- Wet columns (ticket #104, opt-in through MAX_WATER_DEPTH > 0): a column
 -- whose topmost non-air/non-vegetation node is liquid or ice and which reaches
--- solid ground within MAX_WATER_DEPTH nodes is "wet". Its `surface` is the top
--- liquid/ice node; its `bed` is the topmost solid node below (result.heights
--- keeps the BED, so the builder fills from solid ground; result.wet holds the
--- surfaces). The finished ground is
+-- solid ground or an air node (a cave under the water, ticket #605) within
+-- MAX_WATER_DEPTH nodes is "wet". Its `surface` is the top liquid/ice node;
+-- its `bed` is the topmost solid node below, or the first air node below the
+-- water. The cave is left as it is and the fill starts just above the bed
+-- (result.heights keeps the BED; result.wet holds the surfaces). The finished ground is
 --     ground_y = max(median of the surface heights (bed for dry columns,
 --                water surface for wet ones), highest wet surface in the
 --                footprint or in the one-node ring around it)
@@ -100,8 +101,7 @@
 -- emerge_timeout (see EMERGE_TIMEOUT), player_inside (player within the candidate's bounds plus
 -- PLAYER_MARGIN), plan_failed, emerge_failed (CANCELLED/ERRORED), water
 -- (water/lava), unknown (ignore/unloaded/unregistered node), no_ground (no
--- solid node in the window), water_over_air (wet column with air under its
--- water surface), too_high (surface reaches the window top, the
+-- solid node in the window), too_high (surface reaches the window top, the
 -- real surface is not seen), too_uneven (range > MAX_RANGE).
 --
 -- env contract (all thin core wrappers; core_env builds them):
@@ -336,10 +336,10 @@ end
 -- placement.classify classes plus "lava" (named lava). Returns
 --   bed, nil, nil, surface   wet column (surface = topmost liquid/ice y)
 --   bed                      dry column
---   nil, problem, y          problem: lava, unknown, no_ground, water_over_air,
---                            too_deep_water
+--   nil, problem, y          problem: lava, unknown, no_ground, too_deep_water
 -- (liquid/ice, then vegetation, then solid is wet; air under a liquid is a
--- cave or ice-sheet gap and rejects as water_over_air; no solid at all is
+-- cave or ice-sheet gap: the first such air node is the bed, and the cave
+-- below it is left alone (ticket #605); no solid at all is
 -- no_ground; no bed within max_depth
 -- nodes of the surface is too_deep_water, including water that runs to the
 -- bottom of the window.)
@@ -356,7 +356,7 @@ function M.scan_column_wet(class_at, top, bottom, max_depth)
 			surface = surface or y
 			if surface - y + 1 > max_depth then return nil, "too_deep_water", y end
 		elseif c == "air" and surface then
-			return nil, "water_over_air", y
+			return y, nil, nil, surface
 		end
 	end
 	if surface then return nil, "too_deep_water", bottom end
@@ -408,7 +408,7 @@ end
 -- 4th value is the liquid surface of a wet column).
 -- Pure given `read`.
 -- Returns info table, or nil, code, message with code one of
--- water, lava, unknown, no_ground, water_over_air, too_high, too_uneven,
+-- water, lava, unknown, no_ground, too_high, too_uneven,
 -- too_deep_water, too_wet.
 -- Optional outlier_percent trims equally from both tails, rounded down so
 -- the allowance is never exceeded. Actual extremes and all heights are kept
@@ -434,9 +434,6 @@ function M.inspect_columns(columns, read, top, max_range, outlier_percent, max_c
 						c.x, c.z, wet and wet.max_depth or 0, py)
 			elseif problem == "unknown" then
 				return nil, "unknown", ("unloaded or unknown node at (%d,%d,%d)"):format(c.x, py, c.z)
-			elseif problem == "water_over_air" then
-				return nil, "water_over_air",
-					("air under water at (%d,%d,%d) with no solid ground below the surface"):format(c.x, py, c.z)
 			end
 			return nil, "no_ground", ("no solid ground at (%d,%d) down to y=%d"):format(c.x, c.z, py)
 		end

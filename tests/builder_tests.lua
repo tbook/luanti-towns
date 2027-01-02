@@ -990,6 +990,79 @@ do
 		"above the finished ground")
 end
 
+-- A cave under the water (ticket #605): the wet column's bed is the cave's air
+-- roof. The landfill starts above it, the cave below the support rows stays, and
+-- the air bed is not a stale surface. Without wet info it still rejects as stale.
+do
+	local res = copy_result()
+	local g = res.ground_y
+	local fx, fz = FILLX, FILLZ
+	local h = res.heights[fx][fz]
+	local function cave(x, y, z)
+		if x == fx and z == fz and y <= h and y >= h - 2 then return "air" end
+		if x == fx and z == fz and y > h and y <= g + 2 then
+			return (y == g) and "mcl_core:ice" or WATER
+		end
+	end
+	expect_rejection("cave roof without wet info", copy_result(), new_world({world = cave}),
+		"inspection_failed", "not solid ground")
+	local cres = copy_result()
+	cres.wet = {count = 1, max_depth = g - h, surfaces = {[fx] = {[fz] = g}}}
+	local cw = new_world({world = cave})
+	local cs, cm = build(cres, cw)
+	eq(cs ~= nil, true, "cave roof: built (" .. tostring(cm) .. ")")
+	if cs then
+		eq(cw.get(fx, h, fz) == DIRT or cw.get(fx, h, fz) == STONE, true, "cave roof: bed row is solid support")
+		for y = h + 1, g - 1 do
+			local n = cw.get(fx, y, fz)
+			eq(n == DIRT or n == STONE, true, "cave roof: row " .. y .. " solid fill (" .. tostring(n) .. ")")
+		end
+		eq(cw.get(fx, g, fz), GRASS, "cave roof: default surface at ground")
+		eq(cw.get(fx, g + 1, fz), "air", "cave roof: water above ground cleared")
+		eq(cw.get(fx, h - 1, fz), "air", "cave roof: cave below the support rows left alone")
+		eq(cw.get(fx, h - 2, fz), "air", "cave roof: deeper cave left alone")
+	end
+end
+
+-- A cave roof deeper than the support window (ticket #605): the bed is at g-5
+-- with cave air below it. The fill is rows bed+1..g, no liquid is left, and
+-- nothing is written at or below the bed.
+do
+	local g = 40
+	local fx, fz = FILLX, FILLZ
+	local BED = g - 5
+	local function deep(x, z)
+		if x == fx and z == fz then return BED end
+		return terrain(x, z)
+	end
+	local function cave(x, y, z)
+		if x ~= fx or z ~= fz then return nil end
+		if y >= BED - 2 and y <= BED then return "air" end
+		if y > BED and y <= g + 2 then return (y == g) and "mcl_core:ice" or WATER end
+	end
+	local dres = make_result(deep)
+	dres.wet = {count = 1, max_depth = g - BED, surfaces = {[fx] = {[fz] = g}}}
+	local dw = new_world({terrain = deep, world = cave})
+	local ds, dm = build(dres, dw)
+	eq(ds ~= nil, true, "deep cave roof: built (" .. tostring(dm) .. ")")
+	if ds then
+		for y = BED + 1, g - 1 do
+			local n = dw.get(fx, y, fz)
+			eq(n == DIRT or n == STONE, true, "deep cave roof: row " .. y .. " solid (" .. tostring(n) .. ")")
+		end
+		eq(dw.get(fx, g, fz), GRASS, "deep cave roof: default surface at ground")
+		eq(dw.get(fx, g + 1, fz), "air", "deep cave roof: water above ground cleared")
+		local below = false
+		for _, wr in ipairs(dw.writes) do
+			if wr.x == fx and wr.z == fz and wr.y <= BED then below = true end
+		end
+		eq(below, false, "deep cave roof: nothing written at or below the bed")
+		eq(dw.get(fx, BED, fz), "air", "deep cave roof: bed stays air")
+		eq(dw.get(fx, BED - 1, fz), "air", "deep cave roof: cave below the bed stays air")
+		eq(dw.get(fx, BED - 2, fz), "air", "deep cave roof: deeper cave stays air")
+	end
+end
+
 -- Buried liquid and the seal (ticket #104).
 do
 	local res = copy_result()

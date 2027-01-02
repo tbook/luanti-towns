@@ -158,6 +158,7 @@ local function new_world(spec)
 	env.get_node_name = function(x, y, z)
 		w.reads = w.reads + 1
 		if spec.unloaded and spec.unloaded(x, z) then return "ignore" end
+		if spec.air and spec.air(x, y, z) then return "air" end
 		local h = surface(x, z)
 		if spec.ice and spec.ice(x, z) and y == h then return "default:ice" end
 		if y <= h then return "default:stone" end
@@ -885,19 +886,32 @@ do
 	col[19] = "solid"
 	_, prob = ss.scan_column_wet(cls, 40, 0, 6)
 	eq(prob, "too_deep_water", "scan wet: deeper than the limit")
-	col = {[30] = "water", [29] = "air", [28] = "solid"}
-	_, prob = ss.scan_column_wet(cls, 40, 0, 6)
-	eq(prob, "water_over_air", "scan wet: air gap under ice/water rejects")
+	-- Air under water is a cave roof (ticket #605): the air y is the bed.
 	local py
+	col = {[30] = "water", [29] = "air", [28] = "solid"}
+	bed, prob, _, surf = ss.scan_column_wet(cls, 40, 0, 6)
+	eq(bed == 29 and surf == 30 and prob == nil, true, "scan wet: air under water is the bed, solid below kept")
 	col = {[30] = "water", [29] = "air", [28] = "air"}
-	_, prob, py = ss.scan_column_wet(cls, 40, 0, 6)
-	eq(prob == "water_over_air" and py == 29, true, "scan wet: air under water reports the air y")
+	bed, prob, _, surf = ss.scan_column_wet(cls, 40, 0, 6)
+	eq(bed == 29 and surf == 30 and prob == nil, true, "scan wet: air under water with air below is the bed")
+	-- Ice classifies as "water" (placement.classify), so ice over air is the same case.
+	col = {[30] = "water", [29] = "water", [28] = "air"}
+	bed, prob, _, surf = ss.scan_column_wet(cls, 40, 0, 6)
+	eq(bed == 28 and surf == 30 and prob == nil, true, "scan wet: ice over air is the bed")
+	col = {[30] = "water", [29] = "water", [28] = "water", [27] = "water", [26] = "water",
+		[25] = "water", [24] = "water", [23] = "air"}
+	_, prob = ss.scan_column_wet(cls, 40, 0, 6)
+	eq(prob, "too_deep_water", "scan wet: water deeper than the limit before air is too_deep_water")
+	col = {[30] = "water", [29] = "water", [28] = "water", [27] = "water", [26] = "water",
+		[25] = "water", [24] = "air"}
+	bed, prob, _, surf = ss.scan_column_wet(cls, 40, 0, 6)
+	eq(bed == 24 and surf == 30 and prob == nil, true, "scan wet: six nodes of water over air accepted")
 	col = {[30] = "air", [29] = "air"}
 	_, prob, py = ss.scan_column_wet(cls, 40, 0, 6)
 	eq(prob == "no_ground" and py == 0, true, "scan wet: no water and no solid is no_ground")
 	col = {[30] = "water", [29] = "water", [28] = "air"}
-	_, prob = ss.scan_column_wet(cls, 40, 0, 6)
-	eq(prob, "water_over_air", "scan wet: air under water with no bed is water_over_air")
+	bed, prob, _, surf = ss.scan_column_wet(cls, 40, 0, 6)
+	eq(bed == 28 and surf == 30 and prob == nil, true, "scan wet: air under water with no solid is the bed")
 	col = {[30] = "water", [29] = "lava"}
 	_, prob = ss.scan_column_wet(cls, 40, 0, 6)
 	eq(prob, "lava", "scan wet: lava under water rejects")
@@ -909,12 +923,12 @@ do
 	_, prob = ss.scan_column_wet(cls, 40, 0, 6)
 	eq(prob, "too_deep_water", "scan wet: bottomless water")
 
-	-- inspect_columns maps water_over_air to its own code, not no_ground
+	-- inspect_columns: a cave-roof column is an ordinary wet column whose bed is the air.
 	local wcols = {{x = 1, z = 0}}
-	local _, wcode, wmsg = ss.inspect_columns(wcols,
-		function() return nil, "water_over_air", 12 end, 100, 16, 0, 24)
-	eq(wcode, "water_over_air", "inspect: water_over_air code")
-	eq(wmsg:find("air under water", 1, true) ~= nil, true, "inspect: water_over_air message")
+	local wcfg = {max_depth = 6, max_fraction = 1}
+	local wi = ss.inspect_columns(wcols, function() return 12, nil, 0, 14 end, 100, 16, 0, 24, wcfg)
+	eq(wi ~= nil and wi.heights[1][0] == 12 and wi.wet.count == 1, true, "inspect: cave roof is a wet bed")
+	eq(wi and wi.wet.max_depth, 2, "inspect: cave roof depth is measured to the air bed")
 	_, wcode = ss.inspect_columns(wcols, function() return nil, "no_ground", 12 end, 100, 16, 0, 24)
 	eq(wcode, "no_ground", "inspect: no_ground code unchanged")
 
@@ -1003,6 +1017,25 @@ do
 	local ir = run(pond_world(16, 19), P0, opts)
 	eq(ir ~= nil and ir.wet ~= nil and ir.wet.max_depth, 3, "pond wet: depth counted to the top water node")
 	eq(ir and ir.ground_y, 20, "pond wet: ground is the dry level (median)")
+	-- A small patch of water over a cave (air at y=16, stone below, water to 20)
+	-- is an ordinary wet patch (ticket #605); with a tiny wet fraction it is too_wet.
+	local function cave_patch(x, z) return x >= px1 and x <= px1 + 1 and z >= pz1 and z <= pz1 + 1 end
+	local function cave_world()
+		return new_world({
+			surface = function(x, z) return cave_patch(x, z) and 16 or 20 end,
+			water = function(x, z) if cave_patch(x, z) then return 20 end end,
+			air = function(x, y, z) return cave_patch(x, z) and y == 16 end,
+		})
+	end
+	local cr = run(cave_world(), P0, opts)
+	eq(cr ~= nil and cr.candidate.index, ei, "cave wet: first clear candidate accepted")
+	eq(cr and cr.wet and cr.wet.count, 4, "cave wet: four wet columns over the cave")
+	eq(cr and cr.heights[px1][pz1], 16, "cave wet: height is the cave roof (air bed)")
+	eq(cr and cr.wet and cr.wet.surfaces[px1][pz1], 20, "cave wet: surface is the water")
+	eq(cr and cr.ground_y, 20, "cave wet: ground at the water level")
+	local _, _, cd = run(cave_world(), P0,
+		{max_water_depth = 6, max_wet_fraction = 0.001, max_radius = 128})
+	eq(cd.rejections.too_wet ~= nil, true, "cave wet: too_wet with a tiny fraction")
 end
 
 -- The default reach beyond the town edge follows the plan's actual extent: a
