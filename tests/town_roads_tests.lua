@@ -576,6 +576,48 @@ do
 		eq(corners, 2, "lanterns on the outer tip corners")
 	end
 
+	-- Shore rows (past the steps, before the level part) are checked too.
+	do
+		local dir = DIRS[1]
+		local function shore_world(edit)
+			local base = world(dir, {land = function(n) return n < 8 and -1 or nil end, water_y = -1, bed = -80})
+			return {get = function(x, y, z)
+				local n, t = to_local(dir, x, z)
+				if n == 5 and t == 1 then
+					local v, have = edit(y)
+					if v ~= false then return v end
+				end
+				return base.get(x, y, z)
+			end}
+		end
+		local plan = roads.stone_pier(cols(4, dir), 0, shore_world(function() return false end), info, none)
+		eq(plan ~= nil, true, "a level bank before the water plans")
+		local p, why = roads.stone_pier(cols(4, dir), 0, shore_world(function(y) if y <= 2 then return STONE end return false end), info, none)
+		eq(p, nil, "rising ground on a shore row fails the pier")
+		eq(why, "ground rises", "rising shore ground gives its reason")
+		eq(roads.stone_pier(cols(4, dir), 0, shore_world(function(y) if y == 0 then return "mcl_core:brick_block" end return false end), info, none),
+			nil, "a building node on a shore row fails the pier")
+		eq(roads.stone_pier(cols(4, dir), 0, shore_world(function(y) if y == -1 then return nil end return false end), info, none),
+			nil, "an unknown node on a shore row fails the pier")
+	end
+
+	-- Stairs rise back toward the gate in every direction.
+	do
+		local rises = {[0] = {x = 0, z = 1}, [1] = {x = 1, z = 0}, [2] = {x = 0, z = -1}, [3] = {x = -1, z = 0}}
+		for di, dir in ipairs(DIRS) do
+			local plan = assert(roads.stone_pier(cols(4, dir), 0, (lake(dir, 5)), info, none))
+			local stairs = 0
+			for _, c in ipairs(plan.changes) do
+				if c.name == "mcl_stairs:stair_cobble" then
+					stairs = stairs + 1
+					local high = rises[c.param2]
+					eq(high ~= nil and high.x == -dir.x and high.z == -dir.z, true, "stair high side faces the gate, direction " .. di)
+				end
+			end
+			eq(stairs, 20, "direction " .. di .. " has its stairs")
+		end
+	end
+
 	-- A sloping bank: the steps never dip below the natural ground.
 	do
 		local dir = DIRS[2]

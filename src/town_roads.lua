@@ -916,6 +916,11 @@ function M.stone_pier(columns, ground, region, node_info, protected)
 		else changes[#changes + 1] = change; index[key] = #changes end
 		return true
 	end
+	-- Every row before the level part must have a valid height before anything
+	-- is planned (shore rows past the steps are first read here).
+	for n = 0, approach - 1 do
+		if not row_y(n) then return nil, failed end
+	end
 	local last = approach + length - 1
 	local head_first = last - M.STONE_PIER_HEAD_ROWS + 1
 	local function span(n)
@@ -941,7 +946,7 @@ function M.stone_pier(columns, ground, region, node_info, protected)
 
 	for n = 0, last do
 		local a, b = span(n)
-		local y = n < approach and row_y(n) or deck_y
+		local y = n < approach and row_y(n) or deck_y  -- row_y is known valid here
 		local stepped = y > deck_y
 		for t = a, b do
 			local x, z = at(n, t)
