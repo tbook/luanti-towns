@@ -140,8 +140,9 @@ return {
 		-- beyond block east_forum_north (which keeps the forum-edge run). Rotation
 		-- 270 turns its -X opening toward -z, the decumanus; the approach is paved.
 		{name = "vespasianum_east", id = "vespasianum", arm = "east", side = "+z", at = 15, rotation = 270},
-		-- #470: meet the forum, freeing the western roads to reach the bath.
-		{name = "theatre", id = "theatre", arm = "west", side = "-z", at = 0, rotation = 180},
+		-- #470: meet the forum, freeing the western roads to reach the bath. Rotation 0
+		-- keeps the owner's theatre front (+Z, the door) facing the decumanus (#600).
+		{name = "theatre", id = "theatre", arm = "west", side = "-z", at = 0, rotation = 0},
 		-- Align the bath entrance with the south ring across the cardo (#469).
 		{name = "bath", id = "bath", arm = "south", side = "-x", at = 8, rotation = 180},
 		-- Hippodrome (issue #353) in the north-west interior; its long-side portico
@@ -201,7 +202,7 @@ return {
 		{name = "east_outer_east", ring = "east_outer", side = "outer", from = -41, to = -7},
 		-- #470: develop both sides of west_outer and the west side of west.
 		-- The two interior blocks also face the decumanus; leave the arch clear.
-		-- East of west, the theatre leaves only six nodes before the bath.
+		-- East of west, the theatre (#600) now stands flush against the bath: no gap is left.
 		{name = "west_bath_east", ring = "west", side = "outer", from = -23, to = -4},
 		{name = "west_bath_middle", ring = "west_outer", side = "inner", from = -23, to = -4},
 		{name = "west_bath_west", ring = "west_outer", side = "outer", from = -23, to = -7},

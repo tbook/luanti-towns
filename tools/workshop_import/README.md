@@ -25,6 +25,9 @@ Options:
   whole live TownsWorkshop folder to `<worlds>/TownsWorkshop-backup-before-<label>`.
   That is a durable copy next to the world, not a `/tmp` file. It refuses to run
   if that folder already exists. Use `--world` for a scratch copy in a rehearsal.
+  The two root notes are written as `<label>-import.md` and `<label>-validation.json`
+  (for example `theatre-600-import.md`), so they never overwrite an earlier import's
+  notes. The `schems/workshop_*` targets keep their names, and every refusal still applies.
 
 ## Buildings JSON
 

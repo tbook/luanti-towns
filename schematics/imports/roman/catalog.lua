@@ -18,9 +18,9 @@ local entries = {
 		entrance_kind = "door", ground_offset = 1,
 	},
 	theatre = {
-		size = {x = 21, y = 11, z = 14},
-		entrance = {x = 10, y = 5, z = 1},
-		entrance_kind = "opening", ground_offset = 3,
+		size = {x = 23, y = 13, z = 20},
+		entrance = {x = 10, y = 4, z = 16, facing = "+Z"},
+		entrance_kind = "door", ground_offset = 2,
 	},
 	amphitheater = {
 		size = {x = 29, y = 13, z = 29},
