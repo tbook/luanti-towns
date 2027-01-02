@@ -885,19 +885,32 @@ do
 	col[19] = "solid"
 	_, prob = ss.scan_column_wet(cls, 40, 0, 6)
 	eq(prob, "too_deep_water", "scan wet: deeper than the limit")
-	col = {[30] = "water", [29] = "air", [28] = "solid"}
-	_, prob = ss.scan_column_wet(cls, 40, 0, 6)
-	eq(prob, "water_over_air", "scan wet: air gap under ice/water rejects")
+	-- Air under water is a cave roof (ticket #605): the air y is the bed.
 	local py
+	col = {[30] = "water", [29] = "air", [28] = "solid"}
+	bed, prob, _, surf = ss.scan_column_wet(cls, 40, 0, 6)
+	eq(bed == 29 and surf == 30 and prob == nil, true, "scan wet: air under water is the bed, solid below kept")
 	col = {[30] = "water", [29] = "air", [28] = "air"}
-	_, prob, py = ss.scan_column_wet(cls, 40, 0, 6)
-	eq(prob == "water_over_air" and py == 29, true, "scan wet: air under water reports the air y")
+	bed, prob, _, surf = ss.scan_column_wet(cls, 40, 0, 6)
+	eq(bed == 29 and surf == 30 and prob == nil, true, "scan wet: air under water with air below is the bed")
+	-- Ice classifies as "water" (placement.classify), so ice over air is the same case.
+	col = {[30] = "water", [29] = "water", [28] = "air"}
+	bed, prob, _, surf = ss.scan_column_wet(cls, 40, 0, 6)
+	eq(bed == 28 and surf == 30 and prob == nil, true, "scan wet: ice over air is the bed")
+	col = {[30] = "water", [29] = "water", [28] = "water", [27] = "water", [26] = "water",
+		[25] = "water", [24] = "water", [23] = "air"}
+	_, prob = ss.scan_column_wet(cls, 40, 0, 6)
+	eq(prob, "too_deep_water", "scan wet: water deeper than the limit before air is too_deep_water")
+	col = {[30] = "water", [29] = "water", [28] = "water", [27] = "water", [26] = "water",
+		[25] = "water", [24] = "air"}
+	bed, prob, _, surf = ss.scan_column_wet(cls, 40, 0, 6)
+	eq(bed == 24 and surf == 30 and prob == nil, true, "scan wet: six nodes of water over air accepted")
 	col = {[30] = "air", [29] = "air"}
 	_, prob, py = ss.scan_column_wet(cls, 40, 0, 6)
 	eq(prob == "no_ground" and py == 0, true, "scan wet: no water and no solid is no_ground")
 	col = {[30] = "water", [29] = "water", [28] = "air"}
-	_, prob = ss.scan_column_wet(cls, 40, 0, 6)
-	eq(prob, "water_over_air", "scan wet: air under water with no bed is water_over_air")
+	bed, prob, _, surf = ss.scan_column_wet(cls, 40, 0, 6)
+	eq(bed == 28 and surf == 30 and prob == nil, true, "scan wet: air under water with no solid is the bed")
 	col = {[30] = "water", [29] = "lava"}
 	_, prob = ss.scan_column_wet(cls, 40, 0, 6)
 	eq(prob, "lava", "scan wet: lava under water rejects")
@@ -909,12 +922,12 @@ do
 	_, prob = ss.scan_column_wet(cls, 40, 0, 6)
 	eq(prob, "too_deep_water", "scan wet: bottomless water")
 
-	-- inspect_columns maps water_over_air to its own code, not no_ground
+	-- inspect_columns: a cave-roof column is an ordinary wet column whose bed is the air.
 	local wcols = {{x = 1, z = 0}}
-	local _, wcode, wmsg = ss.inspect_columns(wcols,
-		function() return nil, "water_over_air", 12 end, 100, 16, 0, 24)
-	eq(wcode, "water_over_air", "inspect: water_over_air code")
-	eq(wmsg:find("air under water", 1, true) ~= nil, true, "inspect: water_over_air message")
+	local wcfg = {max_depth = 6, max_fraction = 1}
+	local wi = ss.inspect_columns(wcols, function() return 12, nil, 0, 14 end, 100, 16, 0, 24, wcfg)
+	eq(wi ~= nil and wi.heights[1][0] == 12 and wi.wet.count == 1, true, "inspect: cave roof is a wet bed")
+	eq(wi and wi.wet.max_depth, 2, "inspect: cave roof depth is measured to the air bed")
 	_, wcode = ss.inspect_columns(wcols, function() return nil, "no_ground", 12 end, 100, 16, 0, 24)
 	eq(wcode, "no_ground", "inspect: no_ground code unchanged")
 

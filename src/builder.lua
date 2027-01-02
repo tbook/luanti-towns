@@ -415,7 +415,10 @@ local function build_impl(result, opts, env, st)
 							return fail("inspection_failed",
 								("area not loaded at (%d,%d,%d)"):format(x, h, z))
 						end
-						if not is_ground(env.node_info(name)) then
+						-- A wet column's bed may be the air of a cave under its
+						-- water (ticket #605); the landfill sits on that roof.
+						local cave_roof = is_wet(x, z) and name == TL.AIR
+						if not cave_roof and not is_ground(env.node_info(name)) then
 							return fail("inspection_failed",
 								("surface node at (%d,%d,%d) is '%s', not solid ground (stale inspection)")
 									:format(x, h, z, tostring(name)))

@@ -990,6 +990,40 @@ do
 		"above the finished ground")
 end
 
+-- A cave under the water (ticket #605): the wet column's bed is the cave's air
+-- roof. The landfill starts above it, the cave below the support rows stays, and
+-- the air bed is not a stale surface. Without wet info it still rejects as stale.
+do
+	local res = copy_result()
+	local g = res.ground_y
+	local fx, fz = FILLX, FILLZ
+	local h = res.heights[fx][fz]
+	local function cave(x, y, z)
+		if x == fx and z == fz and y <= h and y >= h - 2 then return "air" end
+		if x == fx and z == fz and y > h and y <= g + 2 then
+			return (y == g) and "mcl_core:ice" or WATER
+		end
+	end
+	expect_rejection("cave roof without wet info", copy_result(), new_world({world = cave}),
+		"inspection_failed", "not solid ground")
+	local cres = copy_result()
+	cres.wet = {count = 1, max_depth = g - h, surfaces = {[fx] = {[fz] = g}}}
+	local cw = new_world({world = cave})
+	local cs, cm = build(cres, cw)
+	eq(cs ~= nil, true, "cave roof: built (" .. tostring(cm) .. ")")
+	if cs then
+		eq(cw.get(fx, h, fz) == DIRT or cw.get(fx, h, fz) == STONE, true, "cave roof: bed row is solid support")
+		for y = h + 1, g - 1 do
+			local n = cw.get(fx, y, fz)
+			eq(n == DIRT or n == STONE, true, "cave roof: row " .. y .. " solid fill (" .. tostring(n) .. ")")
+		end
+		eq(cw.get(fx, g, fz), GRASS, "cave roof: default surface at ground")
+		eq(cw.get(fx, g + 1, fz), "air", "cave roof: water above ground cleared")
+		eq(cw.get(fx, h - 1, fz), "air", "cave roof: cave below the support rows left alone")
+		eq(cw.get(fx, h - 2, fz), "air", "cave roof: deeper cave left alone")
+	end
+end
+
 -- Buried liquid and the seal (ticket #104).
 do
 	local res = copy_result()
