@@ -786,7 +786,9 @@ do
 				end
 				return y <= 7 and "mcl_core:stone" or y <= 9 and "mcl_core:water_source" or "air"
 			end, set = function(x, y, z, name)
-				if y == 10 and name == "mcl_core:wood" then deck[x .. ":" .. z] = true end
+				if y == 10 and (name == "mcl_core:wood" or name == "mcl_core:stonebrick" or name == "mcl_core:stone_smooth") then
+					deck[x .. ":" .. z] = true
+				end
 			end, commit = function() end} end
 			return env
 		end
@@ -799,12 +801,15 @@ do
 		eq(placed_ids.roman_wall_gatehouse_double, 2, "double gatehouses are placed with water outside")
 		eq(placed_ids.roman_wall_gatehouse, 2, "single gatehouses are placed with water outside")
 		eq(placed_ids.roman_wall_postern, 9, "posterns are placed with water outside")
-		local docks, double_docks, posterns = 0, 0, 0
+		local docks, double_docks, posterns, stone_piers = 0, 0, 0, 0
 		for _, f in ipairs(wet.wall_features) do
 			if f.outside_approach then
 				eq(f.approach_profile, nil, f.asset .. " has no road over water")
 				if f.dock then
 					docks = docks + 1
+					-- A main gate gets a stone pier (#595); a postern keeps its wooden dock.
+					if f.dock.stone then stone_piers = stone_piers + 1 end
+					eq(f.dock.stone == true, f.asset ~= "roman_wall_postern", f.asset .. " pier kind")
 					if f.asset == "roman_wall_gatehouse_double" then
 						double_docks = double_docks + 1
 						eq(#f.outside_approach, 6, "the double gatehouse dock spans six columns")
@@ -821,7 +826,8 @@ do
 			end
 		end
 		eq(docks > 0 and double_docks > 0 and posterns > 0, true, "water gets docks at double gatehouses and posterns")
-		eq(boats, docks, "every dock gets its boat")
+		eq(stone_piers > 0, true, "main gates over water get stone piers")
+		eq(boats, docks - stone_piers, "every wooden dock gets its boat and a stone pier gets none")
 		eq(#(wet.dock_omissions or {}), docks, "every dock is recorded as a pier")
 		local exits = 0
 		for _, c in ipairs(wet.exit_candidates or {}) do
@@ -1203,7 +1209,9 @@ do
 			local dist = (x - road.x) * target.direction.x + (z - road.z) * target.direction.z
 			return y <= (road_rise and dist >= 2 and 12 or 10) and "mcl_core:stone" or "air"
 		end, set = function(x, y, z, name)
-			if y == 10 and name == "mcl_core:wood" then dock_writes[x .. ":" .. z] = true end
+			if y == 10 and (name == "mcl_core:wood" or name == "mcl_core:stonebrick" or name == "mcl_core:stone_smooth") then
+				dock_writes[x .. ":" .. z] = true
+			end
 			if y == 10 and name == target.material then road_writes[x .. ":" .. z] = true end
 		end, commit = function() end} end
 		env.place_structure = function(st)
@@ -1466,7 +1474,8 @@ do
 			local completed
 			towns.populated.build(f, function(value) completed = value end, automatic and {
 				read_bounds = auto_box,
-				write_bounds = {min = {x = -60, y = -500, z = -1}, max = {x = 60, y = 500, z = 40}},
+				-- wide enough for a main exit's stone pier region (#595)
+				write_bounds = {min = {x = -100, y = -500, z = -30}, max = {x = 100, y = 500, z = 60}},
 				ensure_loaded = function(_, _, cb) cb(true) end,
 				before_write = function() return true end,
 			} or nil)

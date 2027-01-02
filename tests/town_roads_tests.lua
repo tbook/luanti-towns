@@ -391,6 +391,301 @@ do
 	eq(b.min.y <= -roads.PIER_POST_DEPTH, true, "pier bounds reach the post depth")
 end
 
+-- Stone piers (#595): a main exit facing wide water gets a stone pier with
+-- cobblestone steps; smaller exits and failed piers keep the wooden dock.
+-- Worlds are in local coordinates (row n outward from the gate, t across) and
+-- mapped to the four directions around the point (100, 100).
+do
+	local function info(name)
+		if name == "mcl_core:water_source" then return {liquid = true} end
+		if name == "air" then return {walkable = false} end
+		return {walkable = true}
+	end
+	local none = function() return false end
+	local WATER, STONE = "mcl_core:water_source", "mcl_core:stone"
+	local DIRS = {{x = 1, z = 0}, {x = -1, z = 0}, {x = 0, z = 1}, {x = 0, z = -1}}
+	local function cols(width, dir, kind)
+		local out = {}
+		for t = 0, width - 1 do
+			local x, z = 100, 100
+			if dir.x ~= 0 then z = z + t else x = x + t end
+			out[#out + 1] = {x = x, z = z, direction = dir, street = 1, kind = kind or "principal"}
+		end
+		return out
+	end
+	local function to_local(dir, x, z)
+		if dir.x ~= 0 then return (x - 100) * dir.x, z - 100 end
+		return (z - 100) * dir.z, x - 100
+	end
+	local function to_world(dir, n, t)
+		if dir.x ~= 0 then return 100 + n * dir.x, 100 + t end
+		return 100 + t, 100 + n * dir.z
+	end
+	-- opts: land = function(n) -> top y of the bank at row n, or nil for water;
+	-- water_y; bed; last = last water row; t_lo, t_hi = water's transverse range;
+	-- unknown = function(n, t, y) -> true to read as unknown.
+	local function world(dir, o)
+		return {get = function(x, y, z)
+			local n, t = to_local(dir, x, z)
+			if o.unknown and o.unknown(n, t, y) then return nil end
+			if n < 0 then return y <= -1 and STONE or "air" end
+			local top = o.land(n)
+			if top then return y <= top and STONE or "air" end
+			if y <= o.bed then return STONE end
+			local wet = y <= o.water_y and t >= (o.t_lo or -1000) and t <= (o.t_hi or 1000) and n <= (o.last or 1000)
+			if wet then return WATER end
+			if y <= o.water_y then return STONE end
+			return "air"
+		end}
+	end
+	-- Steps needing `s` rows from a gate at y = 0, over a bank two rows deep.
+	local function lake(dir, s, extra)
+		local o = {land = function(n) return n < 2 and -1 or nil end, water_y = -s - 1, bed = -80}
+		for k, v in pairs(extra or {}) do o[k] = v end
+		return world(dir, o), o
+	end
+	local function local_cells(dir, changes)
+		local out = {}
+		for _, c in ipairs(changes) do
+			local n, t = to_local(dir, c.x, c.z)
+			out[#out + 1] = {n = n, t = t, y = c.y, name = c.name, param2 = c.param2}
+		end
+		return out
+	end
+	local function count(cells, name)
+		local k = 0
+		for _, c in ipairs(cells) do if c.name == name then k = k + 1 end end
+		return k
+	end
+
+	-- Steps at the gate heights needing 0, 5, 12 and 20 rows; 21 falls back.
+	for _, s in ipairs({0, 5, 12, 20}) do
+		local dir = DIRS[1]
+		local w = lake(dir, s)
+		local plan, reason = roads.stone_pier(cols(4, dir), 0, w, info, none)
+		eq(reason, nil, "stone pier at " .. s .. " steps is planned")
+		eq(plan ~= nil and plan.boat == nil, true, "a stone pier spawns no boat (" .. s .. ")")
+		if plan then
+			local cells = local_cells(dir, plan.changes)
+			eq(count(cells, "mcl_stairs:stair_cobble"), 4 * s, s .. " rows of 4 road-column stairs")
+			eq(plan.length > plan.approach_rows, true, "level part is longer than the steps (" .. s .. ")")
+			eq(plan.approach_rows >= s, true, "approach covers the steps (" .. s .. ")")
+			eq(plan.deck_y, -s, "deck sits one above the water (" .. s .. ")")
+			local lowest_deck = math.huge
+			for _, c in ipairs(cells) do
+				if c.name == "mcl_core:stonebrick" and c.n >= plan.approach_rows and c.y == plan.deck_y then lowest_deck = 0 end
+			end
+			eq(lowest_deck, 0, "deck rows are stone brick (" .. s .. ")")
+			-- Everything is written inside the reserved region.
+			local b = roads.approach_bounds(cols(4, dir), 0, true)
+			local inside_box = true
+			for _, c in ipairs(plan.changes) do
+				if c.x < b.min.x or c.x > b.max.x or c.y < b.min.y or c.y > b.max.y
+					or c.z < b.min.z or c.z > b.max.z then inside_box = false end
+			end
+			eq(inside_box, true, "stone pier writes stay inside approach_bounds (" .. s .. ")")
+			eq(plan.footprint_length <= roads.STONE_PIER_REACH, true, "footprint within the reserved reach (" .. s .. ")")
+		end
+	end
+	do
+		local dir = DIRS[1]
+		local plan, reason = roads.stone_pier(cols(4, dir), 0, (lake(dir, 21)), info, none)
+		eq(plan, nil, "21 step rows fall back")
+		eq(reason ~= nil, true, "21 step rows give a reason")
+		-- The fallback is the wooden dock when it fits.
+		local _, failures, _, _, piers = roads.grade(cols(4, dir), 0, (lake(dir, 21)), info, none)
+		eq(#failures + #piers, 1, "the fallback leaves a dock or the failure")
+	end
+
+	-- Widths and directions: 4 and 6 road columns give 6 and 8, heads 4 wider.
+	for _, width in ipairs({4, 6}) do
+		for di, dir in ipairs(DIRS) do
+			local label = width .. " columns, direction " .. di
+			local w = lake(dir, 5)
+			local c = cols(width, dir)
+			local plan, reason = roads.stone_pier(c, 0, w, info, none)
+			eq(reason, nil, label .. " plans")
+			if plan then
+				local cells = local_cells(dir, plan.changes)
+				local by_row = {}
+				local last = plan.footprint_length - 1
+				for _, cell in ipairs(cells) do
+					if cell.y == plan.deck_y and (cell.name == "mcl_core:stonebrick" or cell.name == "mcl_core:stone_smooth") then
+						by_row[cell.n] = by_row[cell.n] or {}
+						by_row[cell.n][cell.t] = true
+					end
+				end
+				local function n_cols(row) local k = 0; for _ in pairs(by_row[row] or {}) do k = k + 1 end; return k end
+				eq(n_cols(plan.approach_rows + 1), width + 2, label .. ": deck is the road columns plus an edge each side")
+				eq(n_cols(last), width + 6, label .. ": the head is two wider each side")
+				eq(n_cols(last - roads.STONE_PIER_HEAD_ROWS + 1), width + 6, label .. ": the head is five rows")
+				eq(n_cols(last - roads.STONE_PIER_HEAD_ROWS), width + 2, label .. ": the row before the head is narrow")
+				eq(by_row[last][-1] and by_row[last][width] and true, true, label .. ": centred on the gate")
+				eq(#plan.columns, width + 6, label .. ": footprint columns are as wide as the head")
+			end
+		end
+	end
+
+	-- Polished stone on every deck edge and corner, stone brick elsewhere.
+	do
+		local dir = DIRS[3]
+		local plan = assert(roads.stone_pier(cols(4, dir), 0, (lake(dir, 5)), info, none))
+		local cells = local_cells(dir, plan.changes)
+		local top = {}
+		for _, c in ipairs(cells) do
+			local key = c.n .. ":" .. c.t
+			local level = c.n >= plan.approach_rows
+			if c.name ~= "air" and (not level or c.y == plan.deck_y) then
+				if not top[key] or c.y > top[key].y then top[key] = c end
+			end
+		end
+		local function has(n, t) return top[n .. ":" .. t] ~= nil or (n == -1 and t >= -1 and t <= 4) end
+		local bad = 0
+		for _, c in pairs(top) do
+			if c.n >= plan.approach_rows then
+				local outside = false
+				for dn = -1, 1 do for dt = -1, 1 do
+					if not has(c.n + dn, c.t + dt) then outside = true end
+				end end
+				if outside ~= (c.name == "mcl_core:stone_smooth") then bad = bad + 1 end
+			end
+		end
+		eq(bad, 0, "deck cells are polished exactly where a side or corner neighbour is outside")
+		-- Beside the steps the edges are full polished blocks that step down.
+		local edge_y = {}
+		for _, c in pairs(top) do
+			if c.n < plan.approach_rows and (c.t == -1 or c.t == 4) then
+				eq(c.name, "mcl_core:stone_smooth", "edge beside the steps is polished stone")
+				edge_y[c.n] = c.y
+			end
+		end
+		eq(edge_y[0], 0, "edge block at gate height beside the first step")
+		eq(edge_y[plan.approach_rows - 1], plan.deck_y + 1, "edge block steps down with the stairs")
+		-- Bollards: a lantern block on each outer corner of the head, and pairs along the edges.
+		local lanterns = {}
+		for _, c in ipairs(cells) do
+			if c.name == "mcl_lanterns:lantern_floor" then lanterns[#lanterns + 1] = c end
+		end
+		eq(#lanterns >= 6, true, "head corners and edge pairs carry lanterns")
+		eq(lanterns[1].param2, 1, "floor lanterns stand on the floor")
+		local last = plan.footprint_length - 1
+		local corners = 0
+		for _, l in ipairs(lanterns) do
+			if l.n == last and (l.t == -3 or l.t == 6) then corners = corners + 1 end
+		end
+		eq(corners, 2, "lanterns on the outer tip corners")
+	end
+
+	-- A sloping bank: the steps never dip below the natural ground.
+	do
+		local dir = DIRS[2]
+		local w = world(dir, {land = function(n) return n < 4 and -1 or nil end, water_y = -9, bed = -80})
+		local plan, reason = roads.stone_pier(cols(4, dir), 0, w, info, none)
+		eq(reason, nil, "a flat bank before steeper water plans")
+		local cells = local_cells(dir, plan.changes)
+		local min_step, slabs = math.huge, count(cells, "mcl_stairs:slab_cobble")
+		for _, c in ipairs(cells) do
+			if c.n < 4 and (c.name == "mcl_stairs:stair_cobble" or c.name == "mcl_stairs:slab_cobble") then
+				min_step = math.min(min_step, c.y)
+			end
+		end
+		eq(min_step >= -1, true, "steps on the bank stay at or above the natural ground")
+		eq(slabs > 0, true, "a flat stretch of bank is a run of slabs")
+		eq(plan.deck_y, -8, "the steps still end one above the water")
+		-- Ground that rises in the way fails the pier.
+		local rising = world(dir, {land = function(n) return n == 0 and -1 or n == 1 and 3 or nil end, water_y = -9, bed = -80})
+		eq(roads.stone_pier(cols(4, dir), 0, rising, info, none), nil, "rising ground fails the pier")
+	end
+
+	-- Shortening to 20 and 16, then falling back.
+	do
+		local dir = DIRS[1]
+		local approach = 5
+		local function with_end(last)
+			local w = lake(dir, 5, {last = last})
+			return roads.stone_pier(cols(4, dir), 0, w, info, none)
+		end
+		local full = approach + 24 - 1 + roads.STONE_PIER_BEYOND
+		eq(with_end(full).length, 24, "long water gives the full 24")
+		eq(with_end(full - 1).length, 20, "slightly shorter water gives 20")
+		eq(with_end(full - 5).length, 16, "shorter water gives 16")
+		eq(with_end(full - 9), nil, "water too short for 16 falls back")
+		local small = lake(dir, 5, {last = 12, t_lo = -7, t_hi = 10})
+		eq(roads.stone_pier(cols(4, dir), 0, small, info, none), nil, "a small lake falls back")
+		-- A high gate lengthens the level part: steps plus 8.
+		local high = assert(roads.stone_pier(cols(4, dir), 0, (lake(dir, 20)), info, none))
+		eq(high.length, 28, "20 step rows give a level part of 28")
+	end
+
+	-- A side gate still gets a wooden dock with its boat; a main one a pier.
+	do
+		local dir = DIRS[1]
+		local w = lake(dir, 0)
+		local _, failures, footprints, graded, piers = roads.grade(cols(4, dir, "secondary"), 0, w, info, none)
+		eq(#failures, 0, "side gate grades")
+		eq(#piers == 1 and piers[1].boat ~= nil, true, "side gate gets a dock with its boat")
+		local changes
+		changes, failures, footprints, graded, piers = roads.grade(cols(4, dir), 0, w, info, none)
+		eq(#piers == 1 and piers[1].boat == nil, true, "main exit gets a pier with no boat")
+		eq(#footprints, 1, "pier footprint reserved")
+		eq(#graded, 0, "a pier is not a graded exit")
+		local saw_stone = false
+		for _, c in ipairs(changes) do if c.name == "mcl_core:stonebrick" then saw_stone = true end end
+		eq(saw_stone, true, "main exit changes are stone")
+		-- The footprint covers the wide head.
+		local f = footprints[1]
+		eq(f.z1 <= 100 - 3 and f.z2 >= 100 + 6, true, "footprint includes the wider head")
+		-- Too little water beside the head: the wooden dock with its boat.
+		local narrow = lake(dir, 0, {t_lo = -4, t_hi = 7})
+		local _, fail2, _, _, piers2 = roads.grade(cols(4, dir), 0, narrow, info, none)
+		eq(#fail2 == 0 and #piers2 == 1 and piers2[1].boat ~= nil, true, "narrow water keeps the wooden dock")
+		-- Ordinary roads are unchanged by the kind.
+		local land = {get = function(x, y, z) return y <= -1 and STONE or "air" end}
+		local a = {roads.grade(cols(4, dir), 0, land, info, none)}
+		local b = {roads.grade(cols(4, dir, "secondary"), 0, land, info, none)}
+		eq(#a[1] > 0 and #a[1] == #b[1], true, "ordinary road output does not depend on the exit kind")
+		local same = true
+		for i, c in ipairs(a[1]) do
+			local d = b[1][i]
+			if c.x ~= d.x or c.y ~= d.y or c.z ~= d.z or c.name ~= d.name or c.param2 ~= d.param2 then same = false end
+		end
+		eq(same, true, "ordinary road nodes are identical")
+	end
+
+	-- Nothing is planned partially: protected and unknown nodes fail the pier.
+	do
+		local dir = DIRS[1]
+		local w = lake(dir, 5)
+		local cell_y = function(n, t, y) return function(pos) local pn, pt = to_local(dir, pos.x, pos.z); return pn == n and pt == t and pos.y == y end end
+		eq(roads.stone_pier(cols(4, dir), 0, w, info, cell_y(8, 1, -7)), nil, "a protected fill node fails the pier")
+		eq(roads.stone_pier(cols(4, dir), 0, w, info, cell_y(9, 0, -5)), nil, "a protected deck node fails the pier")
+		eq(roads.stone_pier(cols(4, dir), 0, w, info, cell_y(0, 1, 0)), nil, "a protected step fails the pier")
+		local unknown, ou = lake(dir, 5, {unknown = function(n, t, y) return n == 12 and t == 1 and y == -5 end})
+		eq(roads.stone_pier(cols(4, dir), 0, unknown, info, none), nil, "an unknown deck node fails the pier")
+		local building = lake(dir, 5, {unknown = nil})
+		local blocked = {get = function(x, y, z)
+			local n, t = to_local(dir, x, z)
+			if n == 10 and t == 1 and y == -4 then return "mcl_core:brick_block" end
+			return building.get(x, y, z)
+		end}
+		eq(roads.stone_pier(cols(4, dir), 0, blocked, info, none), nil, "a building node fails the pier")
+	end
+
+	-- Reserved area: main exits reserve the larger region; others are unchanged.
+	do
+		local dir = DIRS[1]
+		local ordinary = roads.approach_bounds(cols(4, dir, "secondary"), 0)
+		eq(ordinary.max.x, 100 + roads.APPROACH_LENGTH - 1 + roads.PIER_SIDE, "ordinary reserved reach is unchanged")
+		eq(ordinary.min.y, -roads.DEPTH, "ordinary reserved depth is unchanged")
+		local main = roads.approach_bounds(cols(4, dir), 0)
+		eq(main.max.x, 100 + roads.STONE_PIER_REACH - 1 + roads.STONE_PIER_SPREAD, "main exits reserve the stone pier reach")
+		eq(roads.approach_bounds(cols(4, dir), 0, false).max.x, ordinary.max.x, "an explicit false reserves the ordinary region")
+		eq(roads.is_main_exit({kind = "principal"}), true, "a principal gate is a main exit")
+		eq(roads.is_main_exit({kind = "principal", postern = true}), false, "a postern is never a main exit")
+		eq(roads.is_main_exit({kind = "secondary"}), false, "a side gate is not a main exit")
+	end
+end
+
 -- A postern's stub starts level (#585): the first row stays flat at ground
 -- level, and the steps begin from row 1. Lower and level ground are unchanged.
 do
