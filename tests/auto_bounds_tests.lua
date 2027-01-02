@@ -129,6 +129,8 @@ eq(cfg.cut_fill_margin, 8, "cut/fill margin")
 eq(cfg.outer_band_far, 58, "outskirts outer band")
 eq(cfg.ramp_max, roads.APPROACH_LENGTH, "approach reach comes from town_roads")
 eq(cfg.approach_side, roads.PIER_SIDE, "pier side margin comes from town_roads")
+eq(cfg.main_ramp_max, roads.STONE_PIER_REACH, "main exit reach comes from town_roads")
+eq(cfg.main_approach_side, roads.STONE_PIER_SPREAD, "main exit side reach comes from town_roads")
 eq(cfg.wall_clearance, walls.CLEARANCE, "wall clearance comes from medieval_walls")
 eq(cfg.foundation_depth, features.FOUNDATION_DEPTH, "foundation depth comes from medieval_wall_features")
 eq(cfg.city_margin.radius, 20, "city margin radius")
@@ -170,12 +172,20 @@ env = assert(ab.new(providers()))
 eq(env.stage_reach.urban_build, 8, "urban build reach is the cut/fill margin")
 eq(env.stage_reach.city_margins, 48 + S, "city margins reach is radius+tree margin plus slack")
 eq(env.stage_reach.walls, 5 + 5, "walls reach is the Roman outer row (5) plus clearance, the widest style")
--- Approach reach is the gate pier reach (18) plus its 3-node water margin (#511).
-eq(env.stage_reach.wall_approaches, 1 + 6 + 18 + 3, "wall approaches: wall line + 6 + approach 18 + side 3")
-eq(env.stage_reach.outside_roads, 1 + 18 + 3, "outside roads: wall line + approach 18 + side 3")
-eq(env.stage_reach.wall_features, 1 + 16 + 2 + 18 + 3, "features: wall line + largest feature + door + approach + side")
+-- Approach reach is the larger of an ordinary exit's (18 rows plus the 3-node
+-- water margin, #511) and a main exit's stone pier (#595): 54 rows plus 7 beside
+-- the road columns, less the first row.
+local MAIN = roads.STONE_PIER_REACH + roads.STONE_PIER_SPREAD - 1
+eq(MAIN, 60, "a stone pier reaches 54 rows and 7 columns")
+eq(env.stage_reach.wall_approaches, 1 + 6 + MAIN, "wall approaches: wall line + 6 + main exit reach")
+eq(env.stage_reach.outside_roads, 1 + MAIN, "outside roads: wall line + main exit reach")
+eq(env.stage_reach.wall_features, 1 + 16 + 2 + MAIN, "features: wall line + largest feature + door + main exit reach")
 -- The widest Roman feature stands at distances 0..7 (the 8-deep gatehouse); its road starts at 9.
-eq(env.stage_reach.roman_walls, 9 + 18 + 3, "Roman walls: farthest feature road start + approach + side")
+eq(env.stage_reach.roman_walls, 9 + MAIN, "Roman walls: farthest feature road start + main exit reach")
+-- The stone pier must not enlarge the envelope: the outskirts stage still sets the largest reach.
+local widest = 0
+for _, r in pairs(env.stage_reach) do widest = math.max(widest, r) end
+eq(widest, env.stage_reach.outskirts, "road reach stays below the outskirts reach")
 eq(env.outskirts_reach.x_neg, 10 + S, "outskirts terrain reach on -x")
 eq(env.outskirts_reach.y_max, 60 + S, "outskirts terrain reach upward")
 eq(env.outskirts_reach.y_min, -60 - S, "outskirts terrain reach downward")

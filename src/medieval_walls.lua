@@ -28,6 +28,8 @@ M.approach_bounds = roads.approach_bounds
 M.bare_crossings = roads.crossings
 M.grade_openings = roads.grade
 M.pier = roads.pier
+M.stone_pier = roads.stone_pier
+M.is_main_exit = roads.is_main_exit
 
 function M.clear_metadata(core, changes)
 	local cleaned = {}

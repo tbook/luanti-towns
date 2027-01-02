@@ -61,6 +61,38 @@ M.PIER_POST_SPACING = 3   -- posts on the outer deck columns every this many nod
 M.PIER_POST_DEPTH = 24    -- posts reach at most this far below the deck
 M.PIER_MAX_DROP = 20      -- water surface at most this far below the deck (ladder length)
 
+-- Stone piers (#595): a main exit facing wide water gets a broad stone pier
+-- with full-width cobblestone steps down to it, instead of a wooden dock.
+-- The steps (and any shore) take at most STONE_PIER_APPROACH_MAX rows; the
+-- level part after them is STONE_PIER_LENGTH long, or STONE_PIER_LONGER more
+-- than the steps if that is longer, and shortens in STONE_PIER_SHORTEN
+-- stages, never below STONE_PIER_MIN_LENGTH or STONE_PIER_LONGER_MIN more
+-- than the steps. The water margin is measured from the head. Sizes are
+-- starting points to tune after playtest.
+M.STONE_PIER_DECK = "mcl_core:stonebrick"
+M.STONE_PIER_EDGE = "mcl_core:stone_smooth"
+M.STONE_PIER_LANTERN = "mcl_lanterns:lantern_floor"
+M.STONE_PIER_LANTERN_PARAM2 = 1   -- wallmounted: standing on the floor
+M.STONE_PIER_APPROACH_MAX = 20    -- steps and shore rows before the level part
+M.STONE_PIER_LENGTH = 24
+M.STONE_PIER_LONGER = 8
+M.STONE_PIER_SHORTEN = 4
+M.STONE_PIER_MIN_LENGTH = 16
+M.STONE_PIER_LONGER_MIN = 4
+M.STONE_PIER_EDGE_COLUMNS = 1     -- edge columns each side of the road columns
+M.STONE_PIER_HEAD_ROWS = 5        -- the last rows are wider
+M.STONE_PIER_HEAD_EXTRA = 2       -- head columns each side beyond the deck
+M.STONE_PIER_SIDE = 4             -- open water beside the head
+M.STONE_PIER_BEYOND = 6           -- and past the end
+M.STONE_PIER_FILL_DEPTH = 24      -- fill reaches at most this far below the deck
+M.STONE_PIER_BOLLARD_FIRST = 4    -- first edge bollard pair, rows past the steps
+M.STONE_PIER_BOLLARD_SPACING = 8
+-- Reach of a stone pier's reserved area: the longest approach, the longest
+-- level part and the water past it; and beside the road columns.
+M.STONE_PIER_REACH = M.STONE_PIER_APPROACH_MAX
+	+ math.max(M.STONE_PIER_LENGTH, M.STONE_PIER_APPROACH_MAX + M.STONE_PIER_LONGER) + M.STONE_PIER_BEYOND
+M.STONE_PIER_SPREAD = M.STONE_PIER_EDGE_COLUMNS + M.STONE_PIER_HEAD_EXTRA + M.STONE_PIER_SIDE
+
 -- Keep the natural-material helper for callers that need to distinguish
 -- terrain from authored blocks. Wall support itself uses any solid node.
 local NATURAL = {
@@ -114,12 +146,25 @@ end
 -- past its tip (#511), whichever is greater.
 M.APPROACH_LENGTH = math.max(M.RAMP_MAX, M.PIER_MAX_LENGTH + M.PIER_BEYOND + 1)
 
+-- Whether a wall feature (a gate or postern candidate) is a main exit: its
+-- street is a principal one and it is not a postern. Openings carry their
+-- kind themselves.
+function M.is_main_exit(feature)
+	return feature.kind == "principal" and not feature.postern
+end
+
 -- Region needed to read and write a ramp or gate pier of the maximum length,
--- with the pier's open-water margin on both sides.
-function M.approach_bounds(columns, ground)
-	local r = M.approach_rect(columns, M.APPROACH_LENGTH)
-	local s = M.PIER_SIDE
-	return {min = {x = r.x1 - s, y = ground - M.DEPTH, z = r.z1 - s},
+-- with the pier's open-water margin on both sides. A main exit (by default
+-- an opening of a principal street) reserves a stone pier's larger region.
+function M.approach_bounds(columns, ground, main)
+	if main == nil then main = columns[1].kind == "principal" end
+	local length, s, below = M.APPROACH_LENGTH, M.PIER_SIDE, M.DEPTH
+	if main then
+		length, s = math.max(length, M.STONE_PIER_REACH), math.max(s, M.STONE_PIER_SPREAD)
+		below = math.max(below, M.STONE_PIER_APPROACH_MAX + M.STONE_PIER_FILL_DEPTH + 2)
+	end
+	local r = M.approach_rect(columns, length)
+	return {min = {x = r.x1 - s, y = ground - below, z = r.z1 - s},
 		max = {x = r.x2 + s, y = ground + M.RAMP_MAX + 4, z = r.z2 + s}}
 end
 
@@ -206,7 +251,8 @@ function M.grade(openings, ground, region, node_info, protected, no_pier)
 		end
 		if #omissions > 0 then
 			local pier = not no_pier and omissions[1].reason == "approach: water in approach"
-				and M.pier(columns, ground, region, node_info, protected)
+				and ((columns[1].kind == "principal" and M.stone_pier(columns, ground, region, node_info, protected))
+					or M.pier(columns, ground, region, node_info, protected))
 			if pier then
 				for _, c in ipairs(pier.changes) do changes[#changes + 1] = c end
 				footprints[#footprints + 1] = M.approach_rect(pier.columns, pier.footprint_length)
@@ -233,6 +279,13 @@ end
 
 
 local FACEDIR = {["0:1"] = 0, ["1:0"] = 1, ["0:-1"] = 2, ["-1:0"] = 3}
+
+-- Param2 of a stair that rises in direction `dir`, or (descending) one that
+-- falls in it, rising back toward where the road came from.
+local function stair_param2(dir, descending)
+	if descending then return FACEDIR[(0 - dir.x) .. ":" .. (0 - dir.z)] end
+	return FACEDIR[dir.x .. ":" .. dir.z]
+end
 
 -- Classify a node for road and pier layout: "air" (free, or vegetation and
 -- non-solid items that may be cleared), "liquid", "terrain" (natural solid
@@ -480,8 +533,8 @@ function M.approach(columns, ground, region, node_info, protected)
 		if n == 0 and columns[1].level_start and step > 0 then step = 0 end
 		level, last_step = level + step, step
 		local y, name, p2 = nil, M.RAMP_FULL, 0
-		if step == 2 then y, name, p2 = level / 2, M.RAMP_STAIR, FACEDIR[dir.x .. ":" .. dir.z]
-		elseif step == -2 then y, name, p2 = level / 2 + 1, M.RAMP_STAIR, FACEDIR[(0 - dir.x) .. ":" .. (0 - dir.z)]
+		if step == 2 then y, name, p2 = level / 2, M.RAMP_STAIR, stair_param2(dir)
+		elseif step == -2 then y, name, p2 = level / 2 + 1, M.RAMP_STAIR, stair_param2(dir, true)
 		elseif level % 2 == 0 then y = level / 2
 		else y, name = (level + 1) / 2, M.RAMP_SLAB end
 		profile[n + 1] = {y = y, name = name, param2 = p2}
@@ -730,6 +783,229 @@ function M.pier(columns, ground, region, node_info, protected, span)
 	end
 	return {changes = changes, boat = {x = bx, y = water_y, z = bz}, columns = cols,
 		footprint_length = tip + 3}
+end
+
+-- Plan a stone pier (#595) for a main exit whose approach met water. Full-width
+-- cobblestone steps lead straight down from the gate, one block per row but
+-- never below the natural ground, to a deck one block above the water; the
+-- level deck runs on from there, centred on the road columns plus one edge
+-- column each side, with a wider head at its end. It is solid masonry down to
+-- the bed (at most STONE_PIER_FILL_DEPTH below the deck). Polished stone
+-- marks every deck cell with a neighbour (side or corner) outside the deck,
+-- and the full blocks beside the steps; bollards with lanterns stand on the
+-- head's outer corners and in pairs along the edges.
+-- The steps and any shore before the deck take at most STONE_PIER_APPROACH_MAX
+-- rows, and the level part is always longer than them (see the constants).
+-- The level part needs source water at the surface under all of it, beside
+-- the head and past the end. Nothing is planned partially: a protected,
+-- unknown or obstructing node fails the whole pier.
+-- Returns {changes, columns, footprint_length, ...} like M.pier (no boat;
+-- `columns` are as wide as the head, for the footprint) or nil, reason.
+function M.stone_pier(columns, ground, region, node_info, protected)
+	local base, dir = columns[1], columns[1].direction
+	local along = dir.x ~= 0
+	local function at(n, t)
+		if along then return base.x + dir.x * n, t end
+		return t, base.z + dir.z * n
+	end
+	local lo, hi = math.huge, -math.huge
+	for _, c in ipairs(columns) do
+		local t = along and c.z or c.x
+		lo, hi = math.min(lo, t), math.max(hi, t)
+	end
+	local mid = math.floor((lo + hi) / 2)
+	local deck_lo, deck_hi = lo - M.STONE_PIER_EDGE_COLUMNS, hi + M.STONE_PIER_EDGE_COLUMNS
+	local head_lo, head_hi = deck_lo - M.STONE_PIER_HEAD_EXTRA, deck_hi + M.STONE_PIER_HEAD_EXTRA
+	local side_lo, side_hi = head_lo - M.STONE_PIER_SIDE, head_hi + M.STONE_PIER_SIDE
+	local max_rows = M.STONE_PIER_APPROACH_MAX
+	local function look(x, y, z)
+		local name = region.get(x, y, z)
+		if name == nil or name == "ignore" then return nil end
+		return name, classify(node_info, name)
+	end
+	-- What the column holds below the gate: "terrain" or "water" (source) at
+	-- the y of its first non-air node, "none" over a chasm, or "other".
+	local function scan(x, z)
+		for y = ground + 3, ground - max_rows - 1, -1 do
+			local name, k = look(x, y, z)
+			if not name then return nil, "unknown" end
+			if k == "terrain" then return "terrain", y end
+			if k == "liquid" then return name == M.PIER_WATER and "water" or "other", y end
+			if k ~= "air" then return "other", y end
+		end
+		return "none"
+	end
+
+	-- The first row whose centre is water gives the water level.
+	local water_row, water_y
+	for n = 0, max_rows do
+		local x, z = at(n, mid)
+		local kind, y = scan(x, z)
+		if not kind then return nil, y end
+		if kind == "other" then return nil, "pier blocked" end
+		if kind == "water" then water_row, water_y = n, y; break end
+	end
+	if not water_row then return nil, "no water within " .. max_rows .. " rows" end
+	local deck_y = water_y + 1
+	if deck_y > ground or ground - deck_y > max_rows then return nil, "steps too long" end
+
+	-- Height of the steps' row n: one lower than the row before, but never
+	-- below the natural ground or the deck. Rising ground fails the pier.
+	local heights, failed = {}, nil
+	local function row_y(n)
+		if heights[n] then return heights[n] end
+		local ground_top = -math.huge
+		for t = deck_lo, deck_hi do
+			local x, z = at(n, t)
+			local kind, y = scan(x, z)
+			if not kind then failed = y; return nil end
+			if kind == "other" then failed = "pier blocked"; return nil end
+			if kind == "terrain" then ground_top = math.max(ground_top, y) end
+		end
+		-- The first row is at gate height; the gate's road is the row before.
+		local before = n == 0 and ground or row_y(n - 1)
+		if not before then return nil end
+		if ground_top > before then failed = "ground rises"; return nil end
+		heights[n] = n == 0 and ground or math.max(before - 1, ground_top, deck_y)
+		return heights[n]
+	end
+	local steps_end
+	for n = 0, max_rows do
+		local y = row_y(n)
+		if not y then return nil, failed end
+		if y == deck_y then steps_end = n; break end
+	end
+	if not steps_end then return nil, "steps too long" end
+
+	-- The level part starts after the steps and the shore; its water must be
+	-- open under it, beside its head and past its end.
+	local row_water = {}
+	local function water_row_ok(n)
+		if row_water[n] == nil then
+			row_water[n] = true
+			for t = side_lo, side_hi do
+				local x, z = at(n, t)
+				if look(x, water_y, z) ~= M.PIER_WATER then row_water[n] = false; break end
+			end
+		end
+		return row_water[n]
+	end
+	local approach, length
+	for start = math.max(steps_end, water_row), max_rows do
+		local longest = math.max(M.STONE_PIER_LENGTH, start + M.STONE_PIER_LONGER)
+		local shortest = math.max(M.STONE_PIER_MIN_LENGTH, start + M.STONE_PIER_LONGER_MIN)
+		for len = longest, shortest, -M.STONE_PIER_SHORTEN do
+			local open = true
+			for n = start, start + len - 1 + M.STONE_PIER_BEYOND do
+				if not water_row_ok(n) then open = false; break end
+			end
+			if open then approach, length = start, len; break end
+		end
+		if approach then break end
+	end
+	if not approach then return nil, "no open water for a stone pier" end
+
+	local changes, index = {}, {}
+	local function put(x, y, z, name, param2)
+		if protected({x = x, y = y, z = z}) then return false end
+		local key = x .. ":" .. y .. ":" .. z
+		local have = region.get(x, y, z)
+		local change = {x = x, y = y, z = z, name = name, param2 = param2 or 0,
+			clear_metadata = have ~= "air" and have ~= "ignore" or nil}
+		if index[key] then changes[index[key]] = change
+		else changes[#changes + 1] = change; index[key] = #changes end
+		return true
+	end
+	-- Every row before the level part must have a valid height before anything
+	-- is planned (shore rows past the steps are first read here).
+	for n = 0, approach - 1 do
+		if not row_y(n) then return nil, failed end
+	end
+	local last = approach + length - 1
+	local head_first = last - M.STONE_PIER_HEAD_ROWS + 1
+	local function span(n)
+		if n >= head_first then return head_lo, head_hi end
+		return deck_lo, deck_hi
+	end
+	-- Inside the deck: the gate's row counts as inside so the road meets the
+	-- deck without a polished seam.
+	local function inside(n, t)
+		if n == -1 then return t >= deck_lo and t <= deck_hi end
+		if n < 0 or n > last then return false end
+		local a, b = span(n)
+		return t >= a and t <= b
+	end
+	local function polished(n, t)
+		for dn = -1, 1 do
+			for dt = -1, 1 do
+				if not inside(n + dn, t + dt) then return true end
+			end
+		end
+		return false
+	end
+
+	for n = 0, last do
+		local a, b = span(n)
+		local y = n < approach and row_y(n) or deck_y  -- row_y is known valid here
+		local stepped = y > deck_y
+		for t = a, b do
+			local x, z = at(n, t)
+			local name, param2, fill = M.STONE_PIER_DECK, 0, M.STONE_PIER_DECK
+			local edge = t == deck_lo or t == deck_hi
+			if stepped then
+				fill = M.RAMP_FULL
+				if edge then name = M.STONE_PIER_EDGE
+				elseif n > 0 and y == row_y(n - 1) then name = M.RAMP_SLAB
+				else name, param2 = M.RAMP_STAIR, stair_param2(dir, true) end
+			elseif polished(n, t) then name = M.STONE_PIER_EDGE end
+			-- The cell itself may be terrain (cut) but not anything else.
+			local have, k = look(x, y, z)
+			if not have then return nil, "unknown" end
+			if k ~= "air" and k ~= "terrain" then return nil, "pier blocked" end
+			if not put(x, y, z, name, param2) then return nil, "protected" end
+			for yy = y + 1, y + 3 do
+				local over, kind = look(x, yy, z)
+				if not over then return nil, "unknown" end
+				if kind == "liquid" or kind == "other" then return nil, "pier blocked" end
+				if over ~= "air" and not put(x, yy, z, "air") then return nil, "protected" end
+			end
+			for yy = y - 1, deck_y - M.STONE_PIER_FILL_DEPTH, -1 do
+				local under, kind = look(x, yy, z)
+				if not under then return nil, "unknown" end
+				if kind == "terrain" or kind == "other" then break end
+				if not put(x, yy, z, fill) then return nil, "protected" end
+			end
+		end
+	end
+
+	-- Bollards: a polished block with a lantern on it, standing on the deck.
+	local function bollard(n, t)
+		local x, z = at(n, t)
+		if not put(x, deck_y + 1, z, M.STONE_PIER_EDGE) then return nil, "protected" end
+		if not put(x, deck_y + 2, z, M.STONE_PIER_LANTERN, M.STONE_PIER_LANTERN_PARAM2) then return nil, "protected" end
+		return true
+	end
+	local posts = {}
+	for _, n in ipairs({head_first, last}) do
+		posts[#posts + 1] = {n, head_lo}; posts[#posts + 1] = {n, head_hi}
+	end
+	local n = approach + M.STONE_PIER_BOLLARD_FIRST
+	while n < head_first - 1 do
+		posts[#posts + 1] = {n, deck_lo}; posts[#posts + 1] = {n, deck_hi}
+		n = n + M.STONE_PIER_BOLLARD_SPACING
+	end
+	for _, p in ipairs(posts) do
+		local ok, why = bollard(p[1], p[2])
+		if not ok then return nil, why end
+	end
+
+	local cols = {}
+	for t = head_lo, head_hi do
+		local x, z = at(0, t)
+		cols[#cols + 1] = {x = x, z = z, direction = {x = dir.x, z = dir.z}}
+	end
+	return {changes = changes, columns = cols, footprint_length = last + 1, stone = true,
+		deck_y = deck_y, approach_rows = approach, length = length}
 end
 
 local directions = {{x = 1, z = 0}, {x = -1, z = 0}, {x = 0, z = 1}, {x = 0, z = -1}}

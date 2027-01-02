@@ -437,6 +437,12 @@ countryside.
   published as a Country Roads exit. A gate that cannot be placed at all
   leaves its bare opening: graded as a road when it can be, else closed with
   wall (`walls.close_openings`).
+  A main exit (a principal street that is not a postern) facing wide water gets
+  a stone pier instead (#595, `roads.stone_pier`): cobblestone steps down from
+  the gate, then a stone brick deck with polished edges and a wider head,
+  lantern bollards and no boat. If the water is too small, the steps are too
+  long or anything is blocked, the wooden dock is built as before. Main exits
+  reserve the larger `approach_bounds` region, which `auto_bounds` accounts for.
 - Add a sparse fringe related to roads leaving the gates or town edge. Use a
   small set of rural structures and avoid spreading development everywhere.
 - Tune building mix, block interiors, lighting, pacing,

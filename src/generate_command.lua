@@ -126,14 +126,17 @@ local function record_graded(result, source, graded)
 end
 
 -- Each gate pier (#511) is recorded as an omitted exit (Roads ignores it) and
--- gets its boat once its writes have landed.
+-- gets its boat (a wooden dock's) once its writes have landed.
 local function record_piers(result, piers)
 	for _, pier in ipairs(piers or {}) do
 		result.dock_omissions = result.dock_omissions or {}
 		result.dock_omissions[#result.dock_omissions + 1] = {reason = "dock"}
-		local spawned, spawn_err = pcall(core.add_entity, pier.boat, towns.town_roads.PIER_BOAT)
-		if not spawned or not spawn_err then
-			core.log("warning", "towns: gate pier boat not spawned: " .. tostring(spawn_err))
+		-- A stone pier (#595) has no boat.
+		if pier.boat then
+			local spawned, spawn_err = pcall(core.add_entity, pier.boat, towns.town_roads.PIER_BOAT)
+			if not spawned or not spawn_err then
+				core.log("warning", "towns: gate pier boat not spawned: " .. tostring(spawn_err))
+			end
 		end
 	end
 end
@@ -461,7 +464,7 @@ local function build_urban(result, automatic_context, done, publication)
 					boxes[#boxes + 1] = walls.feature_strip_clearance_bounds(feature, result.ground_y)
 				end
 				if feature.outside_approach then
-					boxes[#boxes + 1] = walls.approach_bounds(feature.outside_approach, result.ground_y)
+					boxes[#boxes + 1] = walls.approach_bounds(feature.outside_approach, result.ground_y, walls.is_main_exit(feature))
 				end
 				local box = bounds_union(boxes)
 				if contains_box(automatic_context.read_bounds, box)
@@ -961,7 +964,7 @@ local function build(result, done, automatic_context)
 			boxes[#boxes + 1] = {min = {x = feature.min.x,
 				y = feature.min.y - towns.medieval_wall_features.FOUNDATION_DEPTH, z = feature.min.z}, max = feature.max}
 			if feature.outside_approach then
-				boxes[#boxes + 1] = walls.approach_bounds(feature.outside_approach, result.ground_y)
+				boxes[#boxes + 1] = walls.approach_bounds(feature.outside_approach, result.ground_y, walls.is_main_exit(feature))
 			end
 		end
 		local bounds = bounds_union(boxes)
@@ -1057,8 +1060,11 @@ local function build(result, done, automatic_context)
 							-- dock from its outer face when the water allows one, else going
 							-- nowhere. It is not an exit either way.
 							local reason = omissions[1].reason
-							local dock = reason == "approach: water in approach" and walls.pier(
-								feature.outside_approach, result.ground_y, r, env.node_info, is_protected, true)
+							-- A main gate facing wide water gets a stone pier (#595).
+							local dock = reason == "approach: water in approach" and (
+								(walls.is_main_exit(feature) and walls.stone_pier(
+									feature.outside_approach, result.ground_y, r, env.node_info, is_protected))
+								or walls.pier(feature.outside_approach, result.ground_y, r, env.node_info, is_protected, true))
 							feature.dock = dock or nil
 							feature.approach_length = dock and dock.footprint_length or nil
 							feature.approach_profile = nil
@@ -1131,7 +1137,10 @@ local function build(result, done, automatic_context)
 					for _, r in ipairs(feature.mask_rects or {}) do wall_masks[#wall_masks + 1] = r end
 					placed_footprints[#placed_footprints + 1] = feature.reserve_rect or st.rect
 					if feature.approach_length then
-						placed_footprints[#placed_footprints + 1] = walls.approach_rect(feature.outside_approach, feature.approach_length)
+						-- A stone pier's head is wider than the gate's road.
+						local wide = feature.dock and feature.dock.stone and feature.dock.columns
+						placed_footprints[#placed_footprints + 1] = walls.approach_rect(
+							wide or feature.outside_approach, feature.approach_length)
 					end
 					local apron = walls.feature_clearance_bounds(feature, result.ground_y)
 					if apron then placed_footprints[#placed_footprints + 1] = {x1=apron.min.x,z1=apron.min.z,x2=apron.max.x,z2=apron.max.z} end

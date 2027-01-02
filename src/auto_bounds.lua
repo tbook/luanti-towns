@@ -262,6 +262,8 @@ function M.default_config()
 		-- town_roads, medieval_walls and medieval_wall_features
 		ramp_max = roads.APPROACH_LENGTH,   -- ramp or gate pier reach (#511)
 		approach_side = roads.PIER_SIDE,   -- pier water margin beside a road
+		main_ramp_max = roads.STONE_PIER_REACH,   -- a main exit's stone pier reach (#595)
+		main_approach_side = roads.STONE_PIER_SPREAD,   -- and its reach beside the road columns
 		wall_line_offset = 1,            -- the boundary wall sits one node beyond the town (generate_command)
 		wall_outer_offset = walls.STYLES.roman.inner_offset + walls.STYLES.roman.thickness - 1,  -- a Roman wall's outer row (5)
 		wall_clearance = walls.CLEARANCE,
@@ -324,7 +326,7 @@ local function check_list(list, label)
 end
 
 local CONFIG_INTS = {"cut_fill_margin", "treetop_headroom", "scan_up", "scan_down", "wet_ring", "outer_band_far",
-	"outskirts_scan_up", "outskirts_scan_down", "ramp_max", "approach_side", "wall_line_offset", "wall_outer_offset", "wall_clearance",
+	"outskirts_scan_up", "outskirts_scan_down", "ramp_max", "approach_side", "main_ramp_max", "main_approach_side", "wall_line_offset", "wall_outer_offset", "wall_clearance",
 	"wall_clearance_top", "wall_depth", "foundation_depth", "approach_start", "feature_door_extension"}
 
 local function check_providers(p)
@@ -445,17 +447,21 @@ function M.new(providers)
 	end
 
 	-- Horizontal reach of each stage beyond plan.bounds, per side.
+	-- How far an exit's road region reaches beyond its start, less the first row:
+	-- the larger of an ordinary exit's and a main exit's stone pier (#595).
+	local approach = math.max(config.ramp_max + config.approach_side,
+		config.main_ramp_max + config.main_approach_side) - 1
 	local stage_reach = {
 		urban_build = config.cut_fill_margin,
 		city_margins = cm_reach,
 		-- The widest style: a Roman wall's outer row plus the apron.
 		walls = config.wall_outer_offset + config.wall_clearance,
-		wall_approaches = config.wall_line_offset + config.approach_start + config.ramp_max - 1 + config.approach_side,
-		wall_features = config.wall_line_offset + max_feature + config.feature_door_extension + config.ramp_max - 1 + config.approach_side,
-		outside_roads = config.wall_line_offset + config.ramp_max - 1 + config.approach_side,
+		wall_approaches = config.wall_line_offset + config.approach_start + approach,
+		wall_features = config.wall_line_offset + max_feature + config.feature_door_extension + approach,
+		outside_roads = config.wall_line_offset + approach,
 		-- Walled Roman family (#549): the farthest feature, its outside road (from the
 		-- next node) and the apron around it.
-		roman_walls = math.max(roman_far + config.ramp_max - 1 + config.approach_side,
+		roman_walls = math.max(roman_far + approach,
 			roman_far - 1 + config.wall_clearance),
 		outskirts = config.outer_band_far + out_reach.all,
 	}
@@ -561,7 +567,7 @@ local function wall_features(env, st, m)
 		out[#out + 1] = {min = {x = feature.min.x, y = feature.min.y - env.config.foundation_depth, z = feature.min.z},
 			max = {x = feature.max.x, y = feature.max.y, z = feature.max.z}}
 		if feature.outside_approach then
-			out[#out + 1] = m.roads.approach_bounds(feature.outside_approach, st.ground_y)
+			out[#out + 1] = m.roads.approach_bounds(feature.outside_approach, st.ground_y, m.roads.is_main_exit(feature))
 		end
 	end
 	return out
